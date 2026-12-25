@@ -1,0 +1,29 @@
+{
+  "name": "unified-arena",
+  "version": "1.0.0",
+  "description": "Unified Data & Software Engineering Arena (SQL, DSA, Pandas, Backend/FastAPI) on a single Express + React + Monaco server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev:backend": "node backend/server.js",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "validate-all": "node harness/cli.js validate-all --arena all",
+    "validate:sql": "node harness/cli.js validate-all --arena sql",
+    "validate:dsa": "node harness/cli.js validate-all --arena dsa",
+    "validate:pandas": "node harness/cli.js validate-all --arena pandas",
+    "validate:backend": "node harness/cli.js validate-all --arena backend",
+    "test:sql": "node backend/tests/sql/test_all_problems.js && node backend/tests/sql/test_api_security.js && node backend/tests/sql/test_curriculum_edge_cases.js && node backend/tests/sql/test_runner_regression.js && node backend/tests/sql/test_adversarial_m1.js && node backend/tests/sql/test_adversarial_m2_challenger.js && node backend/tests/sql/test_edge_cases.js && node backend/tests/sql/test_stress_challenger.js",
+    "test:dsa": "python backend/tests/dsa/test_codecs.py && node backend/tests/dsa/test_api_security.js && node backend/tests/dsa/test_telemetry.js && node backend/tests/dsa/test_runner_sandbox.js && node backend/tests/dsa/test_curriculum_challenger.js",
+    "test:pandas": "python backend/tests/test_pandas_arena.py",
+    "test:backend": "python backend/tests/test_backend_arena.py",
+    "test:e2e": "node backend/tests/test_unified_server.js",
+    "test:policy": "python backend/tests/test_no_pytest_matplotlib.py",
+    "test:challenger": "python backend/tests/test_challenger_probes.py",
+    "test:all": "npm run test:policy && npm run test:sql && npm run test:dsa && npm run test:pandas && npm run test:backend && npm run test:challenger && npm run test:e2e"
+  },
+  "author": "Diego Alejandro Escobar Barahona",
+  "license": "MIT"
+}

@@ -1,0 +1,2718 @@
+[
+  {
+    "id": "be-rest-1",
+    "arena": "backend",
+    "topicId": "rest-http-query-params",
+    "title": "1. Query Active Users by Role",
+    "difficulty": "Easy",
+    "certTracks": [
+      "rest-api-intermediate",
+      "python-basic",
+      "swe"
+    ],
+    "executionMode": "rest_client",
+    "functionName": "get_active_user_emails",
+    "description": "Implement `get_active_user_emails(base_url: str, role: str) -> list[str]` to query the local REST API at `{base_url}/users`.\n\n### API Contract\n- **Endpoint:** `GET /users`\n- **Query Params:** `role=<role>` and `active=true`\n- **Response (`200 OK`):**\n```json\n{\n  \"users\": [\n    { \"id\": 1, \"name\": \"Ana\", \"email\": \"ana@corp.io\", \"role\": \"engineer\", \"active\": true }\n  ]\n}\n```\n\n### Requirements\n1. Use `requests` or `httpx` with `params={\"role\": role, \"active\": \"true\"}` (do not build raw query strings manually).\n2. Call `raise_for_status()` on the HTTP response.\n3. Return a **sorted** `list[str]` of `email` addresses from the returned `users` list.",
+    "starterCode": "import requests\n\ndef get_active_user_emails(base_url: str, role: str) -> list[str]:\n    pass\n",
+    "referenceSolution": "import requests\n\ndef get_active_user_emails(base_url: str, role: str) -> list[str]:\n    with requests.Session() as session:\n        resp = session.get(\n            f\"{base_url.rstrip('/')}/users\",\n            params={\"role\": role, \"active\": \"true\"},\n            timeout=5.0,\n        )\n        resp.raise_for_status()\n        data = resp.json()\n        return sorted(u[\"email\"] for u in data.get(\"users\", []))\n",
+    "hints": [
+      "Use `requests.Session()` or `httpx.Client()` and pass `params={\"role\": role, \"active\": \"true\"}`.",
+      "Remember to call `resp.raise_for_status()` and return `sorted(...)` over the `\"email\"` keys."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "mockApiSpec": {
+      "baseUrl": "http://mockapi.local",
+      "routes": [
+        {
+          "path": "/users",
+          "method": "GET",
+          "paginationType": "none",
+          "envelopeKey": "users",
+          "filterFields": [
+            "role",
+            "active"
+          ],
+          "items": [
+            {
+              "id": 1,
+              "name": "Carlos",
+              "email": "carlos@corp.io",
+              "role": "engineer",
+              "active": true
+            },
+            {
+              "id": 2,
+              "name": "Ana",
+              "email": "ana@corp.io",
+              "role": "engineer",
+              "active": true
+            },
+            {
+              "id": 3,
+              "name": "Luis",
+              "email": "luis@corp.io",
+              "role": "engineer",
+              "active": false
+            },
+            {
+              "id": 4,
+              "name": "Sofia",
+              "email": "sofia@corp.io",
+              "role": "analyst",
+              "active": true
+            }
+          ]
+        }
+      ]
+    },
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "role": "engineer"
+        },
+        "expected": [
+          "ana@corp.io",
+          "carlos@corp.io"
+        ]
+      },
+      {
+        "id": 2,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "role": "analyst"
+        },
+        "expected": [
+          "sofia@corp.io"
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "role": "director"
+        },
+        "expected": []
+      },
+      {
+        "id": 102,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "role": "data_eng"
+        },
+        "mockApiSpec": {
+          "baseUrl": "http://mockapi.local",
+          "routes": [
+            {
+              "path": "/users",
+              "method": "GET",
+              "paginationType": "none",
+              "envelopeKey": "users",
+              "filterFields": [
+                "role",
+                "active"
+              ],
+              "items": [
+                {
+                  "id": 10,
+                  "name": "Zoe",
+                  "email": "zoe@corp.io",
+                  "role": "data_eng",
+                  "active": true
+                },
+                {
+                  "id": 11,
+                  "name": "Ben",
+                  "email": "ben@corp.io",
+                  "role": "data_eng",
+                  "active": true
+                },
+                {
+                  "id": 12,
+                  "name": "Max",
+                  "email": "max@corp.io",
+                  "role": "data_eng",
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        "expected": [
+          "ben@corp.io",
+          "zoe@corp.io"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-rest-2",
+    "arena": "backend",
+    "topicId": "rest-http-query-params",
+    "title": "2. Safe Resource Lookup with 404 Handling",
+    "difficulty": "Easy",
+    "certTracks": [
+      "rest-api-intermediate",
+      "python-basic",
+      "swe"
+    ],
+    "executionMode": "rest_client",
+    "functionName": "fetch_product_price",
+    "description": "Implement `fetch_product_price(base_url: str, product_id: int) -> float | None` to look up a single product by ID.\n\n### API Contract\n- **Endpoint:** `GET /products/{product_id}`\n- **Response (`200 OK`):** `{\"id\": 10, \"name\": \"Mechanical Keyboard\", \"price\": 89.5}`\n- **Response (`404 Not Found`):** `{\"detail\": \"Product not found\"}`\n\n### Requirements\n1. Send `Accept: application/json` header.\n2. If status code is `404`, return `None` without raising.\n3. For any other non-2xx status, call `resp.raise_for_status()`.\n4. Otherwise return `float(payload[\"price\"])`.",
+    "starterCode": "import requests\n\ndef fetch_product_price(base_url: str, product_id: int) -> float | None:\n    pass\n",
+    "referenceSolution": "import requests\n\ndef fetch_product_price(base_url: str, product_id: int) -> float | None:\n    with requests.Session() as session:\n        resp = session.get(\n            f\"{base_url.rstrip('/')}/products/{product_id}\",\n            headers={\"Accept\": \"application/json\"},\n            timeout=5.0,\n        )\n        if resp.status_code == 404:\n            return None\n        resp.raise_for_status()\n        return float(resp.json()[\"price\"])\n",
+    "hints": [
+      "Check `if resp.status_code == 404: return None` BEFORE calling `resp.raise_for_status()`.",
+      "Always cast the returned price with `float(...)` in case JSON encodes whole numbers like `50` as `int`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "mockApiSpec": {
+      "baseUrl": "http://mockapi.local",
+      "routes": [
+        {
+          "path": "/products/{product_id}",
+          "singleObject": true,
+          "method": "GET",
+          "paginationType": "none",
+          "lookupField": "id",
+          "items": [
+            {
+              "id": 10,
+              "name": "Mechanical Keyboard",
+              "price": 89.5
+            },
+            {
+              "id": 20,
+              "name": "USB-C Hub",
+              "price": 50
+            }
+          ]
+        }
+      ]
+    },
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "product_id": 10
+        },
+        "expected": 89.5
+      },
+      {
+        "id": 2,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "product_id": 999
+        },
+        "expected": null
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "product_id": 20
+        },
+        "expected": 50
+      },
+      {
+        "id": 102,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "product_id": 0
+        },
+        "expected": null
+      }
+    ]
+  },
+  {
+    "id": "be-rest-3",
+    "arena": "backend",
+    "topicId": "rest-http-query-params",
+    "title": "3. Authenticated Header & Client Filtering",
+    "difficulty": "Medium",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "rest_client",
+    "functionName": "fetch_high_value_orders",
+    "description": "Implement `fetch_high_value_orders(base_url: str, api_key: str, status: str, min_total: float) -> list[dict]`.\n\n### API Contract\n- **Endpoint:** `GET /orders?status=<status>`\n- **Required Header:** `X-API-Key: <api_key>` (server returns `401 Unauthorized` if missing or invalid).\n- **Response (`200 OK`):** `{\"orders\": [{\"id\": 1, \"customer\": \"Ana\", \"status\": \"paid\", \"total\": 120.5}, ...]}`\n\n### Requirements\n1. Pass `X-API-Key` in request headers and `status` as a query parameter.\n2. Call `raise_for_status()`.\n3. Keep orders where `total >= min_total`, project each to `{\"id\": o[\"id\"], \"total\": float(o[\"total\"])}`, and return sorted by `id` ascending.",
+    "starterCode": "import requests\n\ndef fetch_high_value_orders(base_url: str, api_key: str, status: str, min_total: float) -> list[dict]:\n    pass\n",
+    "referenceSolution": "import requests\n\ndef fetch_high_value_orders(base_url: str, api_key: str, status: str, min_total: float) -> list[dict]:\n    with requests.Session() as session:\n        resp = session.get(\n            f\"{base_url.rstrip('/')}/orders\",\n            params={\"status\": status},\n            headers={\"X-API-Key\": api_key},\n            timeout=5.0,\n        )\n        resp.raise_for_status()\n        orders = resp.json().get(\"orders\", [])\n        filtered = [\n            {\"id\": o[\"id\"], \"total\": float(o[\"total\"])}\n            for o in orders\n            if float(o[\"total\"]) >= min_total\n        ]\n        filtered.sort(key=lambda x: x[\"id\"])\n        return filtered\n",
+    "hints": [
+      "Pass `headers={\"X-API-Key\": api_key}` and `params={\"status\": status}` to `session.get(...)`.",
+      "Make sure the comparison `total >= min_total` is inclusive and sort the projected dicts by `id`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "mockApiSpec": {
+      "baseUrl": "http://mockapi.local",
+      "routes": [
+        {
+          "path": "/orders",
+          "method": "GET",
+          "paginationType": "none",
+          "envelopeKey": "orders",
+          "filterFields": [
+            "status"
+          ],
+          "requiredHeaders": {
+            "X-API-Key": "secret-key-2026"
+          },
+          "items": [
+            {
+              "id": 3,
+              "customer": "Leo",
+              "status": "paid",
+              "total": 250
+            },
+            {
+              "id": 1,
+              "customer": "Ana",
+              "status": "paid",
+              "total": 100
+            },
+            {
+              "id": 2,
+              "customer": "Bob",
+              "status": "paid",
+              "total": 45
+            },
+            {
+              "id": 4,
+              "customer": "Mia",
+              "status": "pending",
+              "total": 500
+            }
+          ]
+        }
+      ]
+    },
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "api_key": "secret-key-2026",
+          "status": "paid",
+          "min_total": 100
+        },
+        "expected": [
+          {
+            "id": 1,
+            "total": 100
+          },
+          {
+            "id": 3,
+            "total": 250
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "api_key": "secret-key-2026",
+          "status": "pending",
+          "min_total": 600
+        },
+        "expected": []
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "api_key": "secret-key-2026",
+          "status": "pending",
+          "min_total": 500
+        },
+        "expected": [
+          {
+            "id": 4,
+            "total": 500
+          }
+        ]
+      },
+      {
+        "id": 102,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "api_key": "secret-key-2026",
+          "status": "refunded",
+          "min_total": 0
+        },
+        "expected": []
+      }
+    ]
+  },
+  {
+    "id": "be-page-1",
+    "arena": "backend",
+    "topicId": "rest-page-pagination",
+    "title": "4. Sum Total Revenue Across Paginated Invoices",
+    "difficulty": "Easy",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "rest_client",
+    "functionName": "sum_paginated_invoices",
+    "description": "Implement `sum_paginated_invoices(base_url: str, status: str) -> float` to aggregate all pages of matching invoices.\n\n### API Contract\n- **Endpoint:** `GET /invoices?status=<status>&page=<n>` (1-indexed)\n- **Response (`200 OK`):**\n```json\n{\n  \"page\": 1,\n  \"per_page\": 2,\n  \"total\": 5,\n  \"total_pages\": 3,\n  \"data\": [\n    { \"id\": 1, \"status\": \"paid\", \"amount\": 125.5 }\n  ]\n}\n```\n\n### Requirements\n1. Fetch `page=1` first to discover `total_pages`. If `total_pages == 0`, return `0.0`.\n2. Iterate through all remaining pages `2..total_pages` and sum `float(item[\"amount\"])`.\n3. Return `round(total, 2)`.",
+    "starterCode": "import requests\n\ndef sum_paginated_invoices(base_url: str, status: str) -> float:\n    pass\n",
+    "referenceSolution": "import requests\n\ndef sum_paginated_invoices(base_url: str, status: str) -> float:\n    total = 0.0\n    url = f\"{base_url.rstrip('/')}/invoices\"\n    with requests.Session() as session:\n        resp = session.get(url, params={\"status\": status, \"page\": 1}, timeout=5.0)\n        resp.raise_for_status()\n        first = resp.json()\n        total_pages = int(first.get(\"total_pages\", 0) or 0)\n        if total_pages <= 0:\n            return 0.0\n        total += sum(float(row[\"amount\"]) for row in first.get(\"data\", []))\n        for page in range(2, total_pages + 1):\n            r = session.get(url, params={\"status\": status, \"page\": page}, timeout=5.0)\n            r.raise_for_status()\n            total += sum(float(row[\"amount\"]) for row in r.json().get(\"data\", []))\n    return round(total, 2)\n",
+    "hints": [
+      "Read `total_pages` from page 1 instead of hardcoding a page limit.",
+      "Return `0.0` immediately when `total_pages == 0` so you do not request invalid pages."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "mockApiSpec": {
+      "baseUrl": "http://mockapi.local",
+      "routes": [
+        {
+          "path": "/invoices",
+          "method": "GET",
+          "paginationType": "page",
+          "pageSize": 2,
+          "envelopeKey": "data",
+          "filterFields": [
+            "status"
+          ],
+          "items": [
+            {
+              "id": 1,
+              "status": "paid",
+              "amount": 100.1
+            },
+            {
+              "id": 2,
+              "status": "paid",
+              "amount": 200.2
+            },
+            {
+              "id": 3,
+              "status": "paid",
+              "amount": 50.05
+            },
+            {
+              "id": 4,
+              "status": "paid",
+              "amount": 19.65
+            },
+            {
+              "id": 5,
+              "status": "paid",
+              "amount": 30
+            },
+            {
+              "id": 6,
+              "status": "void",
+              "amount": 999
+            }
+          ]
+        }
+      ]
+    },
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "status": "paid"
+        },
+        "expected": 400
+      },
+      {
+        "id": 2,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "status": "void"
+        },
+        "expected": 999
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "status": "overdue"
+        },
+        "expected": 0
+      },
+      {
+        "id": 102,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "status": "paid"
+        },
+        "mockApiSpec": {
+          "baseUrl": "http://mockapi.local",
+          "routes": [
+            {
+              "path": "/invoices",
+              "method": "GET",
+              "paginationType": "page",
+              "pageSize": 1,
+              "envelopeKey": "data",
+              "filterFields": [
+                "status"
+              ],
+              "items": [
+                {
+                  "id": 1,
+                  "status": "paid",
+                  "amount": 0.1
+                },
+                {
+                  "id": 2,
+                  "status": "paid",
+                  "amount": 0.2
+                },
+                {
+                  "id": 3,
+                  "status": "paid",
+                  "amount": 0.33
+                }
+              ]
+            }
+          ]
+        },
+        "expected": 0.63
+      }
+    ]
+  },
+  {
+    "id": "be-page-2",
+    "arena": "backend",
+    "topicId": "rest-page-pagination",
+    "title": "5. Football Matches Total Goals (HackerRank Classic)",
+    "difficulty": "Medium",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "rest_client",
+    "functionName": "get_total_goals",
+    "description": "Solve the classic **HackerRank REST API Intermediate** challenge: compute total goals scored by `team` in `year` across both home (`team1`) and away (`team2`) matches.\n\n### API Contract\n- **Endpoint:** `GET /football_matches?year=<year>&team1=<team>&page=<n>` and `GET /football_matches?year=<year>&team2=<team>&page=<n>`\n- **Response (`200 OK`):**\n```json\n{\n  \"page\": 1,\n  \"per_page\": 2,\n  \"total\": 3,\n  \"total_pages\": 2,\n  \"data\": [\n    { \"year\": 2025, \"team1\": \"Barcelona\", \"team2\": \"PSG\", \"team1goals\": \"3\", \"team2goals\": \"1\" }\n  ]\n}\n```\n\n### Requirements\n1. Query all pages where `team1 == team` (summing `int(match[\"team1goals\"])`).\n2. Query all pages where `team2 == team` (summing `int(match[\"team2goals\"])`).\n3. Return the integer sum of both.",
+    "starterCode": "import requests\n\ndef get_total_goals(base_url: str, team: str, year: int) -> int:\n    pass\n",
+    "referenceSolution": "import requests\n\ndef get_total_goals(base_url: str, team: str, year: int) -> int:\n    url = f\"{base_url.rstrip('/')}/football_matches\"\n    total_goals = 0\n    with requests.Session() as session:\n        for side_param, goal_key in ((\"team1\", \"team1goals\"), (\"team2\", \"team2goals\")):\n            r1 = session.get(url, params={\"year\": year, side_param: team, \"page\": 1}, timeout=5.0)\n            r1.raise_for_status()\n            p1 = r1.json()\n            total_pages = int(p1.get(\"total_pages\", 0) or 0)\n            if total_pages <= 0:\n                continue\n            total_goals += sum(int(m[goal_key]) for m in p1.get(\"data\", []))\n            for page in range(2, total_pages + 1):\n                rp = session.get(url, params={\"year\": year, side_param: team, \"page\": page}, timeout=5.0)\n                rp.raise_for_status()\n                total_goals += sum(int(m[goal_key]) for m in rp.json().get(\"data\", []))\n    return total_goals\n",
+    "hints": [
+      "A team scores `team1goals` when queried with `team1=team` and `team2goals` when queried with `team2=team`.",
+      "Remember `team1goals` and `team2goals` are strings in the JSON payload; cast with `int(...)`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "mockApiSpec": {
+      "baseUrl": "http://mockapi.local",
+      "routes": [
+        {
+          "path": "/football_matches",
+          "method": "GET",
+          "paginationType": "page",
+          "pageSize": 2,
+          "envelopeKey": "data",
+          "filterFields": [
+            "year",
+            "team1",
+            "team2",
+            "competition"
+          ],
+          "items": [
+            {
+              "competition": "UCL",
+              "year": 2025,
+              "team1": "Barcelona",
+              "team2": "PSG",
+              "team1goals": "3",
+              "team2goals": "1"
+            },
+            {
+              "competition": "UCL",
+              "year": 2025,
+              "team1": "Barcelona",
+              "team2": "Bayern",
+              "team1goals": "4",
+              "team2goals": "1"
+            },
+            {
+              "competition": "UCL",
+              "year": 2025,
+              "team1": "Barcelona",
+              "team2": "Inter",
+              "team1goals": "2",
+              "team2goals": "2"
+            },
+            {
+              "competition": "UCL",
+              "year": 2025,
+              "team1": "Arsenal",
+              "team2": "Barcelona",
+              "team1goals": "0",
+              "team2goals": "2"
+            },
+            {
+              "competition": "UCL",
+              "year": 2024,
+              "team1": "Barcelona",
+              "team2": "Napoli",
+              "team1goals": "5",
+              "team2goals": "0"
+            }
+          ]
+        }
+      ]
+    },
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "team": "Barcelona",
+          "year": 2025
+        },
+        "expected": 11
+      },
+      {
+        "id": 2,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "team": "PSG",
+          "year": 2025
+        },
+        "expected": 1
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "team": "Chelsea",
+          "year": 2025
+        },
+        "expected": 0
+      },
+      {
+        "id": 102,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "team": "Barcelona",
+          "year": 2024
+        },
+        "expected": 5
+      }
+    ]
+  },
+  {
+    "id": "be-page-3",
+    "arena": "backend",
+    "topicId": "rest-page-pagination",
+    "title": "6. Competition Winner Total Goals",
+    "difficulty": "Medium",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "rest_client",
+    "functionName": "get_winner_total_goals",
+    "description": "Implement `get_winner_total_goals(base_url: str, competition: str, year: int) -> int`.\n\n### API Contract\n1. `GET /competitions?name=<competition>&year=<year>` returns a paginated envelope whose `data` holds `{\"name\": str, \"year\": int, \"winner\": str}`. If `data` is empty, return `0`.\n2. `GET /football_matches?competition=<competition>&year=<year>&team1=<winner>&page=<n>` (and `team2=<winner>`) returns paginated matches.\n\n### Requirements\n1. Fetch the winner of `competition` in `year`.\n2. Sum all goals scored by that winner across every paginated home and away match **in that specific competition and year**.",
+    "starterCode": "import requests\n\ndef get_winner_total_goals(base_url: str, competition: str, year: int) -> int:\n    pass\n",
+    "referenceSolution": "import requests\n\ndef get_winner_total_goals(base_url: str, competition: str, year: int) -> int:\n    base = base_url.rstrip(\"/\")\n    with requests.Session() as session:\n        comp_resp = session.get(\n            f\"{base}/competitions\",\n            params={\"name\": competition, \"year\": year, \"page\": 1},\n            timeout=5.0,\n        )\n        comp_resp.raise_for_status()\n        comp_data = comp_resp.json().get(\"data\", [])\n        if not comp_data:\n            return 0\n        winner = comp_data[0][\"winner\"]\n\n        total = 0\n        for side_param, goal_key in ((\"team1\", \"team1goals\"), (\"team2\", \"team2goals\")):\n            r1 = session.get(\n                f\"{base}/football_matches\",\n                params={\"competition\": competition, \"year\": year, side_param: winner, \"page\": 1},\n                timeout=5.0,\n            )\n            r1.raise_for_status()\n            p1 = r1.json()\n            total_pages = int(p1.get(\"total_pages\", 0) or 0)\n            if total_pages <= 0:\n                continue\n            total += sum(int(m[goal_key]) for m in p1.get(\"data\", []))\n            for page in range(2, total_pages + 1):\n                rp = session.get(\n                    f\"{base}/football_matches\",\n                    params={\"competition\": competition, \"year\": year, side_param: winner, \"page\": page},\n                    timeout=5.0,\n                )\n                rp.raise_for_status()\n                total += sum(int(m[goal_key]) for m in rp.json().get(\"data\", []))\n        return total\n",
+    "hints": [
+      "Always include `competition` in `/football_matches` query params so matches from other leagues are excluded.",
+      "Handle missing competitions cleanly by returning `0` when `/competitions` `data` is empty."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "mockApiSpec": {
+      "baseUrl": "http://mockapi.local",
+      "routes": [
+        {
+          "path": "/competitions",
+          "method": "GET",
+          "paginationType": "page",
+          "pageSize": 10,
+          "envelopeKey": "data",
+          "filterFields": [
+            "name",
+            "year"
+          ],
+          "items": [
+            {
+              "name": "LaLiga",
+              "year": 2025,
+              "winner": "Real Madrid"
+            },
+            {
+              "name": "UCL",
+              "year": 2025,
+              "winner": "Arsenal"
+            }
+          ]
+        },
+        {
+          "path": "/football_matches",
+          "method": "GET",
+          "paginationType": "page",
+          "pageSize": 2,
+          "envelopeKey": "data",
+          "filterFields": [
+            "competition",
+            "year",
+            "team1",
+            "team2"
+          ],
+          "items": [
+            {
+              "competition": "LaLiga",
+              "year": 2025,
+              "team1": "Real Madrid",
+              "team2": "Sevilla",
+              "team1goals": "3",
+              "team2goals": "0"
+            },
+            {
+              "competition": "LaLiga",
+              "year": 2025,
+              "team1": "Real Madrid",
+              "team2": "Betis",
+              "team1goals": "2",
+              "team2goals": "1"
+            },
+            {
+              "competition": "LaLiga",
+              "year": 2025,
+              "team1": "Valencia",
+              "team2": "Real Madrid",
+              "team1goals": "1",
+              "team2goals": "2"
+            },
+            {
+              "competition": "UCL",
+              "year": 2025,
+              "team1": "Real Madrid",
+              "team2": "Milan",
+              "team1goals": "4",
+              "team2goals": "0"
+            },
+            {
+              "competition": "UCL",
+              "year": 2025,
+              "team1": "Arsenal",
+              "team2": "Milan",
+              "team1goals": "2",
+              "team2goals": "0"
+            }
+          ]
+        }
+      ]
+    },
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "competition": "LaLiga",
+          "year": 2025
+        },
+        "expected": 7
+      },
+      {
+        "id": 2,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "competition": "UCL",
+          "year": 2025
+        },
+        "expected": 2
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "competition": "SerieA",
+          "year": 2025
+        },
+        "expected": 0
+      },
+      {
+        "id": 102,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "competition": "LaLiga",
+          "year": 2020
+        },
+        "expected": 0
+      }
+    ]
+  },
+  {
+    "id": "be-cur-1",
+    "arena": "backend",
+    "topicId": "rest-cursor-filtering",
+    "title": "7. Cursor-Paginated Event Stream Collector",
+    "difficulty": "Medium",
+    "certTracks": [
+      "rest-api-intermediate",
+      "problem-solving",
+      "swe"
+    ],
+    "executionMode": "rest_client",
+    "functionName": "collect_error_event_ids",
+    "description": "Implement `collect_error_event_ids(base_url: str, service: str) -> list[str]` to traverse a cursor-paginated event stream.\n\n### API Contract\n- **Endpoint:** `GET /events?service=<service>&cursor=<token>` (omit `cursor` on the first request)\n- **Response (`200 OK`):**\n```json\n{\n  \"items\": [\n    { \"event_id\": \"evt-1\", \"service\": \"auth\", \"level\": \"ERROR\" }\n  ],\n  \"next_cursor\": \"cur_2\"\n}\n```\n\n### Requirements\n1. Traverse all pages until `next_cursor` is `None` or `\"\"`.\n2. Guard against duplicate cursors (`seen_cursors`) to prevent infinite loops.\n3. Return a list of `event_id`s where `level == \"ERROR\"` in traversal order.",
+    "starterCode": "import requests\n\ndef collect_error_event_ids(base_url: str, service: str) -> list[str]:\n    pass\n",
+    "referenceSolution": "import requests\n\ndef collect_error_event_ids(base_url: str, service: str) -> list[str]:\n    url = f\"{base_url.rstrip('/')}/events\"\n    result: list[str] = []\n    cursor: str | None = None\n    seen: set[str] = set()\n    with requests.Session() as session:\n        while True:\n            params = {\"service\": service}\n            if cursor:\n                params[\"cursor\"] = cursor\n            resp = session.get(url, params=params, timeout=5.0)\n            resp.raise_for_status()\n            payload = resp.json()\n            for item in payload.get(\"items\", []):\n                if item.get(\"level\") == \"ERROR\":\n                    result.append(item[\"event_id\"])\n            nxt = payload.get(\"next_cursor\")\n            if not nxt or nxt in seen:\n                break\n            seen.add(nxt)\n            cursor = nxt\n    return result\n",
+    "hints": [
+      "Start with `cursor = None` and omit the `cursor` query param on the initial call.",
+      "Stop when `not next_cursor` or `next_cursor in seen`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "mockApiSpec": {
+      "baseUrl": "http://mockapi.local",
+      "routes": [
+        {
+          "path": "/events",
+          "method": "GET",
+          "paginationType": "cursor",
+          "pageSize": 2,
+          "envelopeKey": "items",
+          "filterFields": [
+            "service"
+          ],
+          "items": [
+            {
+              "event_id": "evt-1",
+              "service": "auth",
+              "level": "ERROR"
+            },
+            {
+              "event_id": "evt-2",
+              "service": "auth",
+              "level": "INFO"
+            },
+            {
+              "event_id": "evt-3",
+              "service": "auth",
+              "level": "ERROR"
+            },
+            {
+              "event_id": "evt-4",
+              "service": "auth",
+              "level": "WARN"
+            },
+            {
+              "event_id": "evt-5",
+              "service": "auth",
+              "level": "ERROR"
+            },
+            {
+              "event_id": "evt-6",
+              "service": "billing",
+              "level": "INFO"
+            }
+          ]
+        }
+      ]
+    },
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "service": "auth"
+        },
+        "expected": [
+          "evt-1",
+          "evt-3",
+          "evt-5"
+        ]
+      },
+      {
+        "id": 2,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "service": "billing"
+        },
+        "expected": []
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "service": "search"
+        },
+        "expected": []
+      },
+      {
+        "id": 102,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "service": "ingest"
+        },
+        "mockApiSpec": {
+          "baseUrl": "http://mockapi.local",
+          "routes": [
+            {
+              "path": "/events",
+              "method": "GET",
+              "paginationType": "cursor",
+              "pageSize": 1,
+              "envelopeKey": "items",
+              "filterFields": [
+                "service"
+              ],
+              "items": [
+                {
+                  "event_id": "e-10",
+                  "service": "ingest",
+                  "level": "ERROR"
+                },
+                {
+                  "event_id": "e-11",
+                  "service": "ingest",
+                  "level": "ERROR"
+                }
+              ]
+            }
+          ]
+        },
+        "expected": [
+          "e-10",
+          "e-11"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-cur-2",
+    "arena": "backend",
+    "topicId": "rest-cursor-filtering",
+    "title": "8. Top Articles by Comments (Deterministic Tie-Break)",
+    "difficulty": "Medium",
+    "certTracks": [
+      "rest-api-intermediate",
+      "problem-solving",
+      "swe"
+    ],
+    "executionMode": "rest_client",
+    "functionName": "top_articles",
+    "description": "Implement `top_articles(base_url: str, limit: int) -> list[str]` over a cursor-paginated articles feed.\n\n### API Contract\n- **Endpoint:** `GET /articles?cursor=<token>`\n- **Response (`200 OK`):**\n```json\n{\n  \"items\": [\n    { \"title\": \"AsyncIO Internals\", \"story_title\": null, \"num_comments\": 42 }\n  ],\n  \"next_cursor\": \"c2\"\n}\n```\n\n### Rules\n1. Determine an article's name as `title` if non-null and non-empty; otherwise `story_title` if non-null and non-empty; otherwise **skip** the article.\n2. Treat `num_comments: null` as `0`.\n3. Sort articles by **descending `num_comments`**, breaking ties by **ascending alphabetical `name`**.\n4. Return the top `limit` article names (`[]` if `limit <= 0`).",
+    "starterCode": "import requests\n\ndef top_articles(base_url: str, limit: int) -> list[str]:\n    pass\n",
+    "referenceSolution": "import requests\n\ndef top_articles(base_url: str, limit: int) -> list[str]:\n    if limit <= 0:\n        return []\n    url = f\"{base_url.rstrip('/')}/articles\"\n    articles: list[tuple[int, str]] = []\n    cursor: str | None = None\n    seen: set[str] = set()\n    with requests.Session() as session:\n        while True:\n            params = {\"cursor\": cursor} if cursor else {}\n            resp = session.get(url, params=params, timeout=5.0)\n            resp.raise_for_status()\n            payload = resp.json()\n            for item in payload.get(\"items\", []):\n                name = item.get(\"title\") or item.get(\"story_title\")\n                if not name:\n                    continue\n                comments = int(item.get(\"num_comments\") or 0)\n                articles.append((comments, name))\n            nxt = payload.get(\"next_cursor\")\n            if not nxt or nxt in seen:\n                break\n            seen.add(nxt)\n            cursor = nxt\n    articles.sort(key=lambda x: (-x[0], x[1]))\n    return [name for _, name in articles[:limit]]\n",
+    "hints": [
+      "Use `name = item.get(\"title\") or item.get(\"story_title\")` and skip if falsy.",
+      "Sort with `key=lambda x: (-x[0], x[1])` so ties in comment count are ordered A-to-Z."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "mockApiSpec": {
+      "baseUrl": "http://mockapi.local",
+      "routes": [
+        {
+          "path": "/articles",
+          "method": "GET",
+          "paginationType": "cursor",
+          "pageSize": 2,
+          "envelopeKey": "items",
+          "items": [
+            {
+              "title": "Zeta",
+              "story_title": null,
+              "num_comments": 50
+            },
+            {
+              "title": null,
+              "story_title": "Alpha",
+              "num_comments": 50
+            },
+            {
+              "title": null,
+              "story_title": null,
+              "num_comments": 999
+            },
+            {
+              "title": "Beta",
+              "story_title": null,
+              "num_comments": 80
+            },
+            {
+              "title": "",
+              "story_title": "Gamma",
+              "num_comments": null
+            }
+          ]
+        }
+      ]
+    },
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "limit": 3
+        },
+        "expected": [
+          "Beta",
+          "Alpha",
+          "Zeta"
+        ]
+      },
+      {
+        "id": 2,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "limit": 0
+        },
+        "expected": []
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "limit": 10
+        },
+        "expected": [
+          "Beta",
+          "Alpha",
+          "Zeta",
+          "Gamma"
+        ]
+      },
+      {
+        "id": 102,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "limit": 2
+        },
+        "mockApiSpec": {
+          "baseUrl": "http://mockapi.local",
+          "routes": [
+            {
+              "path": "/articles",
+              "method": "GET",
+              "paginationType": "cursor",
+              "pageSize": 3,
+              "envelopeKey": "items",
+              "items": [
+                {
+                  "title": null,
+                  "story_title": "",
+                  "num_comments": 10
+                },
+                {
+                  "title": "Delta",
+                  "story_title": null,
+                  "num_comments": 10
+                },
+                {
+                  "title": "Echo",
+                  "story_title": null,
+                  "num_comments": 10
+                }
+              ]
+            }
+          ]
+        },
+        "expected": [
+          "Delta",
+          "Echo"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-cur-3",
+    "arena": "backend",
+    "topicId": "rest-cursor-filtering",
+    "title": "9. Cursor Aggregation & Top-N Spenders",
+    "difficulty": "Hard",
+    "certTracks": [
+      "rest-api-intermediate",
+      "problem-solving",
+      "swe"
+    ],
+    "executionMode": "rest_client",
+    "functionName": "top_spenders_by_category",
+    "description": "Implement `top_spenders_by_category(base_url: str, category: str, top_n: int) -> list[dict]`.\n\n### API Contract\n- **Endpoint:** `GET /transactions?cursor=<token>`\n- **Item Shape:** `{\"tx_id\": str, \"user_id\": str, \"category\": str, \"amount\": float, \"status\": str}`\n\n### Requirements\n1. Consume all cursor pages of `/transactions`.\n2. Keep only transactions with `status == \"completed\"` and matching `category`.\n3. Aggregate per `user_id`: `total_spent` (rounded to 2 decimals) and `tx_count`.\n4. Sort by `(-total_spent, user_id)` and return the top `top_n` records as `[{\"user_id\": ..., \"total_spent\": ..., \"tx_count\": ...}]`.",
+    "starterCode": "import requests\n\ndef top_spenders_by_category(base_url: str, category: str, top_n: int) -> list[dict]:\n    pass\n",
+    "referenceSolution": "from collections import defaultdict\nimport requests\n\ndef top_spenders_by_category(base_url: str, category: str, top_n: int) -> list[dict]:\n    if top_n <= 0:\n        return []\n    url = f\"{base_url.rstrip('/')}/transactions\"\n    totals: defaultdict[str, float] = defaultdict(float)\n    counts: defaultdict[str, int] = defaultdict(int)\n    cursor: str | None = None\n    seen: set[str] = set()\n    with requests.Session() as session:\n        while True:\n            params = {\"cursor\": cursor} if cursor else {}\n            resp = session.get(url, params=params, timeout=5.0)\n            resp.raise_for_status()\n            payload = resp.json()\n            for tx in payload.get(\"items\", []):\n                if tx.get(\"status\") == \"completed\" and tx.get(\"category\") == category:\n                    uid = tx[\"user_id\"]\n                    totals[uid] += float(tx[\"amount\"])\n                    counts[uid] += 1\n            nxt = payload.get(\"next_cursor\")\n            if not nxt or nxt in seen:\n                break\n            seen.add(nxt)\n            cursor = nxt\n    rows = [\n        {\"user_id\": uid, \"total_spent\": round(total, 2), \"tx_count\": counts[uid]}\n        for uid, total in totals.items()\n    ]\n    rows.sort(key=lambda r: (-r[\"total_spent\"], r[\"user_id\"]))\n    return rows[:top_n]\n",
+    "hints": [
+      "Filter strictly on both `status == \"completed\"` and `category == category` before aggregating.",
+      "Round `total_spent` after summing all transactions per user, then sort by `(-total_spent, user_id)`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "mockApiSpec": {
+      "baseUrl": "http://mockapi.local",
+      "routes": [
+        {
+          "path": "/transactions",
+          "method": "GET",
+          "paginationType": "cursor",
+          "pageSize": 2,
+          "envelopeKey": "items",
+          "items": [
+            {
+              "tx_id": "t1",
+              "user_id": "u2",
+              "category": "cloud",
+              "amount": 50,
+              "status": "completed"
+            },
+            {
+              "tx_id": "t2",
+              "user_id": "u1",
+              "category": "cloud",
+              "amount": 30,
+              "status": "completed"
+            },
+            {
+              "tx_id": "t3",
+              "user_id": "u1",
+              "category": "cloud",
+              "amount": 20,
+              "status": "completed"
+            },
+            {
+              "tx_id": "t4",
+              "user_id": "u3",
+              "category": "cloud",
+              "amount": 90,
+              "status": "refunded"
+            },
+            {
+              "tx_id": "t5",
+              "user_id": "u4",
+              "category": "cloud",
+              "amount": 75.25,
+              "status": "completed"
+            },
+            {
+              "tx_id": "t6",
+              "user_id": "u4",
+              "category": "hardware",
+              "amount": 200,
+              "status": "completed"
+            }
+          ]
+        }
+      ]
+    },
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "category": "cloud",
+          "top_n": 3
+        },
+        "expected": [
+          {
+            "user_id": "u4",
+            "total_spent": 75.25,
+            "tx_count": 1
+          },
+          {
+            "user_id": "u1",
+            "total_spent": 50,
+            "tx_count": 2
+          },
+          {
+            "user_id": "u2",
+            "total_spent": 50,
+            "tx_count": 1
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "category": "travel",
+          "top_n": 5
+        },
+        "expected": []
+      },
+      {
+        "id": 102,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "category": "hardware",
+          "top_n": 1
+        },
+        "expected": [
+          {
+            "user_id": "u4",
+            "total_spent": 200,
+            "tx_count": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-etl-1",
+    "arena": "backend",
+    "topicId": "rest-resilient-etl",
+    "title": "10. Multi-Endpoint Users + Orders Left Join",
+    "difficulty": "Medium",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "rest_client",
+    "functionName": "build_customer_spend_report",
+    "description": "Implement `build_customer_spend_report(base_url: str) -> list[dict]` by joining two paginated REST endpoints in memory (no `N+1` calls).\n\n### API Contract\n1. `GET /users?page=<n>` (page-paginated `data[]`): `{\"id\": int, \"name\": str, \"tier\": str}`\n2. `GET /orders?cursor=<token>` (cursor-paginated `items[]`): `{\"order_id\": int, \"user_id\": int|null, \"amount\": float, \"paid\": bool}`\n\n### Requirements\n1. Fetch all pages of `/users` and all cursor pages of `/orders`.\n2. Perform a **Left Join** anchored on `/users`: include users with `0` paid orders (`order_count: 0, total_paid: 0.0`).\n3. Only count orders where `paid is True` and `user_id` matches an existing user (ignore orphan/null `user_id`s).\n4. Return records sorted by `user_id` ascending:\n   `{\"user_id\": int, \"name\": str, \"tier\": str, \"order_count\": int, \"total_paid\": float}` (`total_paid` rounded to 2 decimals).",
+    "starterCode": "import requests\n\ndef build_customer_spend_report(base_url: str) -> list[dict]:\n    pass\n",
+    "referenceSolution": "from collections import defaultdict\nimport requests\n\ndef build_customer_spend_report(base_url: str) -> list[dict]:\n    base = base_url.rstrip(\"/\")\n    users: dict[int, dict] = {}\n    counts: defaultdict[int, int] = defaultdict(int)\n    totals: defaultdict[int, float] = defaultdict(float)\n\n    with requests.Session() as session:\n        r1 = session.get(f\"{base}/users\", params={\"page\": 1}, timeout=5.0)\n        r1.raise_for_status()\n        p1 = r1.json()\n        total_pages = int(p1.get(\"total_pages\", 0) or 0)\n        if total_pages > 0:\n            for u in p1.get(\"data\", []):\n                users[u[\"id\"]] = u\n            for page in range(2, total_pages + 1):\n                rp = session.get(f\"{base}/users\", params={\"page\": page}, timeout=5.0)\n                rp.raise_for_status()\n                for u in rp.json().get(\"data\", []):\n                    users[u[\"id\"]] = u\n\n        cursor: str | None = None\n        seen: set[str] = set()\n        while True:\n            params = {\"cursor\": cursor} if cursor else {}\n            ro = session.get(f\"{base}/orders\", params=params, timeout=5.0)\n            ro.raise_for_status()\n            po = ro.json()\n            for order in po.get(\"items\", []):\n                uid = order.get(\"user_id\")\n                if order.get(\"paid\") is True and uid in users:\n                    counts[uid] += 1\n                    totals[uid] += float(order[\"amount\"])\n            nxt = po.get(\"next_cursor\")\n            if not nxt or nxt in seen:\n                break\n            seen.add(nxt)\n            cursor = nxt\n\n    return [\n        {\n            \"user_id\": uid,\n            \"name\": u[\"name\"],\n            \"tier\": u[\"tier\"],\n            \"order_count\": counts[uid],\n            \"total_paid\": round(totals[uid], 2),\n        }\n        for uid, u in sorted(users.items(), key=lambda kv: kv[0])\n    ]\n",
+    "hints": [
+      "Build `users_by_id = {u[\"id\"]: u ...}` from `/users` first, then stream `/orders`.",
+      "Check both `order.get(\"paid\") is True` and `uid in users_by_id` to ignore unpaid and orphan orders."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "mockApiSpec": {
+      "baseUrl": "http://mockapi.local",
+      "routes": [
+        {
+          "path": "/users",
+          "method": "GET",
+          "paginationType": "page",
+          "pageSize": 2,
+          "envelopeKey": "data",
+          "items": [
+            {
+              "id": 2,
+              "name": "Bob",
+              "tier": "pro"
+            },
+            {
+              "id": 1,
+              "name": "Ana",
+              "tier": "free"
+            },
+            {
+              "id": 3,
+              "name": "Eva",
+              "tier": "pro"
+            }
+          ]
+        },
+        {
+          "path": "/orders",
+          "method": "GET",
+          "paginationType": "cursor",
+          "pageSize": 2,
+          "envelopeKey": "items",
+          "items": [
+            {
+              "order_id": 101,
+              "user_id": 1,
+              "amount": 25.5,
+              "paid": true
+            },
+            {
+              "order_id": 102,
+              "user_id": 1,
+              "amount": 14.5,
+              "paid": true
+            },
+            {
+              "order_id": 103,
+              "user_id": 2,
+              "amount": 99,
+              "paid": false
+            },
+            {
+              "order_id": 104,
+              "user_id": null,
+              "amount": 50,
+              "paid": true
+            },
+            {
+              "order_id": 105,
+              "user_id": 999,
+              "amount": 75,
+              "paid": true
+            }
+          ]
+        }
+      ]
+    },
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "base_url": "http://mockapi.local"
+        },
+        "expected": [
+          {
+            "user_id": 1,
+            "name": "Ana",
+            "tier": "free",
+            "order_count": 2,
+            "total_paid": 40
+          },
+          {
+            "user_id": 2,
+            "name": "Bob",
+            "tier": "pro",
+            "order_count": 0,
+            "total_paid": 0
+          },
+          {
+            "user_id": 3,
+            "name": "Eva",
+            "tier": "pro",
+            "order_count": 0,
+            "total_paid": 0
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "base_url": "http://mockapi.local"
+        },
+        "mockApiSpec": {
+          "baseUrl": "http://mockapi.local",
+          "routes": [
+            {
+              "path": "/users",
+              "method": "GET",
+              "paginationType": "page",
+              "pageSize": 2,
+              "envelopeKey": "data",
+              "items": []
+            },
+            {
+              "path": "/orders",
+              "method": "GET",
+              "paginationType": "cursor",
+              "pageSize": 2,
+              "envelopeKey": "items",
+              "items": [
+                {
+                  "order_id": 1,
+                  "user_id": 1,
+                  "amount": 10,
+                  "paid": true
+                }
+              ]
+            }
+          ]
+        },
+        "expected": []
+      }
+    ]
+  },
+  {
+    "id": "be-etl-2",
+    "arena": "backend",
+    "topicId": "rest-resilient-etl",
+    "title": "11. Resilient Client with 429 Retry-After & 503 Backoff",
+    "difficulty": "Medium",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "rest_client",
+    "functionName": "fetch_metrics_with_retry",
+    "description": "Implement `fetch_metrics_with_retry(base_url: str, max_retries: int) -> list[dict]` against an unreliable paginated endpoint.\n\n### API Contract\n- **Endpoint:** `GET /metrics?page=<n>` (page-paginated `data[]`)\n- May respond with `429 Too Many Requests` (with `Retry-After` header) or `503 Service Unavailable` before succeeding with `200 OK`.\n\n### Requirements\n1. Retry transient statuses `{429, 500, 502, 503, 504}` up to `max_retries` times per request.\n2. On `429`, respect the `Retry-After` header if present (convert to `float` seconds).\n3. Fail fast on non-retryable `4xx` errors via `raise_for_status()`.\n4. Return all `data` items across all pages sorted by `metric_id` ascending.",
+    "starterCode": "import time\nimport requests\n\ndef fetch_metrics_with_retry(base_url: str, max_retries: int) -> list[dict]:\n    pass\n",
+    "referenceSolution": "import time\nimport requests\n\nRETRYABLE = {429, 500, 502, 503, 504}\n\ndef _get_with_retry(session: requests.Session, url: str, params: dict, max_retries: int) -> dict:\n    for attempt in range(max_retries + 1):\n        resp = session.get(url, params=params, timeout=5.0)\n        if resp.status_code == 200:\n            return resp.json()\n        if resp.status_code not in RETRYABLE:\n            resp.raise_for_status()\n        if attempt == max_retries:\n            raise RuntimeError(f\"Exhausted retries with status {resp.status_code}\")\n        retry_after = resp.headers.get(\"Retry-After\")\n        delay = float(retry_after) if retry_after is not None else 0.005 * (2 ** attempt)\n        if delay > 0:\n            time.sleep(min(delay, 0.05))\n    raise RuntimeError(\"Unreachable\")\n\ndef fetch_metrics_with_retry(base_url: str, max_retries: int) -> list[dict]:\n    url = f\"{base_url.rstrip('/')}/metrics\"\n    items: list[dict] = []\n    with requests.Session() as session:\n        first = _get_with_retry(session, url, {\"page\": 1}, max_retries)\n        total_pages = int(first.get(\"total_pages\", 0) or 0)\n        if total_pages <= 0:\n            return []\n        items.extend(first.get(\"data\", []))\n        for page in range(2, total_pages + 1):\n            payload = _get_with_retry(session, url, {\"page\": page}, max_retries)\n            items.extend(payload.get(\"data\", []))\n    items.sort(key=lambda m: m[\"metric_id\"])\n    return items\n",
+    "hints": [
+      "Encapsulate retry logic in a helper `_get_with_retry(session, url, params, max_retries)` called for each page.",
+      "Allow `max_retries + 1` total attempts (`range(max_retries + 1)`)."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "mockApiSpec": {
+      "baseUrl": "http://mockapi.local",
+      "routes": [
+        {
+          "path": "/metrics",
+          "method": "GET",
+          "paginationType": "page",
+          "pageSize": 2,
+          "envelopeKey": "data",
+          "statusSequence": [
+            429,
+            503,
+            200
+          ],
+          "retryAfter": 0,
+          "items": [
+            {
+              "metric_id": 3,
+              "name": "p99_ms",
+              "value": 42
+            },
+            {
+              "metric_id": 1,
+              "name": "rps",
+              "value": 1200
+            },
+            {
+              "metric_id": 2,
+              "name": "err_pct",
+              "value": 0.1
+            }
+          ]
+        }
+      ]
+    },
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "max_retries": 3
+        },
+        "expected": [
+          {
+            "metric_id": 1,
+            "name": "rps",
+            "value": 1200
+          },
+          {
+            "metric_id": 2,
+            "name": "err_pct",
+            "value": 0.1
+          },
+          {
+            "metric_id": 3,
+            "name": "p99_ms",
+            "value": 42
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "max_retries": 2
+        },
+        "mockApiSpec": {
+          "baseUrl": "http://mockapi.local",
+          "routes": [
+            {
+              "path": "/metrics",
+              "method": "GET",
+              "paginationType": "page",
+              "pageSize": 1,
+              "envelopeKey": "data",
+              "statusSequence": [
+                429,
+                200,
+                503,
+                200
+              ],
+              "retryAfter": 0,
+              "items": [
+                {
+                  "metric_id": 20,
+                  "name": "mem_mb",
+                  "value": 128
+                },
+                {
+                  "metric_id": 10,
+                  "name": "cpu_pct",
+                  "value": 35
+                }
+              ]
+            }
+          ]
+        },
+        "expected": [
+          {
+            "metric_id": 10,
+            "name": "cpu_pct",
+            "value": 35
+          },
+          {
+            "metric_id": 20,
+            "name": "mem_mb",
+            "value": 128
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-etl-3",
+    "arena": "backend",
+    "topicId": "rest-resilient-etl",
+    "title": "12. Nested JSON Flattening & Resilient Multi-Resource ETL",
+    "difficulty": "Hard",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "rest_client",
+    "functionName": "etl_shipments_summary",
+    "description": "Implement `etl_shipments_summary(base_url: str, region: str) -> list[dict]` combining resilient retries, multi-endpoint join, and nested JSON flattening.\n\n### API Contract\n1. `GET /warehouses` (may emit `503` transiently) returns `{\"warehouses\": [{\"id\": \"w1\", \"region\": \"us-east\", \"location\": {\"city\": \"NYC\"}}]}`\n2. `GET /shipments?cursor=<token>` (may emit `429` transiently) returns cursor-paginated `items[]`:\n   `{\"shipment_id\": \"s1\", \"warehouse_id\": \"w1\", \"payload\": {\"weight_kg\": 12.5, \"items\": [{\"sku\": \"A\", \"qty\": 3}]}}`\n\n### Requirements\n1. Retry `429` / `503` responses up to 3 times per request.\n2. Keep only shipments belonging to warehouses in `region`.\n3. Safely flatten `city = (wh.get(\"location\") or {}).get(\"city\", \"\")` and compute `total_units = sum(int(i.get(\"qty\", 0)) for i in (payload.get(\"items\") or []))`.\n4. Return records sorted by `shipment_id` ascending:\n   `{\"shipment_id\": str, \"city\": str, \"weight_kg\": float, \"total_units\": int}`.",
+    "starterCode": "import time\nimport requests\n\ndef etl_shipments_summary(base_url: str, region: str) -> list[dict]:\n    pass\n",
+    "referenceSolution": "import time\nimport requests\n\nRETRYABLE = {429, 500, 502, 503, 504}\n\ndef _resilient_get(session: requests.Session, url: str, params: dict | None = None, max_retries: int = 3) -> dict:\n    for attempt in range(max_retries + 1):\n        resp = session.get(url, params=params, timeout=5.0)\n        if resp.status_code == 200:\n            return resp.json()\n        if resp.status_code not in RETRYABLE or attempt == max_retries:\n            resp.raise_for_status()\n        retry_after = resp.headers.get(\"Retry-After\")\n        delay = float(retry_after) if retry_after is not None else 0.0\n        if delay > 0:\n            time.sleep(min(delay, 0.05))\n    raise RuntimeError(\"Unreachable\")\n\ndef etl_shipments_summary(base_url: str, region: str) -> list[dict]:\n    base = base_url.rstrip(\"/\")\n    with requests.Session() as session:\n        wh_payload = _resilient_get(session, f\"{base}/warehouses\")\n        wh_by_id = {\n            w[\"id\"]: w\n            for w in wh_payload.get(\"warehouses\", [])\n            if w.get(\"region\") == region\n        }\n        out: list[dict] = []\n        cursor: str | None = None\n        seen: set[str] = set()\n        while True:\n            params = {\"cursor\": cursor} if cursor else {}\n            sh_payload = _resilient_get(session, f\"{base}/shipments\", params=params)\n            for s in sh_payload.get(\"items\", []):\n                wh = wh_by_id.get(s.get(\"warehouse_id\"))\n                if not wh:\n                    continue\n                city = (wh.get(\"location\") or {}).get(\"city\", \"\")\n                p = s.get(\"payload\") or {}\n                items = p.get(\"items\") or []\n                total_units = sum(int(item.get(\"qty\", 0)) for item in items)\n                out.append({\n                    \"shipment_id\": s[\"shipment_id\"],\n                    \"city\": city,\n                    \"weight_kg\": float(p.get(\"weight_kg\", 0.0)),\n                    \"total_units\": total_units,\n                })\n            nxt = sh_payload.get(\"next_cursor\")\n            if not nxt or nxt in seen:\n                break\n            seen.add(nxt)\n            cursor = nxt\n    out.sort(key=lambda r: r[\"shipment_id\"])\n    return out\n",
+    "hints": [
+      "Use `(wh.get(\"location\") or {}).get(\"city\", \"\")` so an explicit `null` location never triggers `AttributeError`.",
+      "Index filtered warehouses by `id` before traversing `/shipments`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "mockApiSpec": {
+      "baseUrl": "http://mockapi.local",
+      "routes": [
+        {
+          "path": "/warehouses",
+          "method": "GET",
+          "paginationType": "none",
+          "envelopeKey": "warehouses",
+          "statusSequence": [
+            503,
+            200
+          ],
+          "items": [
+            {
+              "id": "w1",
+              "region": "us-east",
+              "location": {
+                "city": "NYC"
+              }
+            },
+            {
+              "id": "w2",
+              "region": "us-east",
+              "location": null
+            },
+            {
+              "id": "w3",
+              "region": "eu-west",
+              "location": {
+                "city": "Dublin"
+              }
+            }
+          ]
+        },
+        {
+          "path": "/shipments",
+          "method": "GET",
+          "paginationType": "cursor",
+          "pageSize": 2,
+          "envelopeKey": "items",
+          "statusSequence": [
+            429,
+            200
+          ],
+          "retryAfter": 0,
+          "items": [
+            {
+              "shipment_id": "s2",
+              "warehouse_id": "w1",
+              "payload": {
+                "weight_kg": 10.5,
+                "items": [
+                  {
+                    "sku": "A",
+                    "qty": 2
+                  },
+                  {
+                    "sku": "B",
+                    "qty": 3
+                  }
+                ]
+              }
+            },
+            {
+              "shipment_id": "s1",
+              "warehouse_id": "w2",
+              "payload": {
+                "weight_kg": 4,
+                "items": []
+              }
+            },
+            {
+              "shipment_id": "s3",
+              "warehouse_id": "w3",
+              "payload": {
+                "weight_kg": 9,
+                "items": [
+                  {
+                    "sku": "C",
+                    "qty": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "region": "us-east"
+        },
+        "expected": [
+          {
+            "shipment_id": "s1",
+            "city": "",
+            "weight_kg": 4,
+            "total_units": 0
+          },
+          {
+            "shipment_id": "s2",
+            "city": "NYC",
+            "weight_kg": 10.5,
+            "total_units": 5
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "region": "eu-west"
+        },
+        "expected": [
+          {
+            "shipment_id": "s3",
+            "city": "Dublin",
+            "weight_kg": 9,
+            "total_units": 1
+          }
+        ]
+      },
+      {
+        "id": 102,
+        "input": {
+          "base_url": "http://mockapi.local",
+          "region": "ap-south"
+        },
+        "expected": []
+      }
+    ]
+  },
+  {
+    "id": "be-rt-1",
+    "arena": "backend",
+    "topicId": "fastapi-routing-params",
+    "title": "13. Static vs Dynamic Route Precedence",
+    "difficulty": "Easy",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "fastapi_app",
+    "functionName": "app",
+    "description": "Build a FastAPI `app` with proper static-before-dynamic route precedence and path validation:\n\n1. `GET /users/me` returns `200 OK` with `{\"user_id\": \"me\", \"role\": \"current\"}`.\n2. `GET /users/{user_id}` accepts `user_id: int = Path(..., ge=1)` and returns `200 OK` with `{\"user_id\": user_id, \"role\": \"member\"}`.\n3. Non-integer or `< 1` values for `user_id` must automatically return `422`.",
+    "starterCode": "from fastapi import FastAPI, Path\n\napp = FastAPI()\n\n# Define GET /users/me before GET /users/{user_id}\n",
+    "referenceSolution": "from fastapi import FastAPI, Path\n\napp = FastAPI()\n\n@app.get(\"/users/me\")\ndef get_me() -> dict[str, str]:\n    return {\"user_id\": \"me\", \"role\": \"current\"}\n\n@app.get(\"/users/{user_id}\")\ndef get_user(user_id: int = Path(..., ge=1)) -> dict[str, int | str]:\n    return {\"user_id\": user_id, \"role\": \"member\"}\n",
+    "hints": [
+      "Register `@app.get(\"/users/me\")` BEFORE `@app.get(\"/users/{user_id}\")` because Starlette evaluates routes in order.",
+      "Use `user_id: int = Path(..., ge=1)` so `/users/0` and `/users/abc` yield `422`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/users/me",
+            "expectedStatus": 200,
+            "expectedJson": {
+              "user_id": "me",
+              "role": "current"
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/users/42",
+            "expectedStatus": 200,
+            "expectedJson": {
+              "user_id": 42,
+              "role": "member"
+            }
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/users/0",
+            "expectedStatus": 422
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/users/abc",
+            "expectedStatus": 422
+          },
+          {
+            "method": "GET",
+            "path": "/users/1",
+            "expectedStatus": 200,
+            "expectedJson": {
+              "user_id": 1,
+              "role": "member"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-rt-2",
+    "arena": "backend",
+    "topicId": "fastapi-routing-params",
+    "title": "14. Query Constraints & Optional Filtering",
+    "difficulty": "Easy",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "fastapi_app",
+    "functionName": "app",
+    "description": "Given the `ITEMS` catalog in starter code, implement `GET /items` with validated query parameters:\n\n- `category: str | None = Query(default=None)`\n- `min_price: float = Query(default=0.0, ge=0.0)`\n- `limit: int = Query(default=10, ge=1, le=50)`\n\nFilter items matching `category` (when provided) and `price >= min_price`, slice to `[:limit]`, and return `{\"count\": len(result), \"items\": result}`.",
+    "starterCode": "from fastapi import FastAPI, Query\n\napp = FastAPI()\n\nITEMS = [\n    {\"id\": 1, \"name\": \"Laptop\", \"category\": \"tech\", \"price\": 1200.0},\n    {\"id\": 2, \"name\": \"Mouse\", \"category\": \"tech\", \"price\": 35.0},\n    {\"id\": 3, \"name\": \"Desk\", \"category\": \"office\", \"price\": 450.0},\n    {\"id\": 4, \"name\": \"Monitor\", \"category\": \"tech\", \"price\": 300.0},\n]\n\n# Implement GET /items\n",
+    "referenceSolution": "from fastapi import FastAPI, Query\n\napp = FastAPI()\n\nITEMS = [\n    {\"id\": 1, \"name\": \"Laptop\", \"category\": \"tech\", \"price\": 1200.0},\n    {\"id\": 2, \"name\": \"Mouse\", \"category\": \"tech\", \"price\": 35.0},\n    {\"id\": 3, \"name\": \"Desk\", \"category\": \"office\", \"price\": 450.0},\n    {\"id\": 4, \"name\": \"Monitor\", \"category\": \"tech\", \"price\": 300.0},\n]\n\n@app.get(\"/items\")\ndef list_items(\n    category: str | None = Query(default=None),\n    min_price: float = Query(default=0.0, ge=0.0),\n    limit: int = Query(default=10, ge=1, le=50),\n) -> dict[str, object]:\n    filtered = [\n        item for item in ITEMS\n        if (category is None or item[\"category\"] == category)\n        and item[\"price\"] >= min_price\n    ]\n    sliced = filtered[:limit]\n    return {\"count\": len(sliced), \"items\": sliced}\n",
+    "hints": [
+      "Use `Query(default=..., ge=..., le=...)` to let FastAPI enforce numeric bounds and emit `422` automatically.",
+      "Apply `[:limit]` AFTER filtering by `category` and `min_price`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/items",
+            "params": {
+              "category": "tech",
+              "min_price": 100
+            },
+            "expectedStatus": 200,
+            "expectedJson": {
+              "count": 2,
+              "items": [
+                {
+                  "id": 1,
+                  "name": "Laptop",
+                  "category": "tech",
+                  "price": 1200
+                },
+                {
+                  "id": 4,
+                  "name": "Monitor",
+                  "category": "tech",
+                  "price": 300
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/items",
+            "params": {
+              "limit": 100
+            },
+            "expectedStatus": 422
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/items",
+            "params": {
+              "min_price": -5
+            },
+            "expectedStatus": 422
+          },
+          {
+            "method": "GET",
+            "path": "/items",
+            "params": {
+              "limit": 1
+            },
+            "expectedStatus": 200,
+            "expectedJson": {
+              "count": 1,
+              "items": [
+                {
+                  "id": 1,
+                  "name": "Laptop",
+                  "category": "tech",
+                  "price": 1200
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-rt-3",
+    "arena": "backend",
+    "topicId": "fastapi-routing-params",
+    "title": "15. Enum Constraints & Multi-Segment Path Converters",
+    "difficulty": "Medium",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "fastapi_app",
+    "functionName": "app",
+    "description": "Implement two routes in `app`:\n\n1. `GET /deployments/{env}/services`:\n   - `env: EnvEnum` where `EnvEnum` allows `\"dev\"`, `\"staging\"`, `\"prod\"` (invalid `env` yields `422`).\n   - Optional `active: bool | None = Query(default=None)`.\n   - Filter `SERVICES` by `env.value` (and `active` if not `None`), returning `{\"env\": env.value, \"services\": [s[\"name\"] for s in matches]}`.\n2. `GET /files/{file_path:path}`:\n   - Captures nested paths like `a/b/c.txt` and returns `{\"path\": file_path, \"depth\": <number of non-empty segments>}`.",
+    "starterCode": "from enum import Enum\nfrom fastapi import FastAPI, Query\n\napp = FastAPI()\n\nSERVICES = [\n    {\"name\": \"auth-api\", \"env\": \"prod\", \"active\": True},\n    {\"name\": \"ml-worker\", \"env\": \"prod\", \"active\": False},\n    {\"name\": \"etl-sync\", \"env\": \"staging\", \"active\": True},\n]\n\n# Define EnvEnum and both routes\n",
+    "referenceSolution": "from enum import Enum\nfrom fastapi import FastAPI, Query\n\napp = FastAPI()\n\nSERVICES = [\n    {\"name\": \"auth-api\", \"env\": \"prod\", \"active\": True},\n    {\"name\": \"ml-worker\", \"env\": \"prod\", \"active\": False},\n    {\"name\": \"etl-sync\", \"env\": \"staging\", \"active\": True},\n]\n\nclass EnvEnum(str, Enum):\n    DEV = \"dev\"\n    STAGING = \"staging\"\n    PROD = \"prod\"\n\n@app.get(\"/deployments/{env}/services\")\ndef get_deployments(env: EnvEnum, active: bool | None = Query(default=None)) -> dict[str, object]:\n    matches = [\n        s[\"name\"]\n        for s in SERVICES\n        if s[\"env\"] == env.value and (active is None or s[\"active\"] is active)\n    ]\n    return {\"env\": env.value, \"services\": matches}\n\n@app.get(\"/files/{file_path:path}\")\ndef inspect_file(file_path: str) -> dict[str, object]:\n    segments = [seg for seg in file_path.split(\"/\") if seg]\n    return {\"path\": file_path, \"depth\": len(segments)}\n",
+    "hints": [
+      "Inherit `class EnvEnum(str, Enum)` so FastAPI validates path parameters against the allowed enum members.",
+      "Use Starlette's `:path` converter (`{file_path:path}`) so slashes inside `file_path` do not 404."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/deployments/prod/services",
+            "params": {
+              "active": "true"
+            },
+            "expectedStatus": 200,
+            "expectedJson": {
+              "env": "prod",
+              "services": [
+                "auth-api"
+              ]
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/files/data/bronze/events.parquet",
+            "expectedStatus": 200,
+            "expectedJson": {
+              "path": "data/bronze/events.parquet",
+              "depth": 3
+            }
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/deployments/qa/services",
+            "expectedStatus": 422
+          },
+          {
+            "method": "GET",
+            "path": "/deployments/dev/services",
+            "expectedStatus": 200,
+            "expectedJson": {
+              "env": "dev",
+              "services": []
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-pyd-1",
+    "arena": "backend",
+    "topicId": "fastapi-pydantic-validation",
+    "title": "16. Pydantic v2 BaseModel & Strict Field Constraints",
+    "difficulty": "Easy",
+    "certTracks": [
+      "python-basic",
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "fastapi_app",
+    "functionName": "app",
+    "description": "Build `POST /products` returning `201 Created` using a Pydantic v2 `ProductIn` schema:\n\n- Configure `model_config = ConfigDict(extra=\"forbid\")` so unknown fields return `422`.\n- `sku: str = Field(min_length=3, max_length=20, pattern=r\"^[A-Z0-9-]+$\")`\n- `price: float = Field(gt=0)`\n- `stock: int = Field(default=0, ge=0)`\n\nReturn `{\"sku\": product.sku, \"price\": product.price, \"stock\": product.stock, \"in_stock\": product.stock > 0}`.",
+    "starterCode": "from fastapi import FastAPI, status\nfrom pydantic import BaseModel, ConfigDict, Field\n\napp = FastAPI()\n\n# Define ProductIn and POST /products\n",
+    "referenceSolution": "from fastapi import FastAPI, status\nfrom pydantic import BaseModel, ConfigDict, Field\n\napp = FastAPI()\n\nclass ProductIn(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    sku: str = Field(min_length=3, max_length=20, pattern=r\"^[A-Z0-9-]+$\")\n    price: float = Field(gt=0)\n    stock: int = Field(default=0, ge=0)\n\n@app.post(\"/products\", status_code=status.HTTP_201_CREATED)\ndef create_product(product: ProductIn) -> dict[str, object]:\n    return {\n        \"sku\": product.sku,\n        \"price\": product.price,\n        \"stock\": product.stock,\n        \"in_stock\": product.stock > 0,\n    }\n",
+    "hints": [
+      "Use `ConfigDict(extra=\"forbid\")` in Pydantic v2 instead of v1 `class Config`.",
+      "Pass `status_code=201` on `@app.post(\"/products\", ...)`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "steps": [
+          {
+            "method": "POST",
+            "path": "/products",
+            "json": {
+              "sku": "SKU-101",
+              "price": 29.99,
+              "stock": 5
+            },
+            "expectedStatus": 201,
+            "expectedJson": {
+              "sku": "SKU-101",
+              "price": 29.99,
+              "stock": 5,
+              "in_stock": true
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/products",
+            "json": {
+              "sku": "ab",
+              "price": 10
+            },
+            "expectedStatus": 422
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "steps": [
+          {
+            "method": "POST",
+            "path": "/products",
+            "json": {
+              "sku": "SKU-102",
+              "price": 0
+            },
+            "expectedStatus": 422
+          },
+          {
+            "method": "POST",
+            "path": "/products",
+            "json": {
+              "sku": "SKU-102",
+              "price": 10,
+              "extra_field": 1
+            },
+            "expectedStatus": 422
+          },
+          {
+            "method": "POST",
+            "path": "/products",
+            "json": {
+              "sku": "SKU-103",
+              "price": 15
+            },
+            "expectedStatus": 201,
+            "expectedJson": {
+              "sku": "SKU-103",
+              "price": 15,
+              "stock": 0,
+              "in_stock": false
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-pyd-2",
+    "arena": "backend",
+    "topicId": "fastapi-pydantic-validation",
+    "title": "17. Nested Schemas & @field_validator Normalization",
+    "difficulty": "Medium",
+    "certTracks": [
+      "python-basic",
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "fastapi_app",
+    "functionName": "app",
+    "description": "Implement `POST /customers` returning `201 Created` with nested Pydantic v2 models:\n\n1. `Address`: `city: str = Field(min_length=1)`, `postal_code: str = Field(min_length=3)`.\n2. `CustomerIn`:\n   - `name: str = Field(min_length=1)`\n   - `email: str` — `@field_validator(\"email\")` must strip whitespace, lowercase, and raise `ValueError` if `\"@\"` is missing or domain lacks `\".\"`.\n   - `tags: list[str] = Field(default_factory=list)` — `@field_validator(\"tags\")` must strip each tag, drop empty strings, and deduplicate while preserving order.\n   - `address: Address`\n\nReturn `customer.model_dump()`.",
+    "starterCode": "from fastapi import FastAPI, status\nfrom pydantic import BaseModel, Field, field_validator\n\napp = FastAPI()\n\n# Define Address, CustomerIn, and POST /customers\n",
+    "referenceSolution": "from fastapi import FastAPI, status\nfrom pydantic import BaseModel, Field, field_validator\n\napp = FastAPI()\n\nclass Address(BaseModel):\n    city: str = Field(min_length=1)\n    postal_code: str = Field(min_length=3)\n\nclass CustomerIn(BaseModel):\n    name: str = Field(min_length=1)\n    email: str\n    tags: list[str] = Field(default_factory=list)\n    address: Address\n\n    @field_validator(\"email\")\n    @classmethod\n    def normalize_email(cls, value: str) -> str:\n        cleaned = value.strip().lower()\n        if \"@\" not in cleaned:\n            raise ValueError(\"Invalid email\")\n        _, domain = cleaned.split(\"@\", 1)\n        if \".\" not in domain or not cleaned.split(\"@\", 1)[0]:\n            raise ValueError(\"Invalid email domain\")\n        return cleaned\n\n    @field_validator(\"tags\")\n    @classmethod\n    def clean_tags(cls, values: list[str]) -> list[str]:\n        seen: set[str] = set()\n        out: list[str] = []\n        for tag in values:\n            t = tag.strip()\n            if t and t not in seen:\n                seen.add(t)\n                out.append(t)\n        return out\n\n@app.post(\"/customers\", status_code=status.HTTP_201_CREATED)\ndef create_customer(customer: CustomerIn) -> dict[str, object]:\n    return customer.model_dump()\n",
+    "hints": [
+      "Always decorate `@field_validator(...)` with `@classmethod` in Pydantic v2.",
+      "Raise `ValueError` inside validators so FastAPI converts failures into structured `422` errors."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "steps": [
+          {
+            "method": "POST",
+            "path": "/customers",
+            "json": {
+              "name": "Alice",
+              "email": "  Alice@Example.COM  ",
+              "tags": [
+                " vip ",
+                "",
+                "vip",
+                "data"
+              ],
+              "address": {
+                "city": "San Salvador",
+                "postal_code": "1101"
+              }
+            },
+            "expectedStatus": 201,
+            "expectedJson": {
+              "name": "Alice",
+              "email": "alice@example.com",
+              "tags": [
+                "vip",
+                "data"
+              ],
+              "address": {
+                "city": "San Salvador",
+                "postal_code": "1101"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "steps": [
+          {
+            "method": "POST",
+            "path": "/customers",
+            "json": {
+              "name": "Bob",
+              "email": "bad-email",
+              "address": {
+                "city": "NYC",
+                "postal_code": "10001"
+              }
+            },
+            "expectedStatus": 422
+          },
+          {
+            "method": "POST",
+            "path": "/customers",
+            "json": {
+              "name": "Bob",
+              "email": "bob@co.io",
+              "address": {
+                "city": "",
+                "postal_code": "10001"
+              }
+            },
+            "expectedStatus": 422
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-pyd-3",
+    "arena": "backend",
+    "topicId": "fastapi-pydantic-validation",
+    "title": "18. Cross-Field @model_validator Invariants",
+    "difficulty": "Medium",
+    "certTracks": [
+      "python-basic",
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "fastapi_app",
+    "functionName": "app",
+    "description": "Build `POST /bookings` returning `201 Created` with cross-field invariants via `@model_validator(mode=\"after\")`:\n\n- `room_id: str = Field(min_length=1)`\n- `start_day: int = Field(ge=1, le=365)`\n- `end_day: int = Field(ge=1, le=365)`\n- `guests: int = Field(ge=1, le=10)`\n- `vip_code: str | None = None`\n\n### Cross-Field Rules\n1. `end_day` MUST be strictly greater than `start_day`.\n2. If `guests > 4`, `vip_code` MUST be a non-empty string after stripping whitespace.\n\nReturn `{\"room_id\": b.room_id, \"nights\": b.end_day - b.start_day, \"guests\": b.guests, \"vip\": bool(b.vip_code and b.vip_code.strip())}`.",
+    "starterCode": "from fastapi import FastAPI, status\nfrom pydantic import BaseModel, Field, model_validator\n\napp = FastAPI()\n\n# Define BookingIn and POST /bookings\n",
+    "referenceSolution": "from fastapi import FastAPI, status\nfrom pydantic import BaseModel, Field, model_validator\n\napp = FastAPI()\n\nclass BookingIn(BaseModel):\n    room_id: str = Field(min_length=1)\n    start_day: int = Field(ge=1, le=365)\n    end_day: int = Field(ge=1, le=365)\n    guests: int = Field(ge=1, le=10)\n    vip_code: str | None = None\n\n    @model_validator(mode=\"after\")\n    def validate_booking(self) -> \"BookingIn\":\n        if self.end_day <= self.start_day:\n            raise ValueError(\"end_day must be > start_day\")\n        if self.guests > 4 and not (self.vip_code and self.vip_code.strip()):\n            raise ValueError(\"vip_code required for > 4 guests\")\n        return self\n\n@app.post(\"/bookings\", status_code=status.HTTP_201_CREATED)\ndef create_booking(booking: BookingIn) -> dict[str, object]:\n    return {\n        \"room_id\": booking.room_id,\n        \"nights\": booking.end_day - booking.start_day,\n        \"guests\": booking.guests,\n        \"vip\": bool(booking.vip_code and booking.vip_code.strip()),\n    }\n",
+    "hints": [
+      "Use `@model_validator(mode=\"after\")` as an instance method taking `self` and returning `self`.",
+      "Raise `ValueError(...)` when cross-field invariants fail."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "steps": [
+          {
+            "method": "POST",
+            "path": "/bookings",
+            "json": {
+              "room_id": "R-10",
+              "start_day": 10,
+              "end_day": 14,
+              "guests": 2
+            },
+            "expectedStatus": 201,
+            "expectedJson": {
+              "room_id": "R-10",
+              "nights": 4,
+              "guests": 2,
+              "vip": false
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/bookings",
+            "json": {
+              "room_id": "R-10",
+              "start_day": 15,
+              "end_day": 15,
+              "guests": 2
+            },
+            "expectedStatus": 422
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "steps": [
+          {
+            "method": "POST",
+            "path": "/bookings",
+            "json": {
+              "room_id": "R-20",
+              "start_day": 1,
+              "end_day": 3,
+              "guests": 6
+            },
+            "expectedStatus": 422
+          },
+          {
+            "method": "POST",
+            "path": "/bookings",
+            "json": {
+              "room_id": "R-20",
+              "start_day": 1,
+              "end_day": 3,
+              "guests": 6,
+              "vip_code": "VIP-99"
+            },
+            "expectedStatus": 201,
+            "expectedJson": {
+              "room_id": "R-20",
+              "nights": 2,
+              "guests": 6,
+              "vip": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-err-1",
+    "arena": "backend",
+    "topicId": "fastapi-responses-errors",
+    "title": "19. Stripping Secrets with response_model",
+    "difficulty": "Easy",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "fastapi_app",
+    "functionName": "app",
+    "description": "Given `USERS_DB` containing sensitive internal fields (`hashed_password`, `api_secret`), define a `UserPublic` Pydantic model exposing ONLY `id: int`, `username: str`, `email: str`, `is_active: bool`.\n\n1. `GET /users` with `response_model=list[UserPublic]` returns all users sorted by `id` ascending, with all secret fields stripped.\n2. `GET /users/{user_id}` with `response_model=UserPublic` returns the public user or raises `HTTPException(status_code=404, detail=\"User not found\")`.",
+    "starterCode": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\n\napp = FastAPI()\n\nUSERS_DB = {\n    1: {\"id\": 1, \"username\": \"diego\", \"email\": \"diego@coe.dev\", \"is_active\": True, \"hashed_password\": \"pbkdf2$123\", \"api_secret\": \"sk_live_abc\"},\n    2: {\"id\": 2, \"username\": \"ana\", \"email\": \"ana@coe.dev\", \"is_active\": False, \"hashed_password\": \"pbkdf2$456\", \"api_secret\": \"sk_live_xyz\"},\n}\n\n# Define UserPublic and routes with response_model\n",
+    "referenceSolution": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\n\napp = FastAPI()\n\nUSERS_DB = {\n    1: {\"id\": 1, \"username\": \"diego\", \"email\": \"diego@coe.dev\", \"is_active\": True, \"hashed_password\": \"pbkdf2$123\", \"api_secret\": \"sk_live_abc\"},\n    2: {\"id\": 2, \"username\": \"ana\", \"email\": \"ana@coe.dev\", \"is_active\": False, \"hashed_password\": \"pbkdf2$456\", \"api_secret\": \"sk_live_xyz\"},\n}\n\nclass UserPublic(BaseModel):\n    id: int\n    username: str\n    email: str\n    is_active: bool\n\n@app.get(\"/users\", response_model=list[UserPublic])\ndef list_users() -> list[dict[str, object]]:\n    return [USERS_DB[k] for k in sorted(USERS_DB)]\n\n@app.get(\"/users/{user_id}\", response_model=UserPublic)\ndef get_user(user_id: int) -> dict[str, object]:\n    user = USERS_DB.get(user_id)\n    if not user:\n        raise HTTPException(status_code=404, detail=\"User not found\")\n    return user\n",
+    "hints": [
+      "Attach `response_model=UserPublic` and `response_model=list[UserPublic]` on the route decorators.",
+      "FastAPI automatically strips `hashed_password` and `api_secret` during `response_model` serialization."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/users/1",
+            "expectedStatus": 200,
+            "expectedJson": {
+              "id": 1,
+              "username": "diego",
+              "email": "diego@coe.dev",
+              "is_active": true
+            },
+            "forbiddenKeys": [
+              "hashed_password",
+              "api_secret"
+            ]
+          },
+          {
+            "method": "GET",
+            "path": "/users/999",
+            "expectedStatus": 404
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/users",
+            "expectedStatus": 200,
+            "expectedJson": [
+              {
+                "id": 1,
+                "username": "diego",
+                "email": "diego@coe.dev",
+                "is_active": true
+              },
+              {
+                "id": 2,
+                "username": "ana",
+                "email": "ana@coe.dev",
+                "is_active": false
+              }
+            ],
+            "forbiddenKeys": [
+              "hashed_password",
+              "api_secret"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-err-2",
+    "arena": "backend",
+    "topicId": "fastapi-responses-errors",
+    "title": "20. 201 Created, 204 No Content & 409 Conflict",
+    "difficulty": "Medium",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "fastapi_app",
+    "functionName": "app",
+    "description": "Build a stateful API key registry in `app`:\n\n1. `POST /keys` accepting `KeyIn(name: str = Field(min_length=1))`:\n   - If `name` already exists in registry, raise `HTTPException(status_code=409, detail=\"Key already exists\")`.\n   - Otherwise assign sequential integer `id` starting at `1`, store it, set response header `Location: /keys/{id}`, and return `201 Created` with `{\"id\": id, \"name\": name}`.\n2. `DELETE /keys/{key_id}`:\n   - If `key_id` does not exist, raise `404`.\n   - Otherwise delete it and return `204 No Content` with an **empty body** (`Response(status_code=204)`).",
+    "starterCode": "from fastapi import FastAPI, HTTPException, Response, status\nfrom pydantic import BaseModel, Field\n\napp = FastAPI()\n\n# Implement POST /keys and DELETE /keys/{key_id}\n",
+    "referenceSolution": "from fastapi import FastAPI, HTTPException, Response, status\nfrom pydantic import BaseModel, Field\n\napp = FastAPI()\n\nclass KeyIn(BaseModel):\n    name: str = Field(min_length=1)\n\nKEYS_DB: dict[int, str] = {}\nNEXT_ID = 1\n\n@app.post(\"/keys\", status_code=status.HTTP_201_CREATED)\ndef create_key(payload: KeyIn, response: Response) -> dict[str, object]:\n    global NEXT_ID\n    if payload.name in KEYS_DB.values():\n        raise HTTPException(status_code=409, detail=\"Key already exists\")\n    key_id = NEXT_ID\n    NEXT_ID += 1\n    KEYS_DB[key_id] = payload.name\n    response.headers[\"Location\"] = f\"/keys/{key_id}\"\n    return {\"id\": key_id, \"name\": payload.name}\n\n@app.delete(\"/keys/{key_id}\", status_code=status.HTTP_204_NO_CONTENT)\ndef delete_key(key_id: int) -> Response:\n    if key_id not in KEYS_DB:\n        raise HTTPException(status_code=404, detail=\"Key not found\")\n    del KEYS_DB[key_id]\n    return Response(status_code=status.HTTP_204_NO_CONTENT)\n",
+    "hints": [
+      "Inject `response: Response` in `POST /keys` to set `response.headers[\"Location\"] = f\"/keys/{key_id}\"`.",
+      "Return `Response(status_code=204)` from `DELETE` — never return a JSON dict on a `204` route."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "steps": [
+          {
+            "method": "POST",
+            "path": "/keys",
+            "json": {
+              "name": "ci-runner"
+            },
+            "expectedStatus": 201,
+            "expectedJson": {
+              "id": 1,
+              "name": "ci-runner"
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/keys",
+            "json": {
+              "name": "ci-runner"
+            },
+            "expectedStatus": 409
+          },
+          {
+            "method": "DELETE",
+            "path": "/keys/1",
+            "expectedStatus": 204
+          },
+          {
+            "method": "DELETE",
+            "path": "/keys/1",
+            "expectedStatus": 404
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "steps": [
+          {
+            "method": "POST",
+            "path": "/keys",
+            "json": {
+              "name": "prod"
+            },
+            "expectedStatus": 201,
+            "expectedJson": {
+              "id": 1,
+              "name": "prod"
+            }
+          },
+          {
+            "method": "DELETE",
+            "path": "/keys/1",
+            "expectedStatus": 204
+          },
+          {
+            "method": "POST",
+            "path": "/keys",
+            "json": {
+              "name": "prod"
+            },
+            "expectedStatus": 201,
+            "expectedJson": {
+              "id": 2,
+              "name": "prod"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-err-3",
+    "arena": "backend",
+    "topicId": "fastapi-responses-errors",
+    "title": "21. Custom Exception Handler & Uniform Error Envelope",
+    "difficulty": "Hard",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "fastapi_app",
+    "functionName": "app",
+    "description": "Implement domain exception handling in `app`:\n\n1. Define `class InsufficientFundsError(Exception)` storing `account_id`, `balance`, `requested`.\n2. Register `@app.exception_handler(InsufficientFundsError)` returning HTTP `400` with JSON:\n   `{\"error_code\": \"INSUFFICIENT_FUNDS\", \"account_id\": exc.account_id, \"detail\": \"Insufficient balance\"}`.\n3. Implement `POST /accounts/{account_id}/withdraw` accepting `WithdrawIn(amount: float = Field(gt=0))`:\n   - If `account_id` not in `ACCOUNTS`, raise `HTTPException(status_code=404, detail=\"Account not found\")`.\n   - If `payload.amount > ACCOUNTS[account_id]`, raise `InsufficientFundsError(...)`.\n   - Otherwise subtract `payload.amount` and return `200` with `{\"account_id\": account_id, \"balance\": round(ACCOUNTS[account_id], 2)}`.",
+    "starterCode": "from fastapi import FastAPI, HTTPException\nfrom fastapi.responses import JSONResponse\nfrom pydantic import BaseModel, Field\n\napp = FastAPI()\n\nACCOUNTS = {\"acc-1\": 100.0, \"acc-2\": 25.0}\n\n# Define InsufficientFundsError, exception handler, and withdraw route\n",
+    "referenceSolution": "from fastapi import FastAPI, HTTPException\nfrom fastapi.responses import JSONResponse\nfrom pydantic import BaseModel, Field\n\napp = FastAPI()\n\nACCOUNTS = {\"acc-1\": 100.0, \"acc-2\": 25.0}\n\nclass InsufficientFundsError(Exception):\n    def __init__(self, account_id: str, balance: float, requested: float) -> None:\n        self.account_id = account_id\n        self.balance = balance\n        self.requested = requested\n\n@app.exception_handler(InsufficientFundsError)\ndef insufficient_funds_handler(_request, exc: InsufficientFundsError) -> JSONResponse:\n    return JSONResponse(\n        status_code=400,\n        content={\n            \"error_code\": \"INSUFFICIENT_FUNDS\",\n            \"account_id\": exc.account_id,\n            \"detail\": \"Insufficient balance\",\n        },\n    )\n\nclass WithdrawIn(BaseModel):\n    amount: float = Field(gt=0)\n\n@app.post(\"/accounts/{account_id}/withdraw\")\ndef withdraw(account_id: str, payload: WithdrawIn) -> dict[str, object]:\n    if account_id not in ACCOUNTS:\n        raise HTTPException(status_code=404, detail=\"Account not found\")\n    bal = ACCOUNTS[account_id]\n    if payload.amount > bal:\n        raise InsufficientFundsError(account_id, bal, payload.amount)\n    ACCOUNTS[account_id] = round(bal - payload.amount, 2)\n    return {\"account_id\": account_id, \"balance\": ACCOUNTS[account_id]}\n",
+    "hints": [
+      "Exception handlers in FastAPI must return a `JSONResponse(status_code=..., content=...)`.",
+      "Raise `InsufficientFundsError` directly inside the endpoint instead of catching it manually."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "steps": [
+          {
+            "method": "POST",
+            "path": "/accounts/acc-1/withdraw",
+            "json": {
+              "amount": 40
+            },
+            "expectedStatus": 200,
+            "expectedJson": {
+              "account_id": "acc-1",
+              "balance": 60
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/accounts/acc-1/withdraw",
+            "json": {
+              "amount": 80
+            },
+            "expectedStatus": 400,
+            "expectedJson": {
+              "error_code": "INSUFFICIENT_FUNDS",
+              "account_id": "acc-1",
+              "detail": "Insufficient balance"
+            }
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "steps": [
+          {
+            "method": "POST",
+            "path": "/accounts/missing/withdraw",
+            "json": {
+              "amount": 10
+            },
+            "expectedStatus": 404
+          },
+          {
+            "method": "POST",
+            "path": "/accounts/acc-2/withdraw",
+            "json": {
+              "amount": -5
+            },
+            "expectedStatus": 422
+          },
+          {
+            "method": "POST",
+            "path": "/accounts/acc-2/withdraw",
+            "json": {
+              "amount": 25
+            },
+            "expectedStatus": 200,
+            "expectedJson": {
+              "account_id": "acc-2",
+              "balance": 0
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-dep-1",
+    "arena": "backend",
+    "topicId": "fastapi-deps-testing",
+    "title": "22. Reusable Auth Dependency with Depends()",
+    "difficulty": "Medium",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "fastapi_app",
+    "functionName": "app",
+    "description": "Implement a reusable authentication dependency `verify_api_token` using `Depends()`:\n\n- Valid tokens map: `TOKENS = {\"token-alpha\": \"alice\", \"token-beta\": \"bob\"}`\n- Read header `X-API-Token` (`Header(default=None, alias=\"X-API-Token\")`).\n- If missing or invalid, raise `HTTPException(status_code=401, detail=\"Invalid or missing token\")`.\n- Otherwise return the username (`\"alice\"` or `\"bob\"`).\n\nProtect both:\n- `GET /me` -> `{\"user\": user}`\n- `GET /projects` -> `{\"owner\": user, \"projects\": [\"ferrostats\", \"sql-arena\"]}`",
+    "starterCode": "from fastapi import Depends, FastAPI, Header, HTTPException\n\napp = FastAPI()\n\nTOKENS = {\"token-alpha\": \"alice\", \"token-beta\": \"bob\"}\n\n# Implement verify_api_token and protected routes /me and /projects\n",
+    "referenceSolution": "from fastapi import Depends, FastAPI, Header, HTTPException\n\napp = FastAPI()\n\nTOKENS = {\"token-alpha\": \"alice\", \"token-beta\": \"bob\"}\n\ndef verify_api_token(x_api_token: str | None = Header(default=None, alias=\"X-API-Token\")) -> str:\n    if not x_api_token or x_api_token not in TOKENS:\n        raise HTTPException(status_code=401, detail=\"Invalid or missing token\")\n    return TOKENS[x_api_token]\n\n@app.get(\"/me\")\ndef get_me(user: str = Depends(verify_api_token)) -> dict[str, str]:\n    return {\"user\": user}\n\n@app.get(\"/projects\")\ndef get_projects(user: str = Depends(verify_api_token)) -> dict[str, object]:\n    return {\"owner\": user, \"projects\": [\"ferrostats\", \"sql-arena\"]}\n",
+    "hints": [
+      "Use `Header(default=None, alias=\"X-API-Token\")` so missing headers trigger your custom `401` instead of a `422`.",
+      "Inject `user: str = Depends(verify_api_token)` into both routes."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/me",
+            "expectedStatus": 401
+          },
+          {
+            "method": "GET",
+            "path": "/me",
+            "headers": {
+              "X-API-Token": "token-alpha"
+            },
+            "expectedStatus": 200,
+            "expectedJson": {
+              "user": "alice"
+            }
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/projects",
+            "headers": {
+              "X-API-Token": "wrong"
+            },
+            "expectedStatus": 401
+          },
+          {
+            "method": "GET",
+            "path": "/projects",
+            "headers": {
+              "X-API-Token": "token-beta"
+            },
+            "expectedStatus": 200,
+            "expectedJson": {
+              "owner": "bob",
+              "projects": [
+                "ferrostats",
+                "sql-arena"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-dep-2",
+    "arena": "backend",
+    "topicId": "fastapi-deps-testing",
+    "title": "23. Composable Pagination Dependency",
+    "difficulty": "Medium",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "fastapi_app",
+    "functionName": "app",
+    "description": "Implement a reusable `get_pagination` dependency and wire it to `GET /tasks`:\n\n1. `get_pagination(page: int = Query(default=1, ge=1), per_page: int = Query(default=5, ge=1, le=20))` returns `{\"page\": page, \"per_page\": per_page, \"offset\": (page - 1) * per_page}`.\n2. `GET /tasks` uses `p: dict[str, int] = Depends(get_pagination)` over `TASKS` (12 items with `id: 1..12`), returning:\n   `{\"page\": p[\"page\"], \"per_page\": p[\"per_page\"], \"total\": len(TASKS), \"total_pages\": math.ceil(len(TASKS) / p[\"per_page\"]), \"data\": slice}`.",
+    "starterCode": "import math\nfrom fastapi import Depends, FastAPI, Query\n\napp = FastAPI()\n\nTASKS = [{\"id\": i, \"title\": f\"Task {i}\"} for i in range(1, 13)]\n\n# Implement get_pagination dependency and GET /tasks\n",
+    "referenceSolution": "import math\nfrom fastapi import Depends, FastAPI, Query\n\napp = FastAPI()\n\nTASKS = [{\"id\": i, \"title\": f\"Task {i}\"} for i in range(1, 13)]\n\ndef get_pagination(\n    page: int = Query(default=1, ge=1),\n    per_page: int = Query(default=5, ge=1, le=20),\n) -> dict[str, int]:\n    return {\"page\": page, \"per_page\": per_page, \"offset\": (page - 1) * per_page}\n\n@app.get(\"/tasks\")\ndef list_tasks(p: dict[str, int] = Depends(get_pagination)) -> dict[str, object]:\n    offset = p[\"offset\"]\n    per_page = p[\"per_page\"]\n    total = len(TASKS)\n    total_pages = math.ceil(total / per_page) if total else 0\n    return {\n        \"page\": p[\"page\"],\n        \"per_page\": per_page,\n        \"total\": total,\n        \"total_pages\": total_pages,\n        \"data\": TASKS[offset : offset + per_page],\n    }\n",
+    "hints": [
+      "FastAPI automatically extracts `Query(...)` constraints declared inside a `Depends()` function.",
+      "Slice `TASKS[offset : offset + per_page]` cleanly."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/tasks",
+            "params": {
+              "page": 3,
+              "per_page": 5
+            },
+            "expectedStatus": 200,
+            "expectedJson": {
+              "page": 3,
+              "per_page": 5,
+              "total": 12,
+              "total_pages": 3,
+              "data": [
+                {
+                  "id": 11,
+                  "title": "Task 11"
+                },
+                {
+                  "id": 12,
+                  "title": "Task 12"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/tasks",
+            "params": {
+              "page": 0
+            },
+            "expectedStatus": 422
+          },
+          {
+            "method": "GET",
+            "path": "/tasks",
+            "params": {
+              "per_page": 25
+            },
+            "expectedStatus": 422
+          },
+          {
+            "method": "GET",
+            "path": "/tasks",
+            "params": {
+              "page": 2,
+              "per_page": 5
+            },
+            "expectedStatus": 200,
+            "expectedSubset": {
+              "page": 2,
+              "per_page": 5,
+              "total": 12,
+              "total_pages": 3
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "be-dep-3",
+    "arena": "backend",
+    "topicId": "fastapi-deps-testing",
+    "title": "24. Full Stateful CRUD Workflow with Partial PATCH",
+    "difficulty": "Hard",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ],
+    "executionMode": "fastapi_app",
+    "functionName": "app",
+    "description": "Implement a complete stateful `/todos` API on `app`:\n\n1. `POST /todos` (`TodoCreate(title: str = Field(min_length=1), priority: int = Field(default=1, ge=1, le=5))`)\n   - Assigns sequential `id` starting at `1`, sets `done = False`, returns `201 Created` with `{\"id\": ..., \"title\": ..., \"priority\": ..., \"done\": False}`.\n2. `GET /todos/{todo_id}` -> returns `200` with the todo or `404`.\n3. `PATCH /todos/{todo_id}` (`TodoPatch(title: str | None = Field(default=None, min_length=1), priority: int | None = Field(default=None, ge=1, le=5), done: bool | None = None)`)\n   - Updates **only fields present in the request body** (`model_dump(exclude_unset=True)`)! Returns `200` updated object or `404`.\n4. `DELETE /todos/{todo_id}` -> deletes todo and returns `204 No Content` (empty body) or `404`.",
+    "starterCode": "from fastapi import FastAPI, HTTPException, Response, status\nfrom pydantic import BaseModel, Field\n\napp = FastAPI()\n\n# Implement TodoCreate, TodoPatch, and POST / GET / PATCH / DELETE /todos\n",
+    "referenceSolution": "from fastapi import FastAPI, HTTPException, Response, status\nfrom pydantic import BaseModel, Field\n\napp = FastAPI()\n\nclass TodoCreate(BaseModel):\n    title: str = Field(min_length=1)\n    priority: int = Field(default=1, ge=1, le=5)\n\nclass TodoPatch(BaseModel):\n    title: str | None = Field(default=None, min_length=1)\n    priority: int | None = Field(default=None, ge=1, le=5)\n    done: bool | None = None\n\nTODOS: dict[int, dict[str, object]] = {}\nNEXT_TODO_ID = 1\n\n@app.post(\"/todos\", status_code=status.HTTP_201_CREATED)\ndef create_todo(payload: TodoCreate) -> dict[str, object]:\n    global NEXT_TODO_ID\n    tid = NEXT_TODO_ID\n    NEXT_TODO_ID += 1\n    todo = {\"id\": tid, \"title\": payload.title, \"priority\": payload.priority, \"done\": False}\n    TODOS[tid] = todo\n    return todo\n\n@app.get(\"/todos/{todo_id}\")\ndef get_todo(todo_id: int) -> dict[str, object]:\n    if todo_id not in TODOS:\n        raise HTTPException(status_code=404, detail=\"Todo not found\")\n    return TODOS[todo_id]\n\n@app.patch(\"/todos/{todo_id}\")\ndef patch_todo(todo_id: int, payload: TodoPatch) -> dict[str, object]:\n    if todo_id not in TODOS:\n        raise HTTPException(status_code=404, detail=\"Todo not found\")\n    updates = payload.model_dump(exclude_unset=True)\n    TODOS[todo_id].update(updates)\n    return TODOS[todo_id]\n\n@app.delete(\"/todos/{todo_id}\", status_code=status.HTTP_204_NO_CONTENT)\ndef delete_todo(todo_id: int) -> Response:\n    if todo_id not in TODOS:\n        raise HTTPException(status_code=404, detail=\"Todo not found\")\n    del TODOS[todo_id]\n    return Response(status_code=status.HTTP_204_NO_CONTENT)\n",
+    "hints": [
+      "Use `payload.model_dump(exclude_unset=True)` in `PATCH` so omitted fields are not overwritten.",
+      "Return `Response(status_code=204)` from `DELETE /todos/{todo_id}`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "steps": [
+          {
+            "method": "POST",
+            "path": "/todos",
+            "json": {
+              "title": "Write ASGI guide",
+              "priority": 4
+            },
+            "expectedStatus": 201,
+            "expectedJson": {
+              "id": 1,
+              "title": "Write ASGI guide",
+              "priority": 4,
+              "done": false
+            }
+          },
+          {
+            "method": "PATCH",
+            "path": "/todos/1",
+            "json": {
+              "done": true
+            },
+            "expectedStatus": 200,
+            "expectedJson": {
+              "id": 1,
+              "title": "Write ASGI guide",
+              "priority": 4,
+              "done": true
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/todos/1",
+            "expectedStatus": 200,
+            "expectedJson": {
+              "id": 1,
+              "title": "Write ASGI guide",
+              "priority": 4,
+              "done": true
+            }
+          },
+          {
+            "method": "DELETE",
+            "path": "/todos/1",
+            "expectedStatus": 204
+          },
+          {
+            "method": "GET",
+            "path": "/todos/1",
+            "expectedStatus": 404
+          }
+        ]
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "steps": [
+          {
+            "method": "GET",
+            "path": "/todos/99",
+            "expectedStatus": 404
+          },
+          {
+            "method": "PATCH",
+            "path": "/todos/99",
+            "json": {
+              "done": true
+            },
+            "expectedStatus": 404
+          },
+          {
+            "method": "DELETE",
+            "path": "/todos/99",
+            "expectedStatus": 404
+          },
+          {
+            "method": "POST",
+            "path": "/todos",
+            "json": {
+              "title": "",
+              "priority": 3
+            },
+            "expectedStatus": 422
+          },
+          {
+            "method": "POST",
+            "path": "/todos",
+            "json": {
+              "title": "Test isolation"
+            },
+            "expectedStatus": 201,
+            "expectedJson": {
+              "id": 1,
+              "title": "Test isolation",
+              "priority": 1,
+              "done": false
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,5759 @@
+[
+  {
+    "id": "pd-map-1",
+    "arena": "pandas",
+    "topicId": "pandas-sql-mental-map",
+    "title": "1. High-Value Active Customers (Projection & Sort)",
+    "difficulty": "Easy",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "Translate the following SQL query into 100% vectorized Pandas without any row loops:\n\n```sql\nSELECT customer_id, name, ltv\nFROM customers\nWHERE is_active = TRUE AND ltv >= 1000\nORDER BY ltv DESC, customer_id ASC\nLIMIT 5;\n```\n\n**Input `customers` columns:** `customer_id` (int), `name` (str), `is_active` (bool/nullable), `ltv` (float).  \n**Output columns:** `[\"customer_id\", \"name\", \"ltv\"]`.  \n**Edge cases:** `is_active` or `ltv` may contain nulls (`None`/`NaN`), fewer than 5 rows may match, or `customers` may be empty (return empty DataFrame with exact columns).",
+    "functionName": "select_active_customers",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef select_active_customers(customers: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef select_active_customers(customers: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"customer_id\", \"name\", \"ltv\"]\n    if customers.empty:\n        return pd.DataFrame(columns=cols)\n    mask = customers[\"is_active\"].eq(True).fillna(False) & (customers[\"ltv\"].fillna(-1.0) >= 1000.0)\n    return (\n        customers.loc[mask, cols]\n        .sort_values(by=[\"ltv\", \"customer_id\"], ascending=[False, True])\n        .head(5)\n        .reset_index(drop=True)\n    )\n",
+    "hints": [
+      "Guard against nullable booleans in `is_active` using `.eq(True).fillna(False)` before indexing with `.loc`.",
+      "Project only `[\"customer_id\", \"name\", \"ltv\"]`, sort by `[\"ltv\", \"customer_id\"]` with `ascending=[False, True]`, then `.head(5)`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "customers": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "name",
+              "is_active",
+              "ltv"
+            ],
+            "dtypes": {
+              "customer_id": "int64",
+              "name": "str",
+              "is_active": "boolean",
+              "ltv": "float64"
+            },
+            "rows": [
+              [
+                10,
+                "Ana",
+                true,
+                1500
+              ],
+              [
+                11,
+                "Bob",
+                false,
+                5000
+              ],
+              [
+                12,
+                "Carlos",
+                true,
+                1500
+              ],
+              [
+                13,
+                "Diana",
+                true,
+                999.99
+              ],
+              [
+                14,
+                "Elena",
+                true,
+                3200.5
+              ],
+              [
+                15,
+                "Fran",
+                true,
+                2100
+              ],
+              [
+                16,
+                "Gabi",
+                true,
+                1100
+              ],
+              [
+                17,
+                "Hugo",
+                true,
+                4100
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "name",
+            "ltv"
+          ],
+          "rows": [
+            [
+              17,
+              "Hugo",
+              4100
+            ],
+            [
+              14,
+              "Elena",
+              3200.5
+            ],
+            [
+              15,
+              "Fran",
+              2100
+            ],
+            [
+              10,
+              "Ana",
+              1500
+            ],
+            [
+              12,
+              "Carlos",
+              1500
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "customers": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "name",
+              "is_active",
+              "ltv"
+            ],
+            "dtypes": {
+              "customer_id": "int64",
+              "name": "str",
+              "is_active": "boolean",
+              "ltv": "float64"
+            },
+            "rows": [
+              [
+                1,
+                "Zoe",
+                true,
+                1000
+              ],
+              [
+                2,
+                "Mia",
+                null,
+                8000
+              ],
+              [
+                3,
+                "Leo",
+                true,
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "name",
+            "ltv"
+          ],
+          "rows": [
+            [
+              1,
+              "Zoe",
+              1000
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "customers": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "name",
+              "is_active",
+              "ltv"
+            ],
+            "dtypes": {
+              "customer_id": "int64",
+              "name": "str",
+              "is_active": "boolean",
+              "ltv": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "name",
+            "ltv"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "customers": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "name",
+              "is_active",
+              "ltv"
+            ],
+            "dtypes": {
+              "customer_id": "int64",
+              "name": "str",
+              "is_active": "boolean",
+              "ltv": "float64"
+            },
+            "rows": [
+              [
+                1,
+                "A",
+                false,
+                9000
+              ],
+              [
+                2,
+                "B",
+                null,
+                null
+              ],
+              [
+                3,
+                "C",
+                true,
+                500
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "name",
+            "ltv"
+          ],
+          "rows": []
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-map-2",
+    "arena": "pandas",
+    "topicId": "pandas-sql-mental-map",
+    "title": "2. Distinct Tier Deduplication & Normalization",
+    "difficulty": "Easy",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "Given an `events` DataFrame with columns `[\"customer_id\", \"tier\", \"event_ts\"]`:\n1. Drop rows where `customer_id` or `tier` is null.\n2. Trim leading/trailing whitespace on `tier` and convert it to **UPPERCASE**.\n3. Drop rows where normalized `tier` is empty (`\"\"`).\n4. Return unique `[\"customer_id\", \"tier\"]` pairs (equivalent to `SELECT DISTINCT customer_id, UPPER(TRIM(tier))`), sorted by `customer_id` ascending, then `tier` ascending.",
+    "functionName": "distinct_customer_tiers",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef distinct_customer_tiers(events: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef distinct_customer_tiers(events: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"customer_id\", \"tier\"]\n    if events.empty:\n        return pd.DataFrame(columns=cols)\n    df = events.dropna(subset=[\"customer_id\", \"tier\"]).copy()\n    if df.empty:\n        return pd.DataFrame(columns=cols)\n    df[\"tier\"] = df[\"tier\"].astype(\"string\").str.strip().str.upper()\n    df = df.loc[df[\"tier\"] != \"\", cols]\n    return (\n        df.drop_duplicates(subset=cols)\n        .sort_values(by=cols, ascending=[True, True])\n        .reset_index(drop=True)\n    )\n",
+    "hints": [
+      "Use `.dropna(subset=[\"customer_id\", \"tier\"])` before normalizing strings.",
+      "Normalize with `.astype(\"string\").str.strip().str.upper()`, filter `tier != \"\"`, then call `.drop_duplicates()`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "events": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "tier",
+              "event_ts"
+            ],
+            "dtypes": {
+              "customer_id": "Int64",
+              "tier": "str",
+              "event_ts": "str"
+            },
+            "rows": [
+              [
+                2,
+                " gold ",
+                "2026-10-01"
+              ],
+              [
+                1,
+                "Silver",
+                "2026-10-01"
+              ],
+              [
+                2,
+                "GOLD",
+                "2026-10-02"
+              ],
+              [
+                1,
+                "bronze",
+                "2026-10-03"
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "tier"
+          ],
+          "rows": [
+            [
+              1,
+              "BRONZE"
+            ],
+            [
+              1,
+              "SILVER"
+            ],
+            [
+              2,
+              "GOLD"
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "events": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "tier",
+              "event_ts"
+            ],
+            "dtypes": {
+              "customer_id": "Int64",
+              "tier": "str",
+              "event_ts": "str"
+            },
+            "rows": [
+              [
+                5,
+                "   ",
+                "2026-10-01"
+              ],
+              [
+                5,
+                null,
+                "2026-10-02"
+              ],
+              [
+                null,
+                "GOLD",
+                "2026-10-03"
+              ],
+              [
+                5,
+                "pro",
+                "2026-10-04"
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "tier"
+          ],
+          "rows": [
+            [
+              5,
+              "PRO"
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "events": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "tier",
+              "event_ts"
+            ],
+            "dtypes": {
+              "customer_id": "Int64",
+              "tier": "str",
+              "event_ts": "str"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "tier"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "events": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "tier",
+              "event_ts"
+            ],
+            "dtypes": {
+              "customer_id": "Int64",
+              "tier": "str",
+              "event_ts": "str"
+            },
+            "rows": [
+              [
+                1,
+                null,
+                "2026-10-01"
+              ],
+              [
+                null,
+                null,
+                "2026-10-02"
+              ],
+              [
+                2,
+                "",
+                "2026-10-03"
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "tier"
+          ],
+          "rows": []
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-map-3",
+    "arena": "pandas",
+    "topicId": "pandas-sql-mental-map",
+    "title": "3. Top-K Revenue Products with Tie-Breaking",
+    "difficulty": "Medium",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "Given `sales` (`product_id`, `category`, `units`, `unit_price`) and integer `k`:\n1. Keep only valid rows where `units` and `unit_price` are non-null, `units > 0`, and `unit_price >= 0`.\n2. Compute `revenue = round(units * unit_price, 2)`.\n3. Return `[\"product_id\", \"category\", \"revenue\"]` sorted by `revenue` descending, then `product_id` ascending, limited to the top `k` rows.\n4. If `k <= 0` or no valid rows exist, return an empty DataFrame with those exact columns.",
+    "functionName": "top_k_products",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef top_k_products(sales: pd.DataFrame, k: int) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef top_k_products(sales: pd.DataFrame, k: int) -> pd.DataFrame:\n    cols = [\"product_id\", \"category\", \"revenue\"]\n    if sales.empty or k <= 0:\n        return pd.DataFrame(columns=cols)\n    valid = (\n        sales[\"units\"].notna()\n        & sales[\"unit_price\"].notna()\n        & (sales[\"units\"] > 0)\n        & (sales[\"unit_price\"] >= 0)\n    )\n    df = sales.loc[valid, [\"product_id\", \"category\", \"units\", \"unit_price\"]].copy()\n    if df.empty:\n        return pd.DataFrame(columns=cols)\n    df[\"revenue\"] = (df[\"units\"] * df[\"unit_price\"]).round(2)\n    return (\n        df[cols]\n        .sort_values(by=[\"revenue\", \"product_id\"], ascending=[False, True])\n        .head(k)\n        .reset_index(drop=True)\n    )\n",
+    "hints": [
+      "Check `k <= 0` and `sales.empty` up front.",
+      "Filter out null/non-positive `units` and negative `unit_price` before computing `revenue`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "sales": {
+            "__type__": "DataFrame",
+            "columns": [
+              "product_id",
+              "category",
+              "units",
+              "unit_price"
+            ],
+            "dtypes": {
+              "product_id": "int64",
+              "category": "str",
+              "units": "float64",
+              "unit_price": "float64"
+            },
+            "rows": [
+              [
+                103,
+                "Hardware",
+                10,
+                50
+              ],
+              [
+                101,
+                "Software",
+                25,
+                20
+              ],
+              [
+                102,
+                "Cloud",
+                5,
+                120
+              ],
+              [
+                104,
+                "Hardware",
+                -2,
+                300
+              ]
+            ]
+          },
+          "k": 2
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "product_id",
+            "category",
+            "revenue"
+          ],
+          "rows": [
+            [
+              102,
+              "Cloud",
+              600
+            ],
+            [
+              101,
+              "Software",
+              500
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "sales": {
+            "__type__": "DataFrame",
+            "columns": [
+              "product_id",
+              "category",
+              "units",
+              "unit_price"
+            ],
+            "dtypes": {
+              "product_id": "int64",
+              "category": "str",
+              "units": "float64",
+              "unit_price": "float64"
+            },
+            "rows": [
+              [
+                1,
+                "A",
+                null,
+                10
+              ],
+              [
+                2,
+                "B",
+                0,
+                99
+              ],
+              [
+                3,
+                "C",
+                3,
+                10.555
+              ]
+            ]
+          },
+          "k": 5
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "product_id",
+            "category",
+            "revenue"
+          ],
+          "rows": [
+            [
+              3,
+              "C",
+              31.66
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "sales": {
+            "__type__": "DataFrame",
+            "columns": [
+              "product_id",
+              "category",
+              "units",
+              "unit_price"
+            ],
+            "dtypes": {
+              "product_id": "int64",
+              "category": "str",
+              "units": "float64",
+              "unit_price": "float64"
+            },
+            "rows": [
+              [
+                1,
+                "A",
+                5,
+                10
+              ]
+            ]
+          },
+          "k": 0
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "product_id",
+            "category",
+            "revenue"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "sales": {
+            "__type__": "DataFrame",
+            "columns": [
+              "product_id",
+              "category",
+              "units",
+              "unit_price"
+            ],
+            "dtypes": {
+              "product_id": "int64",
+              "category": "str",
+              "units": "float64",
+              "unit_price": "float64"
+            },
+            "rows": []
+          },
+          "k": 3
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "product_id",
+            "category",
+            "revenue"
+          ],
+          "rows": []
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-filt-1",
+    "arena": "pandas",
+    "topicId": "pandas-vectorized-filtering",
+    "title": "4. Multi-Predicate Order Triage",
+    "difficulty": "Easy",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "Filter `orders` (`order_id`, `status`, `country`, `amount`) matching ALL of:\n- `status` is `\"PENDING\"` or `\"PROCESSING\"`\n- `amount` is inclusively between `100.0` and `5000.0`\n- `country` is non-null AND not in `[\"TEST\", \"INTERNAL\"]`\n\nReturn `[\"order_id\", \"country\", \"amount\"]` sorted by `order_id` ascending.",
+    "functionName": "triage_priority_orders",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef triage_priority_orders(orders: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef triage_priority_orders(orders: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"order_id\", \"country\", \"amount\"]\n    if orders.empty:\n        return pd.DataFrame(columns=cols)\n    mask = (\n        orders[\"status\"].isin([\"PENDING\", \"PROCESSING\"])\n        & orders[\"amount\"].between(100.0, 5000.0, inclusive=\"both\").fillna(False)\n        & orders[\"country\"].notna()\n        & ~orders[\"country\"].isin([\"TEST\", \"INTERNAL\"])\n    )\n    return orders.loc[mask, cols].sort_values(\"order_id\").reset_index(drop=True)\n",
+    "hints": [
+      "Remember `~orders[\"country\"].isin(...)` evaluates to `True` for `NaN` unless you also guard with `orders[\"country\"].notna()`.",
+      "Wrap every boolean condition in parentheses when combining with `&`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "status",
+              "country",
+              "amount"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "status": "str",
+              "country": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                105,
+                "PENDING",
+                "US",
+                250
+              ],
+              [
+                101,
+                "PROCESSING",
+                "SV",
+                5000
+              ],
+              [
+                102,
+                "PENDING",
+                "TEST",
+                300
+              ],
+              [
+                103,
+                "SHIPPED",
+                "US",
+                400
+              ],
+              [
+                104,
+                "PENDING",
+                null,
+                350
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "order_id",
+            "country",
+            "amount"
+          ],
+          "rows": [
+            [
+              101,
+              "SV",
+              5000
+            ],
+            [
+              105,
+              "US",
+              250
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "status",
+              "country",
+              "amount"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "status": "str",
+              "country": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                1,
+                "PENDING",
+                "MX",
+                99.99
+              ],
+              [
+                2,
+                "PENDING",
+                "MX",
+                100
+              ],
+              [
+                3,
+                "PROCESSING",
+                "INTERNAL",
+                500
+              ],
+              [
+                4,
+                "PROCESSING",
+                "CA",
+                5000.01
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "order_id",
+            "country",
+            "amount"
+          ],
+          "rows": [
+            [
+              2,
+              "MX",
+              100
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "status",
+              "country",
+              "amount"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "status": "str",
+              "country": "str",
+              "amount": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "order_id",
+            "country",
+            "amount"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "status",
+              "country",
+              "amount"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "status": "str",
+              "country": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                1,
+                "PENDING",
+                null,
+                null
+              ],
+              [
+                2,
+                "CANCELLED",
+                "US",
+                200
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "order_id",
+            "country",
+            "amount"
+          ],
+          "rows": []
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-filt-2",
+    "arena": "pandas",
+    "topicId": "pandas-vectorized-filtering",
+    "title": "5. Tiered Risk Classification (np.select)",
+    "difficulty": "Medium",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "Implement a vectorized SQL `CASE WHEN` classifier over `accounts` (`account_id`, `chargebacks`, `is_blocked`, `utilization`, `balance`):\n1. `\"CRITICAL\"` if `chargebacks >= 3` OR `is_blocked == True`\n2. Else `\"HIGH\"` if `utilization >= 0.85` AND `balance > 1000`\n3. Else `\"MEDIUM\"` if `utilization >= 0.50`\n4. Else `\"LOW\"`\n\nNulls in any numeric/boolean column must NOT trigger `>=` / `>` / `== True` conditions. Return `[\"account_id\", \"risk_tier\"]` sorted by `account_id` ascending.",
+    "functionName": "classify_risk_tiers",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef classify_risk_tiers(accounts: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef classify_risk_tiers(accounts: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"account_id\", \"risk_tier\"]\n    if accounts.empty:\n        return pd.DataFrame(columns=cols)\n    cb = accounts[\"chargebacks\"].fillna(0)\n    blk = accounts[\"is_blocked\"].eq(True).fillna(False)\n    util = accounts[\"utilization\"].fillna(-1.0)\n    bal = accounts[\"balance\"].fillna(0.0)\n\n    conditions = [\n        (cb >= 3) | blk,\n        (util >= 0.85) & (bal > 1000.0),\n        (util >= 0.50),\n    ]\n    choices = [\"CRITICAL\", \"HIGH\", \"MEDIUM\"]\n    out = accounts[[\"account_id\"]].copy()\n    out[\"risk_tier\"] = np.select(conditions, choices, default=\"LOW\")\n    return out.sort_values(\"account_id\").reset_index(drop=True)\n",
+    "hints": [
+      "Use `np.select(conditions, choices, default=\"LOW\")` ordered from highest severity to lowest.",
+      "Normalize nulls safely with `.fillna(...)` before comparisons so `pd.NA` never breaks bitwise masks."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "accounts": {
+            "__type__": "DataFrame",
+            "columns": [
+              "account_id",
+              "chargebacks",
+              "is_blocked",
+              "utilization",
+              "balance"
+            ],
+            "dtypes": {
+              "account_id": "int64",
+              "chargebacks": "float64",
+              "is_blocked": "boolean",
+              "utilization": "float64",
+              "balance": "float64"
+            },
+            "rows": [
+              [
+                4,
+                0,
+                false,
+                0.9,
+                1500
+              ],
+              [
+                1,
+                3,
+                false,
+                0.2,
+                100
+              ],
+              [
+                2,
+                0,
+                true,
+                0.1,
+                50
+              ],
+              [
+                3,
+                0,
+                false,
+                0.9,
+                1000
+              ],
+              [
+                5,
+                0,
+                false,
+                0.49,
+                5000
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "account_id",
+            "risk_tier"
+          ],
+          "rows": [
+            [
+              1,
+              "CRITICAL"
+            ],
+            [
+              2,
+              "CRITICAL"
+            ],
+            [
+              3,
+              "MEDIUM"
+            ],
+            [
+              4,
+              "HIGH"
+            ],
+            [
+              5,
+              "LOW"
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "accounts": {
+            "__type__": "DataFrame",
+            "columns": [
+              "account_id",
+              "chargebacks",
+              "is_blocked",
+              "utilization",
+              "balance"
+            ],
+            "dtypes": {
+              "account_id": "int64",
+              "chargebacks": "float64",
+              "is_blocked": "boolean",
+              "utilization": "float64",
+              "balance": "float64"
+            },
+            "rows": [
+              [
+                10,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                11,
+                null,
+                true,
+                0.99,
+                9999
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "account_id",
+            "risk_tier"
+          ],
+          "rows": [
+            [
+              10,
+              "LOW"
+            ],
+            [
+              11,
+              "CRITICAL"
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "accounts": {
+            "__type__": "DataFrame",
+            "columns": [
+              "account_id",
+              "chargebacks",
+              "is_blocked",
+              "utilization",
+              "balance"
+            ],
+            "dtypes": {
+              "account_id": "int64",
+              "chargebacks": "float64",
+              "is_blocked": "boolean",
+              "utilization": "float64",
+              "balance": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "account_id",
+            "risk_tier"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "accounts": {
+            "__type__": "DataFrame",
+            "columns": [
+              "account_id",
+              "chargebacks",
+              "is_blocked",
+              "utilization",
+              "balance"
+            ],
+            "dtypes": {
+              "account_id": "int64",
+              "chargebacks": "float64",
+              "is_blocked": "boolean",
+              "utilization": "float64",
+              "balance": "float64"
+            },
+            "rows": [
+              [
+                1,
+                2,
+                false,
+                0.5,
+                0
+              ],
+              [
+                2,
+                0,
+                false,
+                0.85,
+                1000.01
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "account_id",
+            "risk_tier"
+          ],
+          "rows": [
+            [
+              1,
+              "MEDIUM"
+            ],
+            [
+              2,
+              "HIGH"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-filt-3",
+    "arena": "pandas",
+    "topicId": "pandas-vectorized-filtering",
+    "title": "6. Vectorized String & Domain Masking",
+    "difficulty": "Medium",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "Given `users` (`user_id`, `email`, `signup_channel`):\n1. Trim and lowercase `email` and `signup_channel`.\n2. Keep rows where `email` is non-null, contains exactly one `\"@\"` with non-empty local and domain parts, `domain` is NOT in `[\"temp.io\", \"example.com\"]`, and `signup_channel` is in `[\"organic\", \"referral\"]`.\n3. Return `[\"user_id\", \"domain\"]` sorted by `user_id` ascending.",
+    "functionName": "filter_valid_domains",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef filter_valid_domains(users: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef filter_valid_domains(users: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"user_id\", \"domain\"]\n    if users.empty:\n        return pd.DataFrame(columns=cols)\n    df = users.copy()\n    email = df[\"email\"].astype(\"string\").str.strip().str.lower()\n    channel = df[\"signup_channel\"].astype(\"string\").str.strip().str.lower()\n    valid_fmt = email.str.match(r\"^[^@\\s]+@[^@\\s]+$\", na=False)\n    domain = email.str.split(\"@\", n=1).str[1]\n    mask = (\n        valid_fmt\n        & ~domain.isin([\"temp.io\", \"example.com\"]).fillna(True)\n        & channel.isin([\"organic\", \"referral\"]).fillna(False)\n    )\n    out = pd.DataFrame({\"user_id\": df.loc[mask, \"user_id\"], \"domain\": domain.loc[mask]})\n    return out.sort_values(\"user_id\").reset_index(drop=True)\n",
+    "hints": [
+      "Use `.astype(\"string\").str.strip().str.lower()` for vectorized text normalization.",
+      "Validate `^[^@\\s]+@[^@\\s]+$` with `.str.match(..., na=False)` and extract the domain with `.str.split(\"@\", n=1).str[1]`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "users": {
+            "__type__": "DataFrame",
+            "columns": [
+              "user_id",
+              "email",
+              "signup_channel"
+            ],
+            "dtypes": {
+              "user_id": "int64",
+              "email": "str",
+              "signup_channel": "str"
+            },
+            "rows": [
+              [
+                3,
+                "  Ana@Acme.COM ",
+                "Organic"
+              ],
+              [
+                1,
+                "bot@temp.io",
+                "organic"
+              ],
+              [
+                2,
+                "leo@data.dev",
+                "REFERRAL"
+              ],
+              [
+                4,
+                "bad_email",
+                "organic"
+              ],
+              [
+                5,
+                "sara@corp.org",
+                "paid"
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "user_id",
+            "domain"
+          ],
+          "rows": [
+            [
+              2,
+              "data.dev"
+            ],
+            [
+              3,
+              "acme.com"
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "users": {
+            "__type__": "DataFrame",
+            "columns": [
+              "user_id",
+              "email",
+              "signup_channel"
+            ],
+            "dtypes": {
+              "user_id": "int64",
+              "email": "str",
+              "signup_channel": "str"
+            },
+            "rows": [
+              [
+                10,
+                "@missinglocal.com",
+                "organic"
+              ],
+              [
+                11,
+                "a@b@c.com",
+                "referral"
+              ],
+              [
+                12,
+                "x@Example.COM",
+                "referral"
+              ],
+              [
+                13,
+                "ok@real.io",
+                "referral"
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "user_id",
+            "domain"
+          ],
+          "rows": [
+            [
+              13,
+              "real.io"
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "users": {
+            "__type__": "DataFrame",
+            "columns": [
+              "user_id",
+              "email",
+              "signup_channel"
+            ],
+            "dtypes": {
+              "user_id": "int64",
+              "email": "str",
+              "signup_channel": "str"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "user_id",
+            "domain"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "users": {
+            "__type__": "DataFrame",
+            "columns": [
+              "user_id",
+              "email",
+              "signup_channel"
+            ],
+            "dtypes": {
+              "user_id": "int64",
+              "email": "str",
+              "signup_channel": "str"
+            },
+            "rows": [
+              [
+                1,
+                null,
+                "organic"
+              ],
+              [
+                2,
+                "a@b.com",
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "user_id",
+            "domain"
+          ],
+          "rows": []
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-grp-1",
+    "arena": "pandas",
+    "topicId": "pandas-groupby-agg",
+    "title": "7. Channel Metrics with Null Preservation (dropna=False)",
+    "difficulty": "Easy",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "Compute per-`channel` summary metrics from `orders` (`order_id`, `channel`, `amount`):\n- Preserve null `channel` groups (just like SQL `GROUP BY channel`, i.e., `dropna=False`).\n- `order_count`: count of non-null `order_id` in the group.\n- `total_revenue`: sum of `amount` rounded to 2 decimals (`0.0` if all amounts are null).\n- `avg_order_value`: mean of `amount` rounded to 2 decimals (`0.0` if all amounts are null).\n\nReturn `[\"channel\", \"order_count\", \"total_revenue\", \"avg_order_value\"]` sorted by `channel` ascending with nulls placed **last** (`na_position=\"last\"`).",
+    "functionName": "summarize_channel_metrics",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef summarize_channel_metrics(orders: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef summarize_channel_metrics(orders: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"channel\", \"order_count\", \"total_revenue\", \"avg_order_value\"]\n    if orders.empty:\n        return pd.DataFrame(columns=cols)\n    grouped = orders.groupby(\"channel\", as_index=False, dropna=False).agg(\n        order_count=(\"order_id\", \"count\"),\n        total_revenue=(\"amount\", \"sum\"),\n        avg_order_value=(\"amount\", \"mean\"),\n    )\n    grouped[\"total_revenue\"] = grouped[\"total_revenue\"].fillna(0.0).round(2)\n    grouped[\"avg_order_value\"] = grouped[\"avg_order_value\"].fillna(0.0).round(2)\n    return grouped[cols].sort_values(\"channel\", na_position=\"last\").reset_index(drop=True)\n",
+    "hints": [
+      "Pass `dropna=False` and `as_index=False` to `.groupby()` so null channels are preserved as a group.",
+      "Use `.fillna(0.0).round(2)` on `avg_order_value` to handle groups where every `amount` is `NaN`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "channel",
+              "amount"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "channel": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                1,
+                "web",
+                100
+              ],
+              [
+                2,
+                "web",
+                200
+              ],
+              [
+                3,
+                "app",
+                50
+              ],
+              [
+                4,
+                null,
+                75
+              ],
+              [
+                5,
+                "web",
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "channel",
+            "order_count",
+            "total_revenue",
+            "avg_order_value"
+          ],
+          "rows": [
+            [
+              "app",
+              1,
+              50,
+              50
+            ],
+            [
+              "web",
+              3,
+              300,
+              150
+            ],
+            [
+              null,
+              1,
+              75,
+              75
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "channel",
+              "amount"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "channel": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                10,
+                "pos",
+                null
+              ],
+              [
+                11,
+                "pos",
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "channel",
+            "order_count",
+            "total_revenue",
+            "avg_order_value"
+          ],
+          "rows": [
+            [
+              "pos",
+              2,
+              0,
+              0
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "channel",
+              "amount"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "channel": "str",
+              "amount": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "channel",
+            "order_count",
+            "total_revenue",
+            "avg_order_value"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "channel",
+              "amount"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "channel": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                1,
+                null,
+                null
+              ],
+              [
+                2,
+                null,
+                20
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "channel",
+            "order_count",
+            "total_revenue",
+            "avg_order_value"
+          ],
+          "rows": [
+            [
+              null,
+              2,
+              20,
+              20
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-grp-2",
+    "arena": "pandas",
+    "topicId": "pandas-groupby-agg",
+    "title": "8. Conditional Conversion Rates (Vectorized COUNT CASE)",
+    "difficulty": "Medium",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "Given an `events` log (`campaign_id`, `event_type`) where `event_type` can be `\"impression\"`, `\"click\"`, or `\"purchase\"`:\nCompute per `campaign_id` (without Python lambdas inside `.agg()`):\n- `impressions`: count of `\"impression\"`\n- `clicks`: count of `\"click\"`\n- `conversions`: count of `\"purchase\"`\n- `cvr_pct`: `round(100.0 * conversions / clicks, 2)` (or `0.0` when `clicks == 0`)\n\nReturn `[\"campaign_id\", \"impressions\", \"clicks\", \"conversions\", \"cvr_pct\"]` sorted by `campaign_id` ascending.",
+    "functionName": "campaign_conversion_rates",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef campaign_conversion_rates(events: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef campaign_conversion_rates(events: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"campaign_id\", \"impressions\", \"clicks\", \"conversions\", \"cvr_pct\"]\n    if events.empty:\n        return pd.DataFrame(columns=cols)\n    enriched = events.assign(\n        _imp=(events[\"event_type\"] == \"impression\").astype(\"int64\"),\n        _clk=(events[\"event_type\"] == \"click\").astype(\"int64\"),\n        _conv=(events[\"event_type\"] == \"purchase\").astype(\"int64\"),\n    )\n    agg = enriched.groupby(\"campaign_id\", as_index=False).agg(\n        impressions=(\"_imp\", \"sum\"),\n        clicks=(\"_clk\", \"sum\"),\n        conversions=(\"_conv\", \"sum\"),\n    )\n    agg[\"cvr_pct\"] = np.where(\n        agg[\"clicks\"] > 0,\n        (100.0 * agg[\"conversions\"] / agg[\"clicks\"]).round(2),\n        0.0,\n    )\n    return agg[cols].sort_values(\"campaign_id\").reset_index(drop=True)\n",
+    "hints": [
+      "Pre-compute binary indicator columns with `.assign(...)` before `.groupby()` so Cython sums them natively.",
+      "Use `np.where(agg[\"clicks\"] > 0, ..., 0.0)` to avoid division-by-zero errors."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "events": {
+            "__type__": "DataFrame",
+            "columns": [
+              "campaign_id",
+              "event_type"
+            ],
+            "dtypes": {
+              "campaign_id": "int64",
+              "event_type": "str"
+            },
+            "rows": [
+              [
+                2,
+                "impression"
+              ],
+              [
+                1,
+                "impression"
+              ],
+              [
+                1,
+                "click"
+              ],
+              [
+                1,
+                "click"
+              ],
+              [
+                1,
+                "click"
+              ],
+              [
+                1,
+                "purchase"
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "campaign_id",
+            "impressions",
+            "clicks",
+            "conversions",
+            "cvr_pct"
+          ],
+          "rows": [
+            [
+              1,
+              1,
+              3,
+              1,
+              33.33
+            ],
+            [
+              2,
+              1,
+              0,
+              0,
+              0
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "events": {
+            "__type__": "DataFrame",
+            "columns": [
+              "campaign_id",
+              "event_type"
+            ],
+            "dtypes": {
+              "campaign_id": "int64",
+              "event_type": "str"
+            },
+            "rows": [
+              [
+                10,
+                "click"
+              ],
+              [
+                10,
+                "purchase"
+              ],
+              [
+                10,
+                "other"
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "campaign_id",
+            "impressions",
+            "clicks",
+            "conversions",
+            "cvr_pct"
+          ],
+          "rows": [
+            [
+              10,
+              0,
+              1,
+              1,
+              100
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "events": {
+            "__type__": "DataFrame",
+            "columns": [
+              "campaign_id",
+              "event_type"
+            ],
+            "dtypes": {
+              "campaign_id": "int64",
+              "event_type": "str"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "campaign_id",
+            "impressions",
+            "clicks",
+            "conversions",
+            "cvr_pct"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "events": {
+            "__type__": "DataFrame",
+            "columns": [
+              "campaign_id",
+              "event_type"
+            ],
+            "dtypes": {
+              "campaign_id": "int64",
+              "event_type": "str"
+            },
+            "rows": [
+              [
+                7,
+                "impression"
+              ],
+              [
+                7,
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "campaign_id",
+            "impressions",
+            "clicks",
+            "conversions",
+            "cvr_pct"
+          ],
+          "rows": [
+            [
+              7,
+              1,
+              0,
+              0,
+              0
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-grp-3",
+    "arena": "pandas",
+    "topicId": "pandas-groupby-agg",
+    "title": "9. Having Filter & Multi-Metric Merchant Funnel",
+    "difficulty": "Medium",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "Translate this SQL `HAVING` query to vectorized Pandas:\n\n```sql\nSELECT\n    merchant_id,\n    COUNT(DISTINCT user_id) AS unique_buyers,\n    ROUND(SUM(CASE WHEN status = 'SETTLED' THEN amount ELSE 0 END), 2) AS settled_volume\nFROM txns\nGROUP BY merchant_id\nHAVING COUNT(DISTINCT user_id) >= 2\n   AND SUM(CASE WHEN status = 'SETTLED' THEN amount ELSE 0 END) >= 500;\n```\n\nReturn `[\"merchant_id\", \"unique_buyers\", \"settled_volume\"]` sorted by `settled_volume` descending, then `merchant_id` ascending.",
+    "functionName": "high_value_merchants",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef high_value_merchants(txns: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef high_value_merchants(txns: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"merchant_id\", \"unique_buyers\", \"settled_volume\"]\n    if txns.empty:\n        return pd.DataFrame(columns=cols)\n    enriched = txns.assign(\n        _settled_amt=np.where(\n            txns[\"status\"] == \"SETTLED\",\n            txns[\"amount\"].fillna(0.0),\n            0.0,\n        )\n    )\n    agg = enriched.groupby(\"merchant_id\", as_index=False).agg(\n        unique_buyers=(\"user_id\", \"nunique\"),\n        settled_volume=(\"_settled_amt\", \"sum\"),\n    )\n    having = (agg[\"unique_buyers\"] >= 2) & (agg[\"settled_volume\"] >= 500.0)\n    res = agg.loc[having, cols].copy()\n    res[\"settled_volume\"] = res[\"settled_volume\"].round(2)\n    return res.sort_values([\"settled_volume\", \"merchant_id\"], ascending=[False, True]).reset_index(drop=True)\n",
+    "hints": [
+      "Note `nunique` matches SQL `COUNT(DISTINCT user_id)` by ignoring null `user_id` values.",
+      "Apply the `HAVING` filter after `.groupby(...).agg(...)`, then sort and reset index."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "txns": {
+            "__type__": "DataFrame",
+            "columns": [
+              "merchant_id",
+              "user_id",
+              "status",
+              "amount"
+            ],
+            "dtypes": {
+              "merchant_id": "int64",
+              "user_id": "Int64",
+              "status": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                1,
+                10,
+                "SETTLED",
+                300
+              ],
+              [
+                1,
+                11,
+                "SETTLED",
+                250
+              ],
+              [
+                2,
+                20,
+                "SETTLED",
+                1000
+              ],
+              [
+                2,
+                20,
+                "SETTLED",
+                500
+              ],
+              [
+                3,
+                30,
+                "SETTLED",
+                400
+              ],
+              [
+                3,
+                31,
+                "REFUNDED",
+                900
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "merchant_id",
+            "unique_buyers",
+            "settled_volume"
+          ],
+          "rows": [
+            [
+              1,
+              2,
+              550
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "txns": {
+            "__type__": "DataFrame",
+            "columns": [
+              "merchant_id",
+              "user_id",
+              "status",
+              "amount"
+            ],
+            "dtypes": {
+              "merchant_id": "int64",
+              "user_id": "Int64",
+              "status": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                5,
+                1,
+                "SETTLED",
+                500
+              ],
+              [
+                5,
+                2,
+                "FAILED",
+                100
+              ],
+              [
+                4,
+                1,
+                "SETTLED",
+                250
+              ],
+              [
+                4,
+                2,
+                "SETTLED",
+                250
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "merchant_id",
+            "unique_buyers",
+            "settled_volume"
+          ],
+          "rows": [
+            [
+              4,
+              2,
+              500
+            ],
+            [
+              5,
+              2,
+              500
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "txns": {
+            "__type__": "DataFrame",
+            "columns": [
+              "merchant_id",
+              "user_id",
+              "status",
+              "amount"
+            ],
+            "dtypes": {
+              "merchant_id": "int64",
+              "user_id": "Int64",
+              "status": "str",
+              "amount": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "merchant_id",
+            "unique_buyers",
+            "settled_volume"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "txns": {
+            "__type__": "DataFrame",
+            "columns": [
+              "merchant_id",
+              "user_id",
+              "status",
+              "amount"
+            ],
+            "dtypes": {
+              "merchant_id": "int64",
+              "user_id": "Int64",
+              "status": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                9,
+                1,
+                "SETTLED",
+                600
+              ],
+              [
+                9,
+                null,
+                "SETTLED",
+                400
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "merchant_id",
+            "unique_buyers",
+            "settled_volume"
+          ],
+          "rows": []
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-win-1",
+    "arena": "pandas",
+    "topicId": "pandas-window-transform",
+    "title": "10. Department Top Salaries (Dense Rank)",
+    "difficulty": "Medium",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ],
+    "description": "Given `employees` (`id`, `name`, `dept`, `salary`), find all employees who earn one of the **top 3 distinct salaries** within their `dept` (equivalent to `DENSE_RANK() OVER (PARTITION BY dept ORDER BY salary DESC) <= 3`).\n\nIgnore rows where `salary` is null. Return `[\"dept\", \"name\", \"salary\"]` sorted by `dept` ascending, `salary` descending, and `name` ascending.",
+    "functionName": "top_salaries_by_dept",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef top_salaries_by_dept(employees: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef top_salaries_by_dept(employees: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"dept\", \"name\", \"salary\"]\n    if employees.empty:\n        return pd.DataFrame(columns=cols)\n    df = employees.dropna(subset=[\"salary\"]).copy()\n    if df.empty:\n        return pd.DataFrame(columns=cols)\n    ranks = df.groupby(\"dept\")[\"salary\"].rank(method=\"dense\", ascending=False)\n    res = df.loc[ranks.le(3).fillna(False), cols]\n    return res.sort_values(by=[\"dept\", \"salary\", \"name\"], ascending=[True, False, True]).reset_index(drop=True)\n",
+    "hints": [
+      "Use `df.groupby(\"dept\")[\"salary\"].rank(method=\"dense\", ascending=False)`.",
+      "Filter with `.le(3).fillna(False)` and sort by `[\"dept\", \"salary\", \"name\"]`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "employees": {
+            "__type__": "DataFrame",
+            "columns": [
+              "id",
+              "name",
+              "dept",
+              "salary"
+            ],
+            "dtypes": {
+              "id": "int64",
+              "name": "str",
+              "dept": "str",
+              "salary": "float64"
+            },
+            "rows": [
+              [
+                1,
+                "Ana",
+                "Eng",
+                90000
+              ],
+              [
+                2,
+                "Bob",
+                "Eng",
+                90000
+              ],
+              [
+                3,
+                "Cris",
+                "Eng",
+                85000
+              ],
+              [
+                4,
+                "Dan",
+                "Eng",
+                70000
+              ],
+              [
+                5,
+                "Eva",
+                "Eng",
+                60000
+              ],
+              [
+                6,
+                "Fay",
+                "Sales",
+                75000
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "dept",
+            "name",
+            "salary"
+          ],
+          "rows": [
+            [
+              "Eng",
+              "Ana",
+              90000
+            ],
+            [
+              "Eng",
+              "Bob",
+              90000
+            ],
+            [
+              "Eng",
+              "Cris",
+              85000
+            ],
+            [
+              "Eng",
+              "Dan",
+              70000
+            ],
+            [
+              "Sales",
+              "Fay",
+              75000
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "employees": {
+            "__type__": "DataFrame",
+            "columns": [
+              "id",
+              "name",
+              "dept",
+              "salary"
+            ],
+            "dtypes": {
+              "id": "int64",
+              "name": "str",
+              "dept": "str",
+              "salary": "float64"
+            },
+            "rows": [
+              [
+                1,
+                "Zoe",
+                "Ops",
+                50000
+              ],
+              [
+                2,
+                "Max",
+                "Ops",
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "dept",
+            "name",
+            "salary"
+          ],
+          "rows": [
+            [
+              "Ops",
+              "Zoe",
+              50000
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "employees": {
+            "__type__": "DataFrame",
+            "columns": [
+              "id",
+              "name",
+              "dept",
+              "salary"
+            ],
+            "dtypes": {
+              "id": "int64",
+              "name": "str",
+              "dept": "str",
+              "salary": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "dept",
+            "name",
+            "salary"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "employees": {
+            "__type__": "DataFrame",
+            "columns": [
+              "id",
+              "name",
+              "dept",
+              "salary"
+            ],
+            "dtypes": {
+              "id": "int64",
+              "name": "str",
+              "dept": "str",
+              "salary": "float64"
+            },
+            "rows": [
+              [
+                1,
+                "A",
+                "HR",
+                null
+              ],
+              [
+                2,
+                "B",
+                "HR",
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "dept",
+            "name",
+            "salary"
+          ],
+          "rows": []
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-win-2",
+    "arena": "pandas",
+    "topicId": "pandas-window-transform",
+    "title": "11. Month-over-Month Revenue Delta (Shift & LAG)",
+    "difficulty": "Medium",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ],
+    "description": "Given `monthly` (`account_id`, `month` in `\"YYYY-MM\"` format, `revenue`):\nPartition by `account_id` ordered by `month` ascending, compute:\n- `prev_revenue`: previous row's `revenue` within the same `account_id` (`NaN`/`null` for the first month of each account)\n- `delta`: `round(revenue - prev_revenue, 2)`\n\nInput rows may arrive **out of chronological order**. Return `[\"account_id\", \"month\", \"revenue\", \"prev_revenue\", \"delta\"]` sorted by `account_id` ascending, `month` ascending.",
+    "functionName": "mom_revenue_delta",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef mom_revenue_delta(monthly: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef mom_revenue_delta(monthly: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"account_id\", \"month\", \"revenue\", \"prev_revenue\", \"delta\"]\n    if monthly.empty:\n        return pd.DataFrame(columns=cols)\n    df = monthly.sort_values([\"account_id\", \"month\"], ascending=[True, True]).reset_index(drop=True)\n    df[\"prev_revenue\"] = df.groupby(\"account_id\")[\"revenue\"].shift(1)\n    df[\"delta\"] = (df[\"revenue\"] - df[\"prev_revenue\"]).round(2)\n    return df[cols]\n",
+    "hints": [
+      "Sort by `[\"account_id\", \"month\"]` BEFORE calling `.groupby(\"account_id\")[\"revenue\"].shift(1)`.",
+      "Subtracting `prev_revenue` from `revenue` naturally preserves `NaN` on each account's first row."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "monthly": {
+            "__type__": "DataFrame",
+            "columns": [
+              "account_id",
+              "month",
+              "revenue"
+            ],
+            "dtypes": {
+              "account_id": "int64",
+              "month": "str",
+              "revenue": "float64"
+            },
+            "rows": [
+              [
+                1,
+                "2026-03",
+                150
+              ],
+              [
+                1,
+                "2026-01",
+                100
+              ],
+              [
+                1,
+                "2026-02",
+                120.5
+              ],
+              [
+                2,
+                "2026-01",
+                500
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "account_id",
+            "month",
+            "revenue",
+            "prev_revenue",
+            "delta"
+          ],
+          "rows": [
+            [
+              1,
+              "2026-01",
+              100,
+              null,
+              null
+            ],
+            [
+              1,
+              "2026-02",
+              120.5,
+              100,
+              20.5
+            ],
+            [
+              1,
+              "2026-03",
+              150,
+              120.5,
+              29.5
+            ],
+            [
+              2,
+              "2026-01",
+              500,
+              null,
+              null
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "monthly": {
+            "__type__": "DataFrame",
+            "columns": [
+              "account_id",
+              "month",
+              "revenue"
+            ],
+            "dtypes": {
+              "account_id": "int64",
+              "month": "str",
+              "revenue": "float64"
+            },
+            "rows": [
+              [
+                10,
+                "2026-05",
+                200
+              ],
+              [
+                10,
+                "2026-06",
+                180
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "account_id",
+            "month",
+            "revenue",
+            "prev_revenue",
+            "delta"
+          ],
+          "rows": [
+            [
+              10,
+              "2026-05",
+              200,
+              null,
+              null
+            ],
+            [
+              10,
+              "2026-06",
+              180,
+              200,
+              -20
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "monthly": {
+            "__type__": "DataFrame",
+            "columns": [
+              "account_id",
+              "month",
+              "revenue"
+            ],
+            "dtypes": {
+              "account_id": "int64",
+              "month": "str",
+              "revenue": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "account_id",
+            "month",
+            "revenue",
+            "prev_revenue",
+            "delta"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "monthly": {
+            "__type__": "DataFrame",
+            "columns": [
+              "account_id",
+              "month",
+              "revenue"
+            ],
+            "dtypes": {
+              "account_id": "int64",
+              "month": "str",
+              "revenue": "float64"
+            },
+            "rows": [
+              [
+                3,
+                "2026-02",
+                null
+              ],
+              [
+                3,
+                "2026-01",
+                100
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "account_id",
+            "month",
+            "revenue",
+            "prev_revenue",
+            "delta"
+          ],
+          "rows": [
+            [
+              3,
+              "2026-01",
+              100,
+              null,
+              null
+            ],
+            [
+              3,
+              "2026-02",
+              null,
+              100,
+              null
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-win-3",
+    "arena": "pandas",
+    "topicId": "pandas-window-transform",
+    "title": "12. Running Balance & Partition Share (cumsum + transform)",
+    "difficulty": "Hard",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ],
+    "description": "Given `ledger` (`account_id`, `tx_seq`, `amount`):\nPartition by `account_id` ordered by `tx_seq` ascending, compute:\n- `running_balance`: cumulative sum of `amount` (treating null `amount` as `0.0`) rounded to 2 decimals.\n- `pct_of_account_total`: `round(100.0 * effective_amount / account_total, 2)`, or `0.0` if `account_total == 0`.\n\nReturn `[\"account_id\", \"tx_seq\", \"amount\", \"running_balance\", \"pct_of_account_total\"]` sorted by `account_id` ascending, `tx_seq` ascending.",
+    "functionName": "account_running_share",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef account_running_share(ledger: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef account_running_share(ledger: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"account_id\", \"tx_seq\", \"amount\", \"running_balance\", \"pct_of_account_total\"]\n    if ledger.empty:\n        return pd.DataFrame(columns=cols)\n    df = ledger.sort_values([\"account_id\", \"tx_seq\"]).reset_index(drop=True)\n    df[\"_amt\"] = df[\"amount\"].fillna(0.0)\n    df[\"running_balance\"] = df.groupby(\"account_id\")[\"_amt\"].cumsum().round(2)\n    acct_total = df.groupby(\"account_id\")[\"_amt\"].transform(\"sum\")\n    df[\"pct_of_account_total\"] = np.where(\n        acct_total != 0.0,\n        (100.0 * df[\"_amt\"] / acct_total).round(2),\n        0.0,\n    )\n    return df[cols]\n",
+    "hints": [
+      "Sort by `[\"account_id\", \"tx_seq\"]` first so `.cumsum()` follows transaction sequence.",
+      "Use `.groupby(\"account_id\")[\"_amt\"].transform(\"sum\")` to broadcast the partition total without collapsing rows."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "ledger": {
+            "__type__": "DataFrame",
+            "columns": [
+              "account_id",
+              "tx_seq",
+              "amount"
+            ],
+            "dtypes": {
+              "account_id": "int64",
+              "tx_seq": "int64",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                1,
+                2,
+                75
+              ],
+              [
+                1,
+                1,
+                25
+              ],
+              [
+                2,
+                1,
+                50
+              ],
+              [
+                2,
+                2,
+                -50
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "account_id",
+            "tx_seq",
+            "amount",
+            "running_balance",
+            "pct_of_account_total"
+          ],
+          "rows": [
+            [
+              1,
+              1,
+              25,
+              25,
+              25
+            ],
+            [
+              1,
+              2,
+              75,
+              100,
+              75
+            ],
+            [
+              2,
+              1,
+              50,
+              50,
+              0
+            ],
+            [
+              2,
+              2,
+              -50,
+              0,
+              0
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "ledger": {
+            "__type__": "DataFrame",
+            "columns": [
+              "account_id",
+              "tx_seq",
+              "amount"
+            ],
+            "dtypes": {
+              "account_id": "int64",
+              "tx_seq": "int64",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                5,
+                1,
+                100
+              ],
+              [
+                5,
+                2,
+                null
+              ],
+              [
+                5,
+                3,
+                200
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "account_id",
+            "tx_seq",
+            "amount",
+            "running_balance",
+            "pct_of_account_total"
+          ],
+          "rows": [
+            [
+              5,
+              1,
+              100,
+              100,
+              33.33
+            ],
+            [
+              5,
+              2,
+              null,
+              100,
+              0
+            ],
+            [
+              5,
+              3,
+              200,
+              300,
+              66.67
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "ledger": {
+            "__type__": "DataFrame",
+            "columns": [
+              "account_id",
+              "tx_seq",
+              "amount"
+            ],
+            "dtypes": {
+              "account_id": "int64",
+              "tx_seq": "int64",
+              "amount": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "account_id",
+            "tx_seq",
+            "amount",
+            "running_balance",
+            "pct_of_account_total"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "ledger": {
+            "__type__": "DataFrame",
+            "columns": [
+              "account_id",
+              "tx_seq",
+              "amount"
+            ],
+            "dtypes": {
+              "account_id": "int64",
+              "tx_seq": "int64",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                9,
+                1,
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "account_id",
+            "tx_seq",
+            "amount",
+            "running_balance",
+            "pct_of_account_total"
+          ],
+          "rows": [
+            [
+              9,
+              1,
+              null,
+              0,
+              0
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-join-1",
+    "arena": "pandas",
+    "topicId": "pandas-joins-antijoins",
+    "title": "13. Orphaned Customers Anti-Join (indicator=True)",
+    "difficulty": "Easy",
+    "certTracks": [
+      "swe"
+    ],
+    "description": "Find all `customers` (`customer_id`, `name`) who have **zero** matching rows in `orders` (`order_id`, `customer_id`).\n\n**Trap to avoid:** `orders` may contain orphaned rows where `customer_id` is null, and `customers` may also have null `customer_id`. In SQL `LEFT JOIN ... WHERE o.customer_id IS NULL`, `NULL = NULL` never matches. Ensure null keys in `orders` are dropped before merging.\n\nReturn `[\"customer_id\", \"name\"]` sorted by `customer_id` ascending.",
+    "functionName": "find_customers_without_orders",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef find_customers_without_orders(customers: pd.DataFrame, orders: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef find_customers_without_orders(customers: pd.DataFrame, orders: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"customer_id\", \"name\"]\n    if customers.empty:\n        return pd.DataFrame(columns=cols)\n    order_keys = orders[[\"customer_id\"]].dropna().drop_duplicates()\n    merged = customers[cols].merge(order_keys, on=\"customer_id\", how=\"left\", indicator=True)\n    res = merged.loc[merged[\"_merge\"] == \"left_only\", cols]\n    return res.sort_values(\"customer_id\", na_position=\"last\").reset_index(drop=True)\n",
+    "hints": [
+      "Deduplicate and `.dropna()` `orders[[\"customer_id\"]]` first to avoid fan-out and `NaN == NaN` matches.",
+      "Use `merge(..., how=\"left\", indicator=True)` and keep rows where `_merge == \"left_only\"`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "customers": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "name"
+            ],
+            "dtypes": {
+              "customer_id": "Int64",
+              "name": "str"
+            },
+            "rows": [
+              [
+                3,
+                "Carlos"
+              ],
+              [
+                1,
+                "Ana"
+              ],
+              [
+                2,
+                "Bob"
+              ],
+              [
+                4,
+                "Diana"
+              ]
+            ]
+          },
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "customer_id"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "customer_id": "Int64"
+            },
+            "rows": [
+              [
+                101,
+                2
+              ],
+              [
+                102,
+                2
+              ],
+              [
+                103,
+                4
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "name"
+          ],
+          "rows": [
+            [
+              1,
+              "Ana"
+            ],
+            [
+              3,
+              "Carlos"
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "customers": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "name"
+            ],
+            "dtypes": {
+              "customer_id": "Int64",
+              "name": "str"
+            },
+            "rows": [
+              [
+                1,
+                "Ana"
+              ],
+              [
+                null,
+                "Guest"
+              ]
+            ]
+          },
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "customer_id"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "customer_id": "Int64"
+            },
+            "rows": [
+              [
+                200,
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "name"
+          ],
+          "rows": [
+            [
+              1,
+              "Ana"
+            ],
+            [
+              null,
+              "Guest"
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "customers": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "name"
+            ],
+            "dtypes": {
+              "customer_id": "Int64",
+              "name": "str"
+            },
+            "rows": []
+          },
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "customer_id"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "customer_id": "Int64"
+            },
+            "rows": [
+              [
+                1,
+                1
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "name"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "customers": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "name"
+            ],
+            "dtypes": {
+              "customer_id": "Int64",
+              "name": "str"
+            },
+            "rows": [
+              [
+                1,
+                "Ana"
+              ]
+            ]
+          },
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "customer_id"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "customer_id": "Int64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "name"
+          ],
+          "rows": [
+            [
+              1,
+              "Ana"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-join-2",
+    "arena": "pandas",
+    "topicId": "pandas-joins-antijoins",
+    "title": "14. Fan-Out Safe Revenue & Support Join",
+    "difficulty": "Medium",
+    "certTracks": [
+      "swe"
+    ],
+    "description": "A customer can have multiple `orders` AND multiple `tickets` (two independent `1:N` relationships). Joining all three tables directly before aggregating causes a **double fan-out** that multiplies spend and ticket counts.\n\nPre-aggregate `orders` (`order_id`, `customer_id`, `amount`) and `tickets` (`ticket_id`, `customer_id`) separately, then left-join onto `customers` (`customer_id`, `name`) filling missing counts with `0` and missing `total_spent` with `0.0` (rounded to 2 decimals).\n\nReturn `[\"customer_id\", \"name\", \"order_count\", \"total_spent\", \"ticket_count\"]` sorted by `customer_id` ascending.",
+    "functionName": "customer_health_summary",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef customer_health_summary(customers: pd.DataFrame, orders: pd.DataFrame, tickets: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef customer_health_summary(customers: pd.DataFrame, orders: pd.DataFrame, tickets: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"customer_id\", \"name\", \"order_count\", \"total_spent\", \"ticket_count\"]\n    if customers.empty:\n        return pd.DataFrame(columns=cols)\n    order_agg = (\n        orders.dropna(subset=[\"customer_id\"])\n        .groupby(\"customer_id\", as_index=False)\n        .agg(order_count=(\"order_id\", \"count\"), total_spent=(\"amount\", \"sum\"))\n    )\n    ticket_agg = (\n        tickets.dropna(subset=[\"customer_id\"])\n        .groupby(\"customer_id\", as_index=False)\n        .agg(ticket_count=(\"ticket_id\", \"count\"))\n    )\n    res = (\n        customers[[\"customer_id\", \"name\"]]\n        .merge(order_agg, on=\"customer_id\", how=\"left\", validate=\"one_to_one\")\n        .merge(ticket_agg, on=\"customer_id\", how=\"left\", validate=\"one_to_one\")\n        .fillna({\"order_count\": 0, \"total_spent\": 0.0, \"ticket_count\": 0})\n    )\n    res[\"order_count\"] = res[\"order_count\"].astype(\"int64\")\n    res[\"ticket_count\"] = res[\"ticket_count\"].astype(\"int64\")\n    res[\"total_spent\"] = res[\"total_spent\"].round(2)\n    return res[cols].sort_values(\"customer_id\").reset_index(drop=True)\n",
+    "hints": [
+      "Aggregate `orders` by `customer_id` and `tickets` by `customer_id` into separate `1:1` frames first.",
+      "Use `validate=\"one_to_one\"` on both left merges and `.fillna(0)` for customers with no orders or tickets."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "customers": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "name"
+            ],
+            "dtypes": {
+              "customer_id": "int64",
+              "name": "str"
+            },
+            "rows": [
+              [
+                1,
+                "Ana"
+              ],
+              [
+                2,
+                "Bob"
+              ],
+              [
+                3,
+                "Cara"
+              ]
+            ]
+          },
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "customer_id",
+              "amount"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "customer_id": "int64",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                10,
+                1,
+                100
+              ],
+              [
+                11,
+                1,
+                50
+              ],
+              [
+                12,
+                2,
+                200
+              ]
+            ]
+          },
+          "tickets": {
+            "__type__": "DataFrame",
+            "columns": [
+              "ticket_id",
+              "customer_id"
+            ],
+            "dtypes": {
+              "ticket_id": "int64",
+              "customer_id": "int64"
+            },
+            "rows": [
+              [
+                100,
+                1
+              ],
+              [
+                101,
+                1
+              ],
+              [
+                102,
+                1
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "name",
+            "order_count",
+            "total_spent",
+            "ticket_count"
+          ],
+          "rows": [
+            [
+              1,
+              "Ana",
+              2,
+              150,
+              3
+            ],
+            [
+              2,
+              "Bob",
+              1,
+              200,
+              0
+            ],
+            [
+              3,
+              "Cara",
+              0,
+              0,
+              0
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "customers": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "name"
+            ],
+            "dtypes": {
+              "customer_id": "int64",
+              "name": "str"
+            },
+            "rows": [
+              [
+                5,
+                "Eli"
+              ]
+            ]
+          },
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "customer_id",
+              "amount"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "customer_id": "int64",
+              "amount": "float64"
+            },
+            "rows": []
+          },
+          "tickets": {
+            "__type__": "DataFrame",
+            "columns": [
+              "ticket_id",
+              "customer_id"
+            ],
+            "dtypes": {
+              "ticket_id": "int64",
+              "customer_id": "int64"
+            },
+            "rows": [
+              [
+                200,
+                5
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "name",
+            "order_count",
+            "total_spent",
+            "ticket_count"
+          ],
+          "rows": [
+            [
+              5,
+              "Eli",
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "customers": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "name"
+            ],
+            "dtypes": {
+              "customer_id": "int64",
+              "name": "str"
+            },
+            "rows": []
+          },
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "customer_id",
+              "amount"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "customer_id": "int64",
+              "amount": "float64"
+            },
+            "rows": []
+          },
+          "tickets": {
+            "__type__": "DataFrame",
+            "columns": [
+              "ticket_id",
+              "customer_id"
+            ],
+            "dtypes": {
+              "ticket_id": "int64",
+              "customer_id": "int64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "name",
+            "order_count",
+            "total_spent",
+            "ticket_count"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "customers": {
+            "__type__": "DataFrame",
+            "columns": [
+              "customer_id",
+              "name"
+            ],
+            "dtypes": {
+              "customer_id": "int64",
+              "name": "str"
+            },
+            "rows": [
+              [
+                1,
+                "Ana"
+              ]
+            ]
+          },
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_id",
+              "customer_id",
+              "amount"
+            ],
+            "dtypes": {
+              "order_id": "int64",
+              "customer_id": "Int64",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                99,
+                null,
+                999
+              ]
+            ]
+          },
+          "tickets": {
+            "__type__": "DataFrame",
+            "columns": [
+              "ticket_id",
+              "customer_id"
+            ],
+            "dtypes": {
+              "ticket_id": "int64",
+              "customer_id": "Int64"
+            },
+            "rows": [
+              [
+                88,
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "customer_id",
+            "name",
+            "order_count",
+            "total_spent",
+            "ticket_count"
+          ],
+          "rows": [
+            [
+              1,
+              "Ana",
+              0,
+              0,
+              0
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-join-3",
+    "arena": "pandas",
+    "topicId": "pandas-joins-antijoins",
+    "title": "15. Point-in-Time FX Rate Lookup (merge_asof)",
+    "difficulty": "Hard",
+    "certTracks": [
+      "swe"
+    ],
+    "description": "Given `trades` (`trade_id`, `currency`, `trade_ts`, `amount`) and `fx_rates` (`currency`, `rate_ts`, `usd_rate`):\nFor each trade, attach the most recent `usd_rate` for the **same `currency`** where `rate_ts <= trade_ts` (`pd.merge_asof(..., direction=\"backward\")`), and compute `usd_amount = round(amount * usd_rate, 2)` (or `NaN`/`null` if no prior rate exists).\n\n**Pandas 3.0 note:** Ensure both `trade_ts` and `rate_ts` are converted to identical `datetime64[ns]` resolution and sorted globally ascending before `merge_asof`.\n\nReturn `[\"trade_id\", \"currency\", \"usd_amount\"]` sorted by `trade_id` ascending.",
+    "functionName": "convert_trades_to_usd",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef convert_trades_to_usd(trades: pd.DataFrame, fx_rates: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef convert_trades_to_usd(trades: pd.DataFrame, fx_rates: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"trade_id\", \"currency\", \"usd_amount\"]\n    if trades.empty:\n        return pd.DataFrame(columns=cols)\n    if fx_rates.empty:\n        out = trades[[\"trade_id\", \"currency\"]].copy()\n        out[\"usd_amount\"] = np.nan\n        return out.sort_values(\"trade_id\").reset_index(drop=True)\n    t = trades.copy()\n    fx = fx_rates.copy()\n    t[\"trade_ts\"] = pd.to_datetime(t[\"trade_ts\"], format=\"ISO8601\").astype(\"datetime64[ns]\")\n    fx[\"rate_ts\"] = pd.to_datetime(fx[\"rate_ts\"], format=\"ISO8601\").astype(\"datetime64[ns]\")\n    t[\"currency\"] = t[\"currency\"].astype(\"string\")\n    fx[\"currency\"] = fx[\"currency\"].astype(\"string\")\n    t = t.sort_values(\"trade_ts\").reset_index(drop=True)\n    fx = fx.sort_values(\"rate_ts\").reset_index(drop=True)\n    merged = pd.merge_asof(\n        t,\n        fx,\n        left_on=\"trade_ts\",\n        right_on=\"rate_ts\",\n        by=\"currency\",\n        direction=\"backward\",\n    )\n    merged[\"usd_amount\"] = (merged[\"amount\"] * merged[\"usd_rate\"]).round(2)\n    return merged[cols].sort_values(\"trade_id\").reset_index(drop=True)\n",
+    "hints": [
+      "Cast both timestamp columns via `.astype(\"datetime64[ns]\")` so Pandas 3.0 doesn't raise `MergeError` on `[s]` vs `[us]`/`[ns]` mismatch.",
+      "Sort `trades` by `trade_ts` and `fx_rates` by `rate_ts` globally (not by `currency` first!) before `pd.merge_asof`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "trades": {
+            "__type__": "DataFrame",
+            "columns": [
+              "trade_id",
+              "currency",
+              "trade_ts",
+              "amount"
+            ],
+            "dtypes": {
+              "trade_id": "int64",
+              "currency": "str",
+              "trade_ts": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                2,
+                "EUR",
+                "2026-10-01 11:30:00",
+                100
+              ],
+              [
+                1,
+                "EUR",
+                "2026-10-01 09:30:00",
+                100
+              ],
+              [
+                3,
+                "GBP",
+                "2026-10-01 08:00:00",
+                50
+              ]
+            ]
+          },
+          "fx_rates": {
+            "__type__": "DataFrame",
+            "columns": [
+              "currency",
+              "rate_ts",
+              "usd_rate"
+            ],
+            "dtypes": {
+              "currency": "str",
+              "rate_ts": "str",
+              "usd_rate": "float64"
+            },
+            "rows": [
+              [
+                "EUR",
+                "2026-10-01 11:00:00",
+                1.12
+              ],
+              [
+                "EUR",
+                "2026-10-01 09:00:00",
+                1.08
+              ],
+              [
+                "GBP",
+                "2026-10-01 09:00:00",
+                1.25
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "trade_id",
+            "currency",
+            "usd_amount"
+          ],
+          "rows": [
+            [
+              1,
+              "EUR",
+              108
+            ],
+            [
+              2,
+              "EUR",
+              112
+            ],
+            [
+              3,
+              "GBP",
+              null
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "trades": {
+            "__type__": "DataFrame",
+            "columns": [
+              "trade_id",
+              "currency",
+              "trade_ts",
+              "amount"
+            ],
+            "dtypes": {
+              "trade_id": "int64",
+              "currency": "str",
+              "trade_ts": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                10,
+                "JPY",
+                "2026-10-01 10:00:00",
+                1000
+              ]
+            ]
+          },
+          "fx_rates": {
+            "__type__": "DataFrame",
+            "columns": [
+              "currency",
+              "rate_ts",
+              "usd_rate"
+            ],
+            "dtypes": {
+              "currency": "str",
+              "rate_ts": "str",
+              "usd_rate": "float64"
+            },
+            "rows": [
+              [
+                "JPY",
+                "2026-10-01 10:00:00",
+                0.0067
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "trade_id",
+            "currency",
+            "usd_amount"
+          ],
+          "rows": [
+            [
+              10,
+              "JPY",
+              6.7
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "trades": {
+            "__type__": "DataFrame",
+            "columns": [
+              "trade_id",
+              "currency",
+              "trade_ts",
+              "amount"
+            ],
+            "dtypes": {
+              "trade_id": "int64",
+              "currency": "str",
+              "trade_ts": "str",
+              "amount": "float64"
+            },
+            "rows": []
+          },
+          "fx_rates": {
+            "__type__": "DataFrame",
+            "columns": [
+              "currency",
+              "rate_ts",
+              "usd_rate"
+            ],
+            "dtypes": {
+              "currency": "str",
+              "rate_ts": "str",
+              "usd_rate": "float64"
+            },
+            "rows": [
+              [
+                "EUR",
+                "2026-10-01 09:00:00",
+                1.1
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "trade_id",
+            "currency",
+            "usd_amount"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "trades": {
+            "__type__": "DataFrame",
+            "columns": [
+              "trade_id",
+              "currency",
+              "trade_ts",
+              "amount"
+            ],
+            "dtypes": {
+              "trade_id": "int64",
+              "currency": "str",
+              "trade_ts": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                1,
+                "EUR",
+                "2026-10-01 09:00:00",
+                100
+              ]
+            ]
+          },
+          "fx_rates": {
+            "__type__": "DataFrame",
+            "columns": [
+              "currency",
+              "rate_ts",
+              "usd_rate"
+            ],
+            "dtypes": {
+              "currency": "str",
+              "rate_ts": "str",
+              "usd_rate": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "trade_id",
+            "currency",
+            "usd_amount"
+          ],
+          "rows": [
+            [
+              1,
+              "EUR",
+              null
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-reshp-1",
+    "arena": "pandas",
+    "topicId": "pandas-reshaping-pivots",
+    "title": "16. Quarterly Sales Pivot with Fixed Schema",
+    "difficulty": "Easy",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "Given `sales` (`region`, `quarter`, `revenue`) where `quarter` is a subset of `[\"Q1\", \"Q2\", \"Q3\", \"Q4\"]`:\nPivot from Long to Wide summing `revenue` per `region` and `quarter`.\n- Always output all columns `[\"region\", \"Q1\", \"Q2\", \"Q3\", \"Q4\"]`, even if some quarters are absent in the input.\n- Fill missing cells with `0.0` and round values to 2 decimals.\n- Sort by `region` ascending.",
+    "functionName": "pivot_quarterly_revenue",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef pivot_quarterly_revenue(sales: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef pivot_quarterly_revenue(sales: pd.DataFrame) -> pd.DataFrame:\n    quarters = [\"Q1\", \"Q2\", \"Q3\", \"Q4\"]\n    cols = [\"region\", *quarters]\n    if sales.empty:\n        return pd.DataFrame(columns=cols)\n    pivoted = pd.pivot_table(\n        sales,\n        index=\"region\",\n        columns=\"quarter\",\n        values=\"revenue\",\n        aggfunc=\"sum\",\n        fill_value=0.0,\n    )\n    pivoted = pivoted.reindex(columns=quarters, fill_value=0.0).round(2).reset_index()\n    pivoted.columns.name = None\n    return pivoted[cols].sort_values(\"region\").reset_index(drop=True)\n",
+    "hints": [
+      "Use `pd.pivot_table(..., aggfunc=\"sum\", fill_value=0.0)` to handle duplicate `(region, quarter)` entries.",
+      "Chain `.reindex(columns=[\"Q1\", \"Q2\", \"Q3\", \"Q4\"], fill_value=0.0)` so missing quarters always appear."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "sales": {
+            "__type__": "DataFrame",
+            "columns": [
+              "region",
+              "quarter",
+              "revenue"
+            ],
+            "dtypes": {
+              "region": "str",
+              "quarter": "str",
+              "revenue": "float64"
+            },
+            "rows": [
+              [
+                "NA",
+                "Q1",
+                100
+              ],
+              [
+                "NA",
+                "Q1",
+                50
+              ],
+              [
+                "EMEA",
+                "Q4",
+                200
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "region",
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "rows": [
+            [
+              "EMEA",
+              0,
+              0,
+              0,
+              200
+            ],
+            [
+              "NA",
+              150,
+              0,
+              0,
+              0
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "sales": {
+            "__type__": "DataFrame",
+            "columns": [
+              "region",
+              "quarter",
+              "revenue"
+            ],
+            "dtypes": {
+              "region": "str",
+              "quarter": "str",
+              "revenue": "float64"
+            },
+            "rows": [
+              [
+                "LATAM",
+                "Q2",
+                42.126
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "region",
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "rows": [
+            [
+              "LATAM",
+              0,
+              42.13,
+              0,
+              0
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "sales": {
+            "__type__": "DataFrame",
+            "columns": [
+              "region",
+              "quarter",
+              "revenue"
+            ],
+            "dtypes": {
+              "region": "str",
+              "quarter": "str",
+              "revenue": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "region",
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "sales": {
+            "__type__": "DataFrame",
+            "columns": [
+              "region",
+              "quarter",
+              "revenue"
+            ],
+            "dtypes": {
+              "region": "str",
+              "quarter": "str",
+              "revenue": "float64"
+            },
+            "rows": [
+              [
+                "APAC",
+                "Q1",
+                null
+              ],
+              [
+                "APAC",
+                "Q3",
+                10
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "region",
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4"
+          ],
+          "rows": [
+            [
+              "APAC",
+              0,
+              0,
+              10,
+              0
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-reshp-2",
+    "arena": "pandas",
+    "topicId": "pandas-reshaping-pivots",
+    "title": "17. Unpivot Wide Metrics to Long Schema (melt)",
+    "difficulty": "Medium",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "Given a wide DataFrame `wide_df` with columns `[\"store_id\", \"Q1\", \"Q2\", \"Q3\", \"Q4\"]`:\nUnpivot (`melt`) the quarterly columns into a tidy schema `[\"store_id\", \"quarter\", \"revenue\"]`:\n- Drop rows where `revenue` is null.\n- Round `revenue` to 2 decimals.\n- Sort by `store_id` ascending, then `quarter` ascending.",
+    "functionName": "unpivot_quarterly_metrics",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef unpivot_quarterly_metrics(wide_df: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef unpivot_quarterly_metrics(wide_df: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"store_id\", \"quarter\", \"revenue\"]\n    if wide_df.empty:\n        return pd.DataFrame(columns=cols)\n    melted = wide_df.melt(\n        id_vars=[\"store_id\"],\n        value_vars=[\"Q1\", \"Q2\", \"Q3\", \"Q4\"],\n        var_name=\"quarter\",\n        value_name=\"revenue\",\n    )\n    melted = melted.dropna(subset=[\"revenue\"]).copy()\n    if melted.empty:\n        return pd.DataFrame(columns=cols)\n    melted[\"revenue\"] = melted[\"revenue\"].round(2)\n    return melted[cols].sort_values([\"store_id\", \"quarter\"]).reset_index(drop=True)\n",
+    "hints": [
+      "Use `wide_df.melt(id_vars=[\"store_id\"], value_vars=[\"Q1\", \"Q2\", \"Q3\", \"Q4\"], var_name=\"quarter\", value_name=\"revenue\")`.",
+      "Call `.dropna(subset=[\"revenue\"])` after melting so missing cells are excluded."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "wide_df": {
+            "__type__": "DataFrame",
+            "columns": [
+              "store_id",
+              "Q1",
+              "Q2",
+              "Q3",
+              "Q4"
+            ],
+            "dtypes": {
+              "store_id": "int64",
+              "Q1": "float64",
+              "Q2": "float64",
+              "Q3": "float64",
+              "Q4": "float64"
+            },
+            "rows": [
+              [
+                2,
+                10,
+                null,
+                30,
+                null
+              ],
+              [
+                1,
+                null,
+                50,
+                null,
+                80
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "store_id",
+            "quarter",
+            "revenue"
+          ],
+          "rows": [
+            [
+              1,
+              "Q2",
+              50
+            ],
+            [
+              1,
+              "Q4",
+              80
+            ],
+            [
+              2,
+              "Q1",
+              10
+            ],
+            [
+              2,
+              "Q3",
+              30
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "wide_df": {
+            "__type__": "DataFrame",
+            "columns": [
+              "store_id",
+              "Q1",
+              "Q2",
+              "Q3",
+              "Q4"
+            ],
+            "dtypes": {
+              "store_id": "int64",
+              "Q1": "float64",
+              "Q2": "float64",
+              "Q3": "float64",
+              "Q4": "float64"
+            },
+            "rows": [
+              [
+                5,
+                null,
+                null,
+                null,
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "store_id",
+            "quarter",
+            "revenue"
+          ],
+          "rows": []
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "wide_df": {
+            "__type__": "DataFrame",
+            "columns": [
+              "store_id",
+              "Q1",
+              "Q2",
+              "Q3",
+              "Q4"
+            ],
+            "dtypes": {
+              "store_id": "int64",
+              "Q1": "float64",
+              "Q2": "float64",
+              "Q3": "float64",
+              "Q4": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "store_id",
+            "quarter",
+            "revenue"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "wide_df": {
+            "__type__": "DataFrame",
+            "columns": [
+              "store_id",
+              "Q1",
+              "Q2",
+              "Q3",
+              "Q4"
+            ],
+            "dtypes": {
+              "store_id": "int64",
+              "Q1": "float64",
+              "Q2": "float64",
+              "Q3": "float64",
+              "Q4": "float64"
+            },
+            "rows": [
+              [
+                1,
+                1.234,
+                2.346,
+                3,
+                4
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "store_id",
+            "quarter",
+            "revenue"
+          ],
+          "rows": [
+            [
+              1,
+              "Q1",
+              1.23
+            ],
+            [
+              1,
+              "Q2",
+              2.35
+            ],
+            [
+              1,
+              "Q3",
+              3
+            ],
+            [
+              1,
+              "Q4",
+              4
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-reshp-3",
+    "arena": "pandas",
+    "topicId": "pandas-reshaping-pivots",
+    "title": "18. Tag Explosion & Unique Article Count",
+    "difficulty": "Medium",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "Given `articles` (`article_id`, `tags`) where `tags` is a comma-separated string (e.g. `\"sql, pandas, sql\"`) or null/empty:\n1. Split `tags` by `\",\"` and normalize to 1NF via `.explode()`.\n2. Strip whitespace and drop empty or null tags.\n3. Count **unique** `article_id` per `tag`.\n\nReturn `[\"tag\", \"article_count\"]` sorted by `article_count` descending, then `tag` ascending.",
+    "functionName": "count_article_tags",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef count_article_tags(articles: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef count_article_tags(articles: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"tag\", \"article_count\"]\n    if articles.empty:\n        return pd.DataFrame(columns=cols)\n    df = articles[[\"article_id\", \"tags\"]].dropna(subset=[\"tags\"]).copy()\n    if df.empty:\n        return pd.DataFrame(columns=cols)\n    df[\"tag\"] = df[\"tags\"].astype(\"string\").str.split(\",\")\n    df = df.explode(\"tag\")\n    df[\"tag\"] = df[\"tag\"].astype(\"string\").str.strip()\n    df = df.loc[df[\"tag\"].notna() & (df[\"tag\"] != \"\")]\n    if df.empty:\n        return pd.DataFrame(columns=cols)\n    res = (\n        df.groupby(\"tag\", as_index=False)[\"article_id\"]\n        .nunique()\n        .rename(columns={\"article_id\": \"article_count\"})\n    )\n    return res[cols].sort_values([\"article_count\", \"tag\"], ascending=[False, True]).reset_index(drop=True)\n",
+    "hints": [
+      "Split `tags` with `.astype(\"string\").str.split(\",\")`, then call `.explode(\"tag\")`.",
+      "Strip whitespace after exploding, filter out `\"\"`, and use `.groupby(\"tag\")[\"article_id\"].nunique()`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "articles": {
+            "__type__": "DataFrame",
+            "columns": [
+              "article_id",
+              "tags"
+            ],
+            "dtypes": {
+              "article_id": "int64",
+              "tags": "str"
+            },
+            "rows": [
+              [
+                1,
+                "sql, pandas, sql"
+              ],
+              [
+                2,
+                "pandas, etl"
+              ],
+              [
+                3,
+                "gcp, "
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "tag",
+            "article_count"
+          ],
+          "rows": [
+            [
+              "pandas",
+              2
+            ],
+            [
+              "etl",
+              1
+            ],
+            [
+              "gcp",
+              1
+            ],
+            [
+              "sql",
+              1
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "articles": {
+            "__type__": "DataFrame",
+            "columns": [
+              "article_id",
+              "tags"
+            ],
+            "dtypes": {
+              "article_id": "int64",
+              "tags": "str"
+            },
+            "rows": [
+              [
+                10,
+                null
+              ],
+              [
+                11,
+                "  ,  "
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "tag",
+            "article_count"
+          ],
+          "rows": []
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "articles": {
+            "__type__": "DataFrame",
+            "columns": [
+              "article_id",
+              "tags"
+            ],
+            "dtypes": {
+              "article_id": "int64",
+              "tags": "str"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "tag",
+            "article_count"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "articles": {
+            "__type__": "DataFrame",
+            "columns": [
+              "article_id",
+              "tags"
+            ],
+            "dtypes": {
+              "article_id": "int64",
+              "tags": "str"
+            },
+            "rows": [
+              [
+                1,
+                "b,a"
+              ],
+              [
+                2,
+                "a,b"
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "tag",
+            "article_count"
+          ],
+          "rows": [
+            [
+              "a",
+              2
+            ],
+            [
+              "b",
+              2
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-ts-1",
+    "arena": "pandas",
+    "topicId": "pandas-timeseries-rolling",
+    "title": "19. 3-Observation Rolling Average per Sensor",
+    "difficulty": "Medium",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ],
+    "description": "Given `readings` (`sensor_id`, `reading_date` in `\"YYYY-MM-DD\"`, `value`):\nSort by `(sensor_id, reading_date)` ascending and compute a **3-observation rolling mean** (`window=3, min_periods=1`) partitioned by `sensor_id`, rounded to 2 decimals.\n\nReturn `[\"sensor_id\", \"reading_date\", \"rolling_avg_3\"]` sorted by `sensor_id` ascending, `reading_date` ascending.",
+    "functionName": "sensor_rolling_avg",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef sensor_rolling_avg(readings: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef sensor_rolling_avg(readings: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"sensor_id\", \"reading_date\", \"rolling_avg_3\"]\n    if readings.empty:\n        return pd.DataFrame(columns=cols)\n    df = readings.copy()\n    df[\"_dt\"] = pd.to_datetime(df[\"reading_date\"], format=\"ISO8601\")\n    df = df.sort_values([\"sensor_id\", \"_dt\"]).reset_index(drop=True)\n    rolled = (\n        df.groupby(\"sensor_id\")[\"value\"]\n        .rolling(window=3, min_periods=1)\n        .mean()\n        .reset_index(level=0, drop=True)\n    )\n    df[\"rolling_avg_3\"] = rolled.round(2)\n    df[\"reading_date\"] = df[\"_dt\"].dt.strftime(\"%Y-%m-%d\")\n    return df[cols]\n",
+    "hints": [
+      "Sort by `[\"sensor_id\", \"_dt\"]` and `.reset_index(drop=True)` before computing `.groupby(\"sensor_id\")[\"value\"].rolling(3, min_periods=1).mean()`.",
+      "Use `.reset_index(level=0, drop=True)` to align the MultiIndex returned by `groupby().rolling()` back to `df`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "readings": {
+            "__type__": "DataFrame",
+            "columns": [
+              "sensor_id",
+              "reading_date",
+              "value"
+            ],
+            "dtypes": {
+              "sensor_id": "str",
+              "reading_date": "str",
+              "value": "float64"
+            },
+            "rows": [
+              [
+                "S1",
+                "2026-10-03",
+                30
+              ],
+              [
+                "S1",
+                "2026-10-01",
+                10
+              ],
+              [
+                "S1",
+                "2026-10-02",
+                20
+              ],
+              [
+                "S1",
+                "2026-10-04",
+                40
+              ],
+              [
+                "S2",
+                "2026-10-01",
+                100
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "sensor_id",
+            "reading_date",
+            "rolling_avg_3"
+          ],
+          "rows": [
+            [
+              "S1",
+              "2026-10-01",
+              10
+            ],
+            [
+              "S1",
+              "2026-10-02",
+              15
+            ],
+            [
+              "S1",
+              "2026-10-03",
+              20
+            ],
+            [
+              "S1",
+              "2026-10-04",
+              30
+            ],
+            [
+              "S2",
+              "2026-10-01",
+              100
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "readings": {
+            "__type__": "DataFrame",
+            "columns": [
+              "sensor_id",
+              "reading_date",
+              "value"
+            ],
+            "dtypes": {
+              "sensor_id": "str",
+              "reading_date": "str",
+              "value": "float64"
+            },
+            "rows": [
+              [
+                "A",
+                "2026-10-01",
+                10
+              ],
+              [
+                "A",
+                "2026-10-02",
+                null
+              ],
+              [
+                "A",
+                "2026-10-03",
+                20
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "sensor_id",
+            "reading_date",
+            "rolling_avg_3"
+          ],
+          "rows": [
+            [
+              "A",
+              "2026-10-01",
+              10
+            ],
+            [
+              "A",
+              "2026-10-02",
+              10
+            ],
+            [
+              "A",
+              "2026-10-03",
+              15
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "readings": {
+            "__type__": "DataFrame",
+            "columns": [
+              "sensor_id",
+              "reading_date",
+              "value"
+            ],
+            "dtypes": {
+              "sensor_id": "str",
+              "reading_date": "str",
+              "value": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "sensor_id",
+            "reading_date",
+            "rolling_avg_3"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "readings": {
+            "__type__": "DataFrame",
+            "columns": [
+              "sensor_id",
+              "reading_date",
+              "value"
+            ],
+            "dtypes": {
+              "sensor_id": "str",
+              "reading_date": "str",
+              "value": "float64"
+            },
+            "rows": [
+              [
+                "X",
+                "2026-10-01",
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "sensor_id",
+            "reading_date",
+            "rolling_avg_3"
+          ],
+          "rows": [
+            [
+              "X",
+              "2026-10-01",
+              null
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-ts-2",
+    "arena": "pandas",
+    "topicId": "pandas-timeseries-rolling",
+    "title": "20. Calendar Gap-Filling & Daily Resample",
+    "difficulty": "Medium",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ],
+    "description": "Given `orders` (`order_date` in `\"YYYY-MM-DD\"`, `amount`):\nAggregate total `daily_revenue` per day and **fill every missing calendar day** between `min(order_date)` and `max(order_date)` with `0.0`.\n- Round `daily_revenue` to 2 decimals.\n- Return `[\"order_date\", \"daily_revenue\"]` with `order_date` formatted as `\"YYYY-MM-DD\"`, sorted ascending.\n- If `orders` is empty, return an empty DataFrame with those exact columns.",
+    "functionName": "daily_revenue_complete",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef daily_revenue_complete(orders: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef daily_revenue_complete(orders: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"order_date\", \"daily_revenue\"]\n    if orders.empty:\n        return pd.DataFrame(columns=cols)\n    df = orders.copy()\n    df[\"order_date\"] = pd.to_datetime(df[\"order_date\"], format=\"ISO8601\")\n    daily = df.groupby(\"order_date\")[\"amount\"].sum()\n    full_idx = pd.date_range(daily.index.min(), daily.index.max(), freq=\"D\")\n    res = (\n        daily.reindex(full_idx, fill_value=0.0)\n        .round(2)\n        .rename_axis(\"order_date\")\n        .reset_index(name=\"daily_revenue\")\n    )\n    res[\"order_date\"] = res[\"order_date\"].dt.strftime(\"%Y-%m-%d\")\n    return res[cols]\n",
+    "hints": [
+      "Aggregate by `order_date` first, then build a continuous `pd.date_range(min, max, freq=\"D\")` and `.reindex(full_idx, fill_value=0.0)`.",
+      "Format the date back to string via `.dt.strftime(\"%Y-%m-%d\")`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_date",
+              "amount"
+            ],
+            "dtypes": {
+              "order_date": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                "2026-10-03",
+                40
+              ],
+              [
+                "2026-10-01",
+                10
+              ],
+              [
+                "2026-10-01",
+                15.5
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "order_date",
+            "daily_revenue"
+          ],
+          "rows": [
+            [
+              "2026-10-01",
+              25.5
+            ],
+            [
+              "2026-10-02",
+              0
+            ],
+            [
+              "2026-10-03",
+              40
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_date",
+              "amount"
+            ],
+            "dtypes": {
+              "order_date": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                "2026-10-05",
+                99.9
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "order_date",
+            "daily_revenue"
+          ],
+          "rows": [
+            [
+              "2026-10-05",
+              99.9
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_date",
+              "amount"
+            ],
+            "dtypes": {
+              "order_date": "str",
+              "amount": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "order_date",
+            "daily_revenue"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "orders": {
+            "__type__": "DataFrame",
+            "columns": [
+              "order_date",
+              "amount"
+            ],
+            "dtypes": {
+              "order_date": "str",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                "2026-10-01",
+                null
+              ],
+              [
+                "2026-10-03",
+                12
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "order_date",
+            "daily_revenue"
+          ],
+          "rows": [
+            [
+              "2026-10-01",
+              0
+            ],
+            [
+              "2026-10-02",
+              0
+            ],
+            [
+              "2026-10-03",
+              12
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-ts-3",
+    "arena": "pandas",
+    "topicId": "pandas-timeseries-rolling",
+    "title": "21. Vectorized User Sessionization (Gaps & Islands)",
+    "difficulty": "Hard",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ],
+    "description": "Given clickstream `events` (`user_id`, `event_id`, `event_ts` ISO timestamp):\nSort events by `(user_id, event_ts, event_id)` ascending. For each `user_id`, assign a 1-based `session_num` where a **new session** starts on the user's first event OR whenever the gap from the previous event is **strictly greater than 30 minutes** (`> 30 min`).\n\nReturn `[\"user_id\", \"event_id\", \"session_num\"]` sorted by `user_id`, `event_ts`, `event_id` ascending.",
+    "functionName": "assign_session_ids",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef assign_session_ids(events: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef assign_session_ids(events: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"user_id\", \"event_id\", \"session_num\"]\n    if events.empty:\n        return pd.DataFrame(columns=cols)\n    df = events.copy()\n    df[\"_ts\"] = pd.to_datetime(df[\"event_ts\"], format=\"ISO8601\").astype(\"datetime64[ns]\")\n    df = df.sort_values([\"user_id\", \"_ts\", \"event_id\"]).reset_index(drop=True)\n    gap = df.groupby(\"user_id\")[\"_ts\"].diff()\n    new_sess = gap.isna() | (gap > pd.Timedelta(minutes=30))\n    df[\"session_num\"] = new_sess.groupby(df[\"user_id\"]).cumsum().astype(\"int64\")\n    return df[cols]\n",
+    "hints": [
+      "Sort by `[\"user_id\", \"_ts\", \"event_id\"]` first so timestamp ties are deterministic.",
+      "Compute `gap = df.groupby(\"user_id\")[\"_ts\"].diff()`, mark `new_sess = gap.isna() | (gap > pd.Timedelta(minutes=30))`, and take `.cumsum()` per `user_id`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "events": {
+            "__type__": "DataFrame",
+            "columns": [
+              "user_id",
+              "event_id",
+              "event_ts"
+            ],
+            "dtypes": {
+              "user_id": "int64",
+              "event_id": "int64",
+              "event_ts": "str"
+            },
+            "rows": [
+              [
+                1,
+                102,
+                "2026-10-01 10:30:00"
+              ],
+              [
+                1,
+                101,
+                "2026-10-01 10:00:00"
+              ],
+              [
+                1,
+                103,
+                "2026-10-01 11:00:01"
+              ],
+              [
+                2,
+                201,
+                "2026-10-01 09:00:00"
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "user_id",
+            "event_id",
+            "session_num"
+          ],
+          "rows": [
+            [
+              1,
+              101,
+              1
+            ],
+            [
+              1,
+              102,
+              1
+            ],
+            [
+              1,
+              103,
+              2
+            ],
+            [
+              2,
+              201,
+              1
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "events": {
+            "__type__": "DataFrame",
+            "columns": [
+              "user_id",
+              "event_id",
+              "event_ts"
+            ],
+            "dtypes": {
+              "user_id": "int64",
+              "event_id": "int64",
+              "event_ts": "str"
+            },
+            "rows": [
+              [
+                5,
+                2,
+                "2026-10-01 08:00:00"
+              ],
+              [
+                5,
+                1,
+                "2026-10-01 08:00:00"
+              ],
+              [
+                5,
+                3,
+                "2026-10-01 09:00:00"
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "user_id",
+            "event_id",
+            "session_num"
+          ],
+          "rows": [
+            [
+              5,
+              1,
+              1
+            ],
+            [
+              5,
+              2,
+              1
+            ],
+            [
+              5,
+              3,
+              2
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "events": {
+            "__type__": "DataFrame",
+            "columns": [
+              "user_id",
+              "event_id",
+              "event_ts"
+            ],
+            "dtypes": {
+              "user_id": "int64",
+              "event_id": "int64",
+              "event_ts": "str"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "user_id",
+            "event_id",
+            "session_num"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "events": {
+            "__type__": "DataFrame",
+            "columns": [
+              "user_id",
+              "event_id",
+              "event_ts"
+            ],
+            "dtypes": {
+              "user_id": "int64",
+              "event_id": "int64",
+              "event_ts": "str"
+            },
+            "rows": [
+              [
+                7,
+                1,
+                "2026-10-01 12:00:00"
+              ],
+              [
+                7,
+                2,
+                "2026-10-01 12:31:00"
+              ],
+              [
+                7,
+                3,
+                "2026-10-01 13:02:00"
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "user_id",
+            "event_id",
+            "session_num"
+          ],
+          "rows": [
+            [
+              7,
+              1,
+              1
+            ],
+            [
+              7,
+              2,
+              2
+            ],
+            [
+              7,
+              3,
+              3
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-perf-1",
+    "arena": "pandas",
+    "topicId": "pandas-nulls-memory-perf",
+    "title": "22. Vectorized Coalesce & Safe ROAS Ratio",
+    "difficulty": "Easy",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "Translate this SQL `COALESCE` + `NULLIF` expression into vectorized Pandas on `campaigns` (`campaign_id`, `override_spend`, `base_spend`, `revenue`):\n- `effective_spend = ROUND(COALESCE(override_spend, base_spend, 0.0), 2)`\n- `roas = ROUND(COALESCE(COALESCE(revenue, 0.0) / NULLIF(effective_spend, 0.0), 0.0), 2)`\n\nReturn `[\"campaign_id\", \"effective_spend\", \"roas\"]` sorted by `campaign_id` ascending.",
+    "functionName": "compute_unit_economics",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef compute_unit_economics(campaigns: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef compute_unit_economics(campaigns: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"campaign_id\", \"effective_spend\", \"roas\"]\n    if campaigns.empty:\n        return pd.DataFrame(columns=cols)\n    df = campaigns.copy()\n    eff = df[\"override_spend\"].combine_first(df[\"base_spend\"]).fillna(0.0).round(2)\n    rev = df[\"revenue\"].fillna(0.0)\n    roas = np.where(eff > 0.0, (rev / eff).round(2), 0.0)\n    df[\"effective_spend\"] = eff\n    df[\"roas\"] = roas\n    return df[cols].sort_values(\"campaign_id\").reset_index(drop=True)\n",
+    "hints": [
+      "`a.combine_first(b).fillna(0.0)` is the Pandas idiomatic equivalent of `COALESCE(a, b, 0.0)`.",
+      "Protect the ratio with `np.where(eff > 0.0, (rev / eff).round(2), 0.0)`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "campaigns": {
+            "__type__": "DataFrame",
+            "columns": [
+              "campaign_id",
+              "override_spend",
+              "base_spend",
+              "revenue"
+            ],
+            "dtypes": {
+              "campaign_id": "int64",
+              "override_spend": "float64",
+              "base_spend": "float64",
+              "revenue": "float64"
+            },
+            "rows": [
+              [
+                3,
+                null,
+                null,
+                100
+              ],
+              [
+                1,
+                50,
+                100,
+                200
+              ],
+              [
+                2,
+                null,
+                80,
+                200
+              ],
+              [
+                4,
+                0,
+                100,
+                50
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "campaign_id",
+            "effective_spend",
+            "roas"
+          ],
+          "rows": [
+            [
+              1,
+              50,
+              4
+            ],
+            [
+              2,
+              80,
+              2.5
+            ],
+            [
+              3,
+              0,
+              0
+            ],
+            [
+              4,
+              0,
+              0
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "campaigns": {
+            "__type__": "DataFrame",
+            "columns": [
+              "campaign_id",
+              "override_spend",
+              "base_spend",
+              "revenue"
+            ],
+            "dtypes": {
+              "campaign_id": "int64",
+              "override_spend": "float64",
+              "base_spend": "float64",
+              "revenue": "float64"
+            },
+            "rows": [
+              [
+                10,
+                null,
+                30,
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "campaign_id",
+            "effective_spend",
+            "roas"
+          ],
+          "rows": [
+            [
+              10,
+              30,
+              0
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "campaigns": {
+            "__type__": "DataFrame",
+            "columns": [
+              "campaign_id",
+              "override_spend",
+              "base_spend",
+              "revenue"
+            ],
+            "dtypes": {
+              "campaign_id": "int64",
+              "override_spend": "float64",
+              "base_spend": "float64",
+              "revenue": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "campaign_id",
+            "effective_spend",
+            "roas"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "campaigns": {
+            "__type__": "DataFrame",
+            "columns": [
+              "campaign_id",
+              "override_spend",
+              "base_spend",
+              "revenue"
+            ],
+            "dtypes": {
+              "campaign_id": "int64",
+              "override_spend": "float64",
+              "base_spend": "float64",
+              "revenue": "float64"
+            },
+            "rows": [
+              [
+                1,
+                null,
+                0,
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "campaign_id",
+            "effective_spend",
+            "roas"
+          ],
+          "rows": [
+            [
+              1,
+              0,
+              0
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-perf-2",
+    "arena": "pandas",
+    "topicId": "pandas-nulls-memory-perf",
+    "title": "23. Memory-Safe Category & Numeric Downcasting",
+    "difficulty": "Medium",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "Given `df` (`event_id`, `event_type`, `status_code`, `amount`):\nDowncast columns cleanly without losing values or crashing on empty DataFrames:\n- `event_id`: `pd.to_numeric(..., downcast=\"integer\")`\n- `event_type`: convert to `\"category\"`\n- `status_code`: `pd.to_numeric(..., downcast=\"integer\")`\n- `amount`: `pd.to_numeric(..., downcast=\"float\")`\n\nReturn `[\"event_id\", \"event_type\", \"status_code\", \"amount\"]` sorted by `event_id` ascending.",
+    "functionName": "compact_event_frame",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef compact_event_frame(df: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef compact_event_frame(df: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"event_id\", \"event_type\", \"status_code\", \"amount\"]\n    out = df[cols].copy()\n    out[\"event_id\"] = pd.to_numeric(out[\"event_id\"], downcast=\"integer\")\n    out[\"event_type\"] = out[\"event_type\"].astype(\"category\")\n    out[\"status_code\"] = pd.to_numeric(out[\"status_code\"], downcast=\"integer\")\n    out[\"amount\"] = pd.to_numeric(out[\"amount\"], downcast=\"float\")\n    return out.sort_values(\"event_id\").reset_index(drop=True)\n",
+    "hints": [
+      "Use `pd.to_numeric(col, downcast=\"integer\")` and `downcast=\"float\"`.",
+      "Convert low-cardinality string columns via `.astype(\"category\")`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "df": {
+            "__type__": "DataFrame",
+            "columns": [
+              "event_id",
+              "event_type",
+              "status_code",
+              "amount"
+            ],
+            "dtypes": {
+              "event_id": "int64",
+              "event_type": "str",
+              "status_code": "int64",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                2,
+                "purchase",
+                200,
+                12.5
+              ],
+              [
+                1,
+                "click",
+                200,
+                0
+              ],
+              [
+                3,
+                "click",
+                404,
+                25.25
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "event_id",
+            "event_type",
+            "status_code",
+            "amount"
+          ],
+          "rows": [
+            [
+              1,
+              "click",
+              200,
+              0
+            ],
+            [
+              2,
+              "purchase",
+              200,
+              12.5
+            ],
+            [
+              3,
+              "click",
+              404,
+              25.25
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "df": {
+            "__type__": "DataFrame",
+            "columns": [
+              "event_id",
+              "event_type",
+              "status_code",
+              "amount"
+            ],
+            "dtypes": {
+              "event_id": "int64",
+              "event_type": "str",
+              "status_code": "int64",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                10,
+                null,
+                500,
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "event_id",
+            "event_type",
+            "status_code",
+            "amount"
+          ],
+          "rows": [
+            [
+              10,
+              null,
+              500,
+              null
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "df": {
+            "__type__": "DataFrame",
+            "columns": [
+              "event_id",
+              "event_type",
+              "status_code",
+              "amount"
+            ],
+            "dtypes": {
+              "event_id": "int64",
+              "event_type": "str",
+              "status_code": "int64",
+              "amount": "float64"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "event_id",
+            "event_type",
+            "status_code",
+            "amount"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "df": {
+            "__type__": "DataFrame",
+            "columns": [
+              "event_id",
+              "event_type",
+              "status_code",
+              "amount"
+            ],
+            "dtypes": {
+              "event_id": "int64",
+              "event_type": "str",
+              "status_code": "int64",
+              "amount": "float64"
+            },
+            "rows": [
+              [
+                5,
+                "view",
+                204,
+                100
+              ],
+              [
+                4,
+                "view",
+                200,
+                50.5
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "event_id",
+            "event_type",
+            "status_code",
+            "amount"
+          ],
+          "rows": [
+            [
+              4,
+              "view",
+              200,
+              50.5
+            ],
+            [
+              5,
+              "view",
+              204,
+              100
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "pd-perf-3",
+    "arena": "pandas",
+    "topicId": "pandas-nulls-memory-perf",
+    "title": "24. Zero-Loop Stateful Discount Waterfall Refactor",
+    "difficulty": "Hard",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ],
+    "description": "A legacy production script used `.iterrows()` with a per-customer counter to compute tiered discounts and timed out on large batches. Rewrite it **100% vectorized** on `txns` (`tx_id`, `customer_id`, `tx_date`, `gross_amount`, `tier`):\n1. Order chronologically per customer by `(customer_id, tx_date, tx_id)`.\n2. **Base rate** from trimmed uppercase `tier`: `\"GOLD\"` -> `0.15`, `\"SILVER\"` -> `0.10`, `\"BRONZE\"` -> `0.05`, else `0.0`.\n3. **Volume bonus**: `+0.05` if `gross_amount >= 1000.0`.\n4. **Loyalty bonus**: `+0.05` if this is the customer's **3rd or later** transaction (`1-based sequence >= 3`).\n5. Cap `discount_rate` at `0.25`, rounded to 2 decimals.\n6. `net_amount = round(gross_amount * (1.0 - discount_rate), 2)`.\n\nReturn `[\"tx_id\", \"customer_id\", \"discount_rate\", \"net_amount\"]` sorted by `tx_id` ascending.",
+    "functionName": "apply_vectorized_discounts",
+    "executionMode": "pandas",
+    "forbidLoops": true,
+    "orderMatters": true,
+    "starterCode": "import pandas as pd\nimport numpy as np\n\ndef apply_vectorized_discounts(txns: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
+    "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef apply_vectorized_discounts(txns: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"tx_id\", \"customer_id\", \"discount_rate\", \"net_amount\"]\n    if txns.empty:\n        return pd.DataFrame(columns=cols)\n    df = txns.copy()\n    df[\"_dt\"] = pd.to_datetime(df[\"tx_date\"], format=\"ISO8601\")\n    df = df.sort_values([\"customer_id\", \"_dt\", \"tx_id\"]).reset_index(drop=True)\n\n    tier_clean = df[\"tier\"].astype(\"string\").str.strip().str.upper().fillna(\"\")\n    base = np.select(\n        [tier_clean.eq(\"GOLD\").to_numpy(), tier_clean.eq(\"SILVER\").to_numpy(), tier_clean.eq(\"BRONZE\").to_numpy()],\n        [0.15, 0.10, 0.05],\n        default=0.0,\n    )\n    vol_bonus = np.where(df[\"gross_amount\"].fillna(0.0) >= 1000.0, 0.05, 0.0)\n    tx_seq = df.groupby(\"customer_id\").cumcount() + 1\n    loyalty_bonus = np.where(tx_seq >= 3, 0.05, 0.0)\n\n    df[\"discount_rate\"] = np.minimum(base + vol_bonus + loyalty_bonus, 0.25).round(2)\n    df[\"net_amount\"] = (df[\"gross_amount\"] * (1.0 - df[\"discount_rate\"])).round(2)\n    return df[cols].sort_values(\"tx_id\").reset_index(drop=True)\n",
+    "hints": [
+      "Replace the per-customer stateful counter with `df.sort_values([\"customer_id\", \"_dt\", \"tx_id\"]).groupby(\"customer_id\").cumcount() + 1`.",
+      "Combine `np.select` (for tiers), `np.where` (for volume and loyalty bonuses), and `np.minimum(..., 0.25)`."
+    ],
+    "timeLimitMs": 3000,
+    "memoryLimitMb": 256,
+    "visibleTestCases": [
+      {
+        "id": 1,
+        "input": {
+          "txns": {
+            "__type__": "DataFrame",
+            "columns": [
+              "tx_id",
+              "customer_id",
+              "tx_date",
+              "gross_amount",
+              "tier"
+            ],
+            "dtypes": {
+              "tx_id": "int64",
+              "customer_id": "int64",
+              "tx_date": "str",
+              "gross_amount": "float64",
+              "tier": "str"
+            },
+            "rows": [
+              [
+                3,
+                1,
+                "2026-10-03",
+                1200,
+                "GOLD"
+              ],
+              [
+                1,
+                1,
+                "2026-10-01",
+                200,
+                "gold"
+              ],
+              [
+                2,
+                1,
+                "2026-10-02",
+                1000,
+                "SILVER"
+              ],
+              [
+                4,
+                2,
+                "2026-10-01",
+                500,
+                null
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "tx_id",
+            "customer_id",
+            "discount_rate",
+            "net_amount"
+          ],
+          "rows": [
+            [
+              1,
+              1,
+              0.15,
+              170
+            ],
+            [
+              2,
+              1,
+              0.15,
+              850
+            ],
+            [
+              3,
+              1,
+              0.25,
+              900
+            ],
+            [
+              4,
+              2,
+              0,
+              500
+            ]
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "input": {
+          "txns": {
+            "__type__": "DataFrame",
+            "columns": [
+              "tx_id",
+              "customer_id",
+              "tx_date",
+              "gross_amount",
+              "tier"
+            ],
+            "dtypes": {
+              "tx_id": "int64",
+              "customer_id": "int64",
+              "tx_date": "str",
+              "gross_amount": "float64",
+              "tier": "str"
+            },
+            "rows": [
+              [
+                10,
+                9,
+                "2026-10-01",
+                100,
+                "BRONZE"
+              ],
+              [
+                11,
+                9,
+                "2026-10-01",
+                100,
+                "BRONZE"
+              ],
+              [
+                12,
+                9,
+                "2026-10-01",
+                100,
+                "BRONZE"
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "tx_id",
+            "customer_id",
+            "discount_rate",
+            "net_amount"
+          ],
+          "rows": [
+            [
+              10,
+              9,
+              0.05,
+              95
+            ],
+            [
+              11,
+              9,
+              0.05,
+              95
+            ],
+            [
+              12,
+              9,
+              0.1,
+              90
+            ]
+          ]
+        }
+      }
+    ],
+    "hiddenTestCases": [
+      {
+        "id": 101,
+        "input": {
+          "txns": {
+            "__type__": "DataFrame",
+            "columns": [
+              "tx_id",
+              "customer_id",
+              "tx_date",
+              "gross_amount",
+              "tier"
+            ],
+            "dtypes": {
+              "tx_id": "int64",
+              "customer_id": "int64",
+              "tx_date": "str",
+              "gross_amount": "float64",
+              "tier": "str"
+            },
+            "rows": []
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "tx_id",
+            "customer_id",
+            "discount_rate",
+            "net_amount"
+          ],
+          "rows": []
+        }
+      },
+      {
+        "id": 102,
+        "input": {
+          "txns": {
+            "__type__": "DataFrame",
+            "columns": [
+              "tx_id",
+              "customer_id",
+              "tx_date",
+              "gross_amount",
+              "tier"
+            ],
+            "dtypes": {
+              "tx_id": "int64",
+              "customer_id": "int64",
+              "tx_date": "str",
+              "gross_amount": "float64",
+              "tier": "str"
+            },
+            "rows": [
+              [
+                1,
+                5,
+                "2026-10-01",
+                1000,
+                "GOLD"
+              ],
+              [
+                2,
+                5,
+                "2026-10-02",
+                1000,
+                "GOLD"
+              ],
+              [
+                3,
+                5,
+                "2026-10-03",
+                1000,
+                "GOLD"
+              ]
+            ]
+          }
+        },
+        "expected": {
+          "__type__": "DataFrame",
+          "columns": [
+            "tx_id",
+            "customer_id",
+            "discount_rate",
+            "net_amount"
+          ],
+          "rows": [
+            [
+              1,
+              5,
+              0.2,
+              800
+            ],
+            [
+              2,
+              5,
+              0.2,
+              800
+            ],
+            [
+              3,
+              5,
+              0.25,
+              750
+            ]
+          ]
+        }
+      }
+    ]
+  }
+]

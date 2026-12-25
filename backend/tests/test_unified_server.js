@@ -1,0 +1,369 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createApp } from '../server.js';
+import pool from '../db.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const REPO_ROOT = path.resolve(__dirname, '../..');
+const CURRICULUM_DIR = path.resolve(__dirname, '../curriculum');
+
+function loadJson(filename) {
+  return JSON.parse(fs.readFileSync(path.join(CURRICULUM_DIR, filename), 'utf8'));
+}
+
+async function runTests() {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'unified-e2e-'));
+  const repoSqlProgressPath = path.join(REPO_ROOT, 'sql_progress.txt');
+  const repoSqlProgressStatBefore = fs.existsSync(repoSqlProgressPath)
+    ? fs.statSync(repoSqlProgressPath)
+    : null;
+
+  const app = createApp({
+    rateLimitMax: 30,
+    rateLimitWindowMs: 10_000,
+    telemetryBaseDir: tmpDir,
+  });
+
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  const port = server.address().port;
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // 1. Static SPA serving from frontend/dist on single server
+    const distIndexPath = path.join(REPO_ROOT, 'frontend', 'dist', 'index.html');
+    assert.equal(
+      fs.existsSync(distIndexPath),
+      true,
+      'frontend/dist/index.html must exist (run npm run build:frontend)'
+    );
+
+    const spaRes = await fetch(`${baseUrl}/`);
+    assert.equal(spaRes.status, 200, 'GET / must return 200');
+    assert.ok(
+      (spaRes.headers.get('content-type') || '').includes('text/html'),
+      'GET / must serve text/html'
+    );
+    const spaHtml = await spaRes.text();
+    assert.ok(spaHtml.toLowerCase().includes('<html') && spaHtml.includes('root'), 'GET / must serve SPA HTML');
+
+    const fallbackRes = await fetch(`${baseUrl}/arena/pandas`);
+    assert.equal(fallbackRes.status, 200, 'SPA fallback route must return 200');
+    assert.ok((fallbackRes.headers.get('content-type') || '').includes('text/html'));
+    console.log('[PASS] Single-server frontend/dist SPA & fallback serving verified');
+
+    // 2. GET /api/health (unthrottled)
+    for (let i = 0; i < 35; i++) {
+      const hRes = await fetch(`${baseUrl}/api/health`);
+      assert.equal(hRes.status, 200, `GET /api/health must never be rate limited (req ${i + 1})`);
+      if (i === 0) {
+        const hJson = await hRes.json();
+        assert.equal(hJson.status, 'ok');
+        assert.equal(hJson.service, 'unified-arena');
+        assert.deepEqual(hJson.arenas, ['sql', 'dsa', 'pandas', 'backend']);
+      }
+    }
+    console.log('[PASS] GET /api/health verified & unthrottled across 35 requests');
+
+    // 3. GET /api/arenas (4 arenas)
+    const arenasRes = await fetch(`${baseUrl}/api/arenas`);
+    assert.equal(arenasRes.status, 200);
+    const arenas = await arenasRes.json();
+    assert.equal(arenas.length, 4);
+    const arenaById = Object.fromEntries(arenas.map((a) => [a.id, a]));
+    assert.equal(arenaById.sql.topicCount, 12);
+    assert.equal(arenaById.sql.problemCount, 36);
+    assert.equal(arenaById.dsa.topicCount, 12);
+    assert.equal(arenaById.dsa.problemCount, 44);
+    assert.equal(arenaById.pandas.topicCount, 8);
+    assert.equal(arenaById.pandas.problemCount, 24);
+    assert.equal(arenaById.backend.topicCount, 8);
+    assert.equal(arenaById.backend.problemCount, 24);
+    console.log('[PASS] GET /api/arenas verified (12/36 SQL, 12/44 DSA, 8/24 Pandas, 8/24 Backend)');
+
+    // 4. GET /api/tracks (5 canonical tracks)
+    const expectedTracks = [
+      'sql-intermediate-advanced',
+      'problem-solving',
+      'rest-api-intermediate',
+      'python-basic',
+      'swe',
+    ];
+    const tracksRes = await fetch(`${baseUrl}/api/tracks`);
+    assert.equal(tracksRes.status, 200);
+    const tracks = await tracksRes.json();
+    assert.equal(tracks.length, 5);
+    for (const tid of expectedTracks) {
+      const t = tracks.find((x) => x.id === tid);
+      assert.ok(t, `Missing track ${tid}`);
+      assert.ok(typeof t.name === 'string' && t.name.length > 0);
+      assert.ok(t.problemCount > 0, `Track ${tid} must have problemCount > 0`);
+      assert.equal(t.solvedCount, 0, `Fresh tmpDir should have solvedCount 0 for ${tid}`);
+    }
+    console.log('[PASS] GET /api/tracks verified for all 5 canonical tracks');
+
+    // 5. GET /api/topics & GET /api/problems filtering by arena, topicId, and track
+    const allTopics = await (await fetch(`${baseUrl}/api/topics`)).json();
+    const allProblems = await (await fetch(`${baseUrl}/api/problems`)).json();
+    assert.equal(allTopics.length, 40);
+    assert.equal(allProblems.length, 128);
+
+    for (const t of allTopics) {
+      assert.ok(['sql', 'dsa', 'pandas', 'backend'].includes(t.arena));
+      assert.ok(Array.isArray(t.certTracks));
+      assert.ok(typeof (t.guideMarkdown || t.guide) === 'string' && (t.guideMarkdown || t.guide).length > 0);
+    }
+
+    for (const tid of expectedTracks) {
+      const filteredProbs = await (await fetch(`${baseUrl}/api/problems?track=${tid}`)).json();
+      assert.ok(filteredProbs.length > 0, `Track ${tid} filter returned empty problems`);
+      for (const p of filteredProbs) {
+        assert.ok(p.certTracks.includes(tid), `Problem ${p.id} missing track ${tid}`);
+      }
+    }
+
+    const pdWinProbs = await (
+      await fetch(`${baseUrl}/api/problems?arena=pandas&topicId=pandas-window-transform`)
+    ).json();
+    assert.equal(pdWinProbs.length, 3);
+    console.log('[PASS] GET /api/topics & /api/problems filtering verified');
+
+    // 6. GET /api/notebooks & GET /api/notebooks/:slug
+    const nbListRes = await fetch(`${baseUrl}/api/notebooks`);
+    assert.equal(nbListRes.status, 200);
+    const notebooks = await nbListRes.json();
+    assert.equal(notebooks.length, 12, 'Expected 12 Blind 75 notebooks');
+    const nbDetailRes = await fetch(`${baseUrl}/api/notebooks/${notebooks[0].slug}`);
+    assert.equal(nbDetailRes.status, 200);
+    const nbDetail = await nbDetailRes.json();
+    assert.equal(nbDetail.slug, notebooks[0].slug);
+    assert.ok(Array.isArray(nbDetail.cells) && nbDetail.cells.length > 0);
+    assert.ok('cellType' in nbDetail.cells[0] && 'source' in nbDetail.cells[0]);
+    const nb404 = await fetch(`${baseUrl}/api/notebooks/nonexistent-notebook-slug`);
+    assert.equal(nb404.status, 404);
+    console.log('[PASS] GET /api/notebooks & /api/notebooks/:slug verified');
+
+    // 7. Secret stripping across all 4 arenas
+    const sqlProblems = loadJson('sql_problems.json');
+    const dsaProblems = loadJson('dsa_problems.json');
+    const pandasProblems = loadJson('pandas_problems.json');
+    const backendProblems = loadJson('backend_problems.json');
+
+    const sampleIds = [
+      sqlProblems[0].id,
+      dsaProblems[0].id,
+      pandasProblems[0].id,
+      backendProblems[0].id,
+    ];
+    for (const pid of sampleIds) {
+      const detail = await (await fetch(`${baseUrl}/api/problems/${pid}`)).json();
+      assert.equal('solutionSQL' in detail, false, `${pid} leaked solutionSQL`);
+      assert.equal('referenceSolution' in detail, false, `${pid} leaked referenceSolution`);
+      assert.equal('hiddenTestCases' in detail, false, `${pid} leaked hiddenTestCases`);
+    }
+    console.log('[PASS] Secret stripping verified across all 4 arenas');
+
+    // 8. POST /api/run & POST /api/submit across all 4 arenas + isolated telemetry
+    const sqlSample = sqlProblems.find((p) => p.id === 'nulls-1') || sqlProblems[0];
+    const dsaSample = dsaProblems.find((p) => p.id === 'two-sum') || dsaProblems[0];
+    const pdSample = pandasProblems[0];
+    const restSample = backendProblems.find((p) => p.executionMode === 'rest_client');
+    const fastapiSample = backendProblems.find((p) => p.executionMode === 'fastapi_app');
+
+    // 8a. SQL via `query` field
+    const sqlRun = await (
+      await fetch(`${baseUrl}/api/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemId: sqlSample.id, query: sqlSample.solutionSQL }),
+      })
+    ).json();
+    assert.equal(sqlRun.status, 'ACCEPTED', `SQL /api/run failed: ${JSON.stringify(sqlRun)}`);
+
+    const sqlSubmit = await (
+      await fetch(`${baseUrl}/api/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemId: sqlSample.id, query: sqlSample.solutionSQL }),
+      })
+    ).json();
+    assert.equal(sqlSubmit.status, 'ACCEPTED');
+
+    // 8b. DSA
+    const dsaRun = await (
+      await fetch(`${baseUrl}/api/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemId: dsaSample.id, code: dsaSample.referenceSolution }),
+      })
+    ).json();
+    assert.equal(dsaRun.status, 'ACCEPTED');
+
+    const dsaSubmit = await (
+      await fetch(`${baseUrl}/api/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemId: dsaSample.id, code: dsaSample.referenceSolution }),
+      })
+    ).json();
+    assert.equal(dsaSubmit.status, 'ACCEPTED');
+
+    // 8c. Pandas
+    const pdRun = await (
+      await fetch(`${baseUrl}/api/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemId: pdSample.id, code: pdSample.referenceSolution }),
+      })
+    ).json();
+    assert.equal(pdRun.status, 'ACCEPTED', `Pandas /api/run failed: ${JSON.stringify(pdRun)}`);
+
+    const pdSubmit = await (
+      await fetch(`${baseUrl}/api/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemId: pdSample.id, code: pdSample.referenceSolution }),
+      })
+    ).json();
+    assert.equal(pdSubmit.status, 'ACCEPTED');
+
+    // 8d. Backend (both rest_client & fastapi_app)
+    const restRun = await (
+      await fetch(`${baseUrl}/api/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemId: restSample.id, code: restSample.referenceSolution }),
+      })
+    ).json();
+    assert.equal(restRun.status, 'ACCEPTED', `REST /api/run failed: ${JSON.stringify(restRun)}`);
+
+    const fastapiSubmit = await (
+      await fetch(`${baseUrl}/api/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemId: fastapiSample.id, code: fastapiSample.referenceSolution }),
+      })
+    ).json();
+    assert.equal(fastapiSubmit.status, 'ACCEPTED', `FastAPI /api/submit failed: ${JSON.stringify(fastapiSubmit)}`);
+
+    // Verify isolated telemetry files across all 4 arenas
+    for (const arenaName of ['sql', 'dsa', 'pandas', 'backend']) {
+      assert.equal(
+        fs.existsSync(path.join(tmpDir, `${arenaName}_progress.txt`)),
+        true,
+        `Missing ${arenaName}_progress.txt in tmpDir`
+      );
+      assert.equal(
+        fs.existsSync(path.join(tmpDir, 'logs', `${arenaName}_submissions.jsonl`)),
+        true,
+        `Missing logs/${arenaName}_submissions.jsonl in tmpDir`
+      );
+    }
+
+    // Verify GET /api/telemetry unified & filtered
+    const telAll = await (await fetch(`${baseUrl}/api/telemetry`)).json();
+    assert.equal(telAll.totalSubmissions, 4);
+    assert.equal(telAll.solvedCount, 4);
+    assert.ok(telAll.byArena && telAll.byArena.pandas && telAll.byArena.backend);
+    assert.ok(telAll.byTrack && telAll.byTrack.swe);
+    assert.ok(Array.isArray(telAll.history) && telAll.history.length === 4);
+    assert.ok(Array.isArray(telAll.recentSubmissions) && telAll.recentSubmissions.length === 4);
+
+    const telPandas = await (await fetch(`${baseUrl}/api/telemetry?arena=pandas`)).json();
+    assert.equal(telPandas.totalSubmissions, 1);
+    assert.equal(telPandas.solvedCount, 1);
+
+    // Ensure repo-root sql_progress.txt was NOT mutated
+    if (repoSqlProgressStatBefore) {
+      const repoSqlProgressStatAfter = fs.statSync(repoSqlProgressPath);
+      assert.equal(repoSqlProgressStatAfter.size, repoSqlProgressStatBefore.size, 'Repo sql_progress.txt must not be mutated');
+      assert.equal(repoSqlProgressStatAfter.mtimeMs, repoSqlProgressStatBefore.mtimeMs, 'Repo sql_progress.txt mtime must not change');
+    }
+    console.log('[PASS] POST /api/run & /api/submit across all 4 arenas + isolated telemetry verified');
+
+    // 9. POST /api/socratic across arenas
+    const socHint = await (
+      await fetch(`${baseUrl}/api/socratic`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemId: pdSample.id, message: 'Give me a hint', tier: 1 }),
+      })
+    ).json();
+    assert.equal(socHint.mode, 'SOCRATIC_GUIDE');
+
+    const socConfirm = await (
+      await fetch(`${baseUrl}/api/socratic`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemId: pdSample.id, message: 'Dame la solución completa' }),
+      })
+    ).json();
+    assert.equal(socConfirm.mode, 'FULL_SOLUTION_CONFIRMED');
+    console.log('[PASS] POST /api/socratic verified');
+
+    // 10. Security invariants: CORS 403, invalid JSON 400, empty 400, >10k chars 413, >64KB 413, rate limit 429
+    const cors403 = await fetch(`${baseUrl}/api/arenas`, {
+      headers: { Origin: 'https://evil.example.com' },
+    });
+    assert.equal(cors403.status, 403);
+
+    const badJson400 = await fetch(`${baseUrl}/api/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"problemId": "nulls-1", ',
+    });
+    assert.equal(badJson400.status, 400);
+
+    const empty400 = await fetch(`${baseUrl}/api/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ problemId: '', code: '' }),
+    });
+    assert.equal(empty400.status, 400);
+
+    const long413 = await fetch(`${baseUrl}/api/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ problemId: dsaSample.id, code: 'x'.repeat(10_001) }),
+    });
+    assert.equal(long413.status, 413);
+
+    const big413 = await fetch(`${baseUrl}/api/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ problemId: dsaSample.id, code: 'pass', pad: 'a'.repeat(70_000) }),
+    });
+    assert.equal(big413.status, 413);
+
+    let got429 = false;
+    for (let i = 0; i < 35; i++) {
+      const rlRes = await fetch(`${baseUrl}/api/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemId: 'non-existent-rl-test', code: 'pass' }),
+      });
+      if (rlRes.status === 429) {
+        got429 = true;
+        break;
+      }
+    }
+    assert.equal(got429, true, 'Expected HTTP 429 on /api/run burst');
+    console.log('[PASS] Security invariants (CORS 403, JSON 400, limits 413, rate limit 429) verified');
+
+    console.log('\nALL UNIFIED SINGLE-SERVER E2E ACCEPTANCE TESTS PASSED!');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    await pool.end();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
