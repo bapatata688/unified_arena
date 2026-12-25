@@ -1,0 +1,836 @@
+
+================================================================================
+FECHA: 2026-11-05 00:09:35
+PROBLEMA: [nulls-1] 1. Bono de Empleados (Easy) - Manejo de Nulos y Lógica Trivalente
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 4 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT e.name, b.bonus FROM Employee e LEFT JOIN Bonus b ON e.empId = b.empId WHERE b.bonus < 1000 OR b.bonus IS NULL;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (3 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-05 00:09:35
+PROBLEMA: [nulls-1] 1. Bono de Empleados (Easy) - Manejo de Nulos y Lógica Trivalente
+ESTADO: ❌ WRONG_ANSWER
+DURACIÓN: 3 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT e.name, b.bonus FROM Employee e LEFT JOIN Bonus b ON e.empId = b.empId WHERE b.bonus < 1000;
+--------------------------------------------------------------------------------
+DIFF / ANÁLISIS DE FALLO:
+• Filas obtenidas: 1 | Filas esperadas: 3
+• Discrepancias de datos:
+  [Fila 1] Esperado: {"name":"John","bonus":null} | Obtenido: null
+================================================================================
+
+================================================================================
+FECHA: 2026-11-05 00:13:07
+PROBLEMA: [nulls-1] 1. Bono de Empleados (Employee Bonus) (Easy) - Manejo de Nulos y Lógica Trivalente
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 2 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT e.name, b.bonus FROM Employee e LEFT JOIN Bonus b ON e.empId = b.empId WHERE b.bonus < 1000 OR b.bonus IS NULL;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (3 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-05 00:46:06
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-05 00:47:00
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-05 00:50:34
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-05 00:50:48
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-05 00:50:53
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-05 00:52:32
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 16:15:01
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 16:19:36
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 16:24:38
+PROBLEMA: [nulls-1] 1. Bono de Empleados (Employee Bonus) (Easy) - Manejo de Nulos y Lógica Trivalente
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 0 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select 
+e.name,
+b.bonus
+from Employee e 
+left join bonus b 
+on e.empId = b.empId 
+where b.bonus is null or b.bonus < 1000;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (3 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 16:24:40
+PROBLEMA: [nulls-1] 1. Bono de Empleados (Employee Bonus) (Easy) - Manejo de Nulos y Lógica Trivalente
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 0 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select 
+e.name,
+b.bonus
+from Employee e 
+left join bonus b 
+on e.empId = b.empId 
+where b.bonus is null or b.bonus < 1000;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (3 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 16:56:21
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 16:59:21
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 16:59:25
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 17:01:57
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 17:02:17
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 17:03:32
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 17:04:36
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 17:30:29
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 17:32:21
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 17:40:00
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 17:44:28
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 17:49:08
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 17:50:24
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 17:51:11
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 17:58:40
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 18:08:25
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 20:00:20
+PROBLEMA: [nulls-1] 1. Bono de Empleados (Employee Bonus) (Easy) - Manejo de Nulos y Lógica Trivalente
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 1 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select 
+e.name,
+b.bonus
+from Employee e 
+left join bonus b 
+on e.empId = b.empId 
+where b.bonus is null or b.bonus < 1000;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (3 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 20:05:39
+PROBLEMA: [nulls-2] 2. Reconciliación de Nulos con IFNULL (Medium) - Manejo de Nulos y Lógica Trivalente
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 0 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 
+e.name, 
+(e.salary + ifnull(b.bonus,0)) AS total_payout
+FROM Employee e
+LEFT JOIN Bonus b
+on b.empId = e.empId  
+group by e.empId
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (4 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 20:14:59
+PROBLEMA: [nulls-3] 3. La Trampa de NOT IN con Nulos (Anti-Join Seguro) (Medium) - Manejo de Nulos y Lógica Trivalente
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 0 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+c.name customers
+from customers c 
+where not exists (
+  select 1 from Orders o 
+  where o.customerId = c.id
+)
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (2 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-09 20:54:21
+PROBLEMA: [nulls-3] 3. La Trampa de NOT IN con Nulos (Anti-Join Seguro) (Medium) - Manejo de Nulos y Lógica Trivalente
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 1 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+c.name customers
+from customers c 
+where not exists (
+  select 1 from Orders o 
+  where o.customerId = c.id
+)
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (2 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-10 16:29:44
+PROBLEMA: [exists-1] 35. Clientes con Compras de Alto Valor (EXISTS / Semi-Join) (Easy) - Predicados de Existencia: EXISTS, NOT EXISTS y SELECT 1
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 1 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+c.id,
+c.name
+from customers c 
+where exists (
+  select 1 
+  from purchases p 
+  where p.customer_id = c.id
+  and 
+  p.amount > 500
+)
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (2 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-10 16:48:32
+PROBLEMA: [exists-2] 36. Departamentos sin Empleados Activos (NOT EXISTS Anti-Join) (Medium) - Predicados de Existencia: EXISTS, NOT EXISTS y SELECT 1
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 0 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+d.dept_id,
+d.dept_name
+from departments d 
+where not exists(
+  select 1 
+  from Employees e 
+  where e.department_id = d.dept_id
+  and e.status = 'ACTIVE'
+)
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (3 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-11 22:06:08
+PROBLEMA: [rounding-1] 4. Tiempo Promedio por Máquina (ROUND) (Easy) - Operaciones Numéricas y Redondeo
+ESTADO: ✅ ACCEPTED
+DURACIÓN: 0 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT
+m1.machine_id,
+round(
+  (
+    avg(m2.timestamp - m1.timestamp) 
+    )
+  ,3) as processing_time
+from activity m1 
+inner join activity m2 
+on m1.machine_id = m2.machine_id
+where m1.activity_type = 'start' and m2.activity_type = 'end'
+and m1.process_id = m2.process_id
+group by m1.machine_id
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (2 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-13 20:32:06
+PROBLEMA: [rounding-2] 5. Tasa de Confirmación (Confirmation Rate) (Medium) - Operaciones Numéricas y Redondeo
+ESTADO: ACCEPTED
+DURACIÓN: 1 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+s.user_id,
+round(
+  avg(
+    case when 
+    c.action = 'confirmed'
+    then 1 else 0 
+    end
+  )
+,2) as confirmation_rate
+from signups s 
+left join confirmations c 
+on s.user_id = c.user_id 
+group by s.user_id;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (3 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-13 20:32:07
+PROBLEMA: [rounding-2] 5. Tasa de Confirmación (Confirmation Rate) (Medium) - Operaciones Numéricas y Redondeo
+ESTADO: ACCEPTED
+DURACIÓN: 0 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+s.user_id,
+round(
+  avg(
+    case when 
+    c.action = 'confirmed'
+    then 1 else 0 
+    end
+  )
+,2) as confirmation_rate
+from signups s 
+left join confirmations c 
+on s.user_id = c.user_id 
+group by s.user_id;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (3 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-13 20:32:08
+PROBLEMA: [rounding-2] 5. Tasa de Confirmación (Confirmation Rate) (Medium) - Operaciones Numéricas y Redondeo
+ESTADO: ACCEPTED
+DURACIÓN: 1 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+s.user_id,
+round(
+  avg(
+    case when 
+    c.action = 'confirmed'
+    then 1 else 0 
+    end
+  )
+,2) as confirmation_rate
+from signups s 
+left join confirmations c 
+on s.user_id = c.user_id 
+group by s.user_id;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (3 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-13 23:14:48
+PROBLEMA: [joins-1] 6. Visitas sin Transacción (Anti-Join con ON AND) (Easy) - Joins Avanzados y Topologías Multitabla
+ESTADO: ACCEPTED
+DURACIÓN: 0 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+v.customer_id,
+count(v.visit_id) as count_no_trans
+from visits v 
+left join transactions t 
+on v.visit_id = t.visit_id 
+where t.visit_id is null
+group by v.customer_id
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (3 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-13 23:36:35
+PROBLEMA: [joins-2] 7. Triple Join: Clientes, Pedidos y Catálogo (Medium) - Joins Avanzados y Topologías Multitabla
+ESTADO: ACCEPTED
+DURACIÓN: 1 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+c.name as customer_name,
+sum(ifnull(o.quantity,0) * ifnull(p.price,0)) as total_spent
+
+from orders o 
+right join customers c 
+on c.id = o.customer_id
+
+left join products p 
+on p.id = o.product_id
+
+group by c.id
+order by total_spent desc
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (3 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-13 23:41:14
+PROBLEMA: [joins-3] 8. Self-Join: Empleados y sus Supervisores (Medium) - Joins Avanzados y Topologías Multitabla
+ESTADO: ACCEPTED
+DURACIÓN: 1 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+m.employee_id,
+m.name,
+count(e.reports_to) as reports_count,
+round(avg(e.age)) as average_age
+from employees m 
+inner join employees e 
+on m.employee_id = e.reports_to
+group by m.employee_id
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-11-16 00:35:36
+PROBLEMA: [test-harness] Harness Verification Problem (Hard) - Internal QA
+ESTADO: ACCEPTED
+DURACIÓN: 42 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+SELECT 1;
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-12-12 20:04:33
+PROBLEMA: [dates-1] 9. Temperaturas Crecientes (DATEDIFF) (Easy) - Fechas, Marcas de Tiempo e Intervalos
+ESTADO: ACCEPTED
+DURACIÓN: 1 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+hoy.id
+from weather hoy
+where exists (
+  select 1
+  from weather ayer 
+  where ayer.recorddate = date_sub(hoy.recorddate, interval 1 day)
+  and hoy.temperature > ayer.temperature
+)
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (2 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-12-12 20:04:35
+PROBLEMA: [dates-1] 9. Temperaturas Crecientes (DATEDIFF) (Easy) - Fechas, Marcas de Tiempo e Intervalos
+ESTADO: ACCEPTED
+DURACIÓN: 0 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+hoy.id
+from weather hoy
+where exists (
+  select 1
+  from weather ayer 
+  where ayer.recorddate = date_sub(hoy.recorddate, interval 1 day)
+  and hoy.temperature > ayer.temperature
+)
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (2 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-12-12 20:24:39
+PROBLEMA: [nulls-3] 3. La Trampa de NOT IN con Nulos (Anti-Join Seguro) (Medium) - Manejo de Nulos y Lógica Trivalente
+ESTADO: ACCEPTED
+DURACIÓN: 0 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+c.name customers
+from customers c 
+where not exists (
+  select 1
+  from orders o 
+  where c.id = o.customerid
+)
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (2 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-12-12 20:24:43
+PROBLEMA: [nulls-2] 2. Reconciliación de Nulos con IFNULL (Medium) - Manejo de Nulos y Lógica Trivalente
+ESTADO: ACCEPTED
+DURACIÓN: 1 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+e.name,
+e.salary + ifnull(b.bonus,0) as total_payout
+from employee e 
+left join bonus b 
+on e.empid = b.empid
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (4 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-12-12 20:30:23
+PROBLEMA: [rounding-1] 4. Tiempo Promedio por Máquina (ROUND) (Easy) - Operaciones Numéricas y Redondeo
+ESTADO: ACCEPTED
+DURACIÓN: 1 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select 
+m1.machine_id,
+round(
+  avg(m2.timestamp - m1.timestamp),3
+) as processing_time
+from activity m1 
+inner join activity m2 
+on m1.machine_id = m2.machine_id 
+where 
+m1.activity_type = 'start' and m2.activity_type = 'end'
+and 
+m1.process_id = m2.process_id 
+group by m1.machine_id
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (2 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-12-12 20:45:07
+PROBLEMA: [rounding-2] 5. Tasa de Confirmación (Confirmation Rate) (Medium) - Operaciones Numéricas y Redondeo
+ESTADO: ACCEPTED
+DURACIÓN: 0 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+s.user_id,
+  round(
+  avg
+  (case when c.action = 'confirmed' then 1 else 0 end )
+  ,2) as confirmation_rate
+from signups s 
+left join confirmations c 
+on c.user_id = s.user_id
+group by s.user_id
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (3 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-12-12 20:58:36
+PROBLEMA: [joins-3] 8. Self-Join: Empleados y sus Supervisores (Medium) - Joins Avanzados y Topologías Multitabla
+ESTADO: ACCEPTED
+DURACIÓN: 0 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+s.employee_id,
+s.name,
+count(e.reports_to) as reports_count,
+round(avg(e.age)) as average_age 
+from employees s 
+left join employees e
+on e.reports_to = s.employee_id
+where e.reports_to = s.employee_id
+group by s.employee_id
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-12-12 20:58:41
+PROBLEMA: [joins-3] 8. Self-Join: Empleados y sus Supervisores (Medium) - Joins Avanzados y Topologías Multitabla
+ESTADO: ACCEPTED
+DURACIÓN: 0 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+s.employee_id,
+s.name,
+count(e.reports_to) as reports_count,
+round(avg(e.age)) as average_age 
+from employees s 
+left join employees e
+on e.reports_to = s.employee_id
+where e.reports_to = s.employee_id
+group by s.employee_id
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
+
+================================================================================
+FECHA: 2026-12-12 20:59:30
+PROBLEMA: [joins-3] 8. Self-Join: Empleados y sus Supervisores (Medium) - Joins Avanzados y Topologías Multitabla
+ESTADO: ACCEPTED
+DURACIÓN: 1 ms
+--------------------------------------------------------------------------------
+CONSULTA EJECUTADA:
+select
+s.employee_id,
+s.name,
+count(e.reports_to) as reports_count,
+round(avg(e.age)) as average_age 
+from employees s 
+left join employees e
+on e.reports_to = s.employee_id
+where e.reports_to = s.employee_id
+group by s.employee_id
+--------------------------------------------------------------------------------
+RESULTADO: Coincidencia exacta con la solución esperada (1 filas devueltas).
+================================================================================
