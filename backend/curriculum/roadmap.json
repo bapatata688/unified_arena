@@ -16,7 +16,7 @@
     "tigoHoursPerWeek": 38,
     "uopeopleHoursPerWeek": 13.5,
     "arenaHoursPerWeek": 13.5,
-    "minSleepHoursPerNight": 7.0,
+    "minSleepHoursPerNight": 7,
     "gymDaysPerWeek": 7,
     "churchServicesPerWeek": 4,
     "nutritionTargets": {
@@ -78,6 +78,635 @@
           "status": "pending",
           "evidenceNote": ""
         }
+      ],
+      "modules": [
+        {
+          "order": 1,
+          "topicId": "nulls",
+          "title": "Manejo de Nulos y Lógica Trivalente",
+          "summary": "Domina la lógica trivalente de SQL (TRUE, FALSE, UNKNOWN), COALESCE/IFNULL y el peligro silencioso de NOT IN cuando existen valores NULL.",
+          "prerequisites": [],
+          "tier": 0,
+          "youtubeVideos": [
+            {
+              "title": "SQL NULL Functions | COALESCE, ISNULL, NULLIF, IS (NOT) NULL | #SQL Course 18",
+              "url": "https://www.youtube.com/watch?v=X_cPXHV2NQ4",
+              "channel": "Data with Baraa",
+              "lang": "en",
+              "summary": "Recorrido visual de COALESCE, ISNULL, NULLIF e IS (NOT) NULL para controlar valores nulos en SQL."
+            },
+            {
+              "title": "NOT EXISTS vs NOT IN en SQL: el NULL que hace desaparecer filas",
+              "url": "https://www.youtube.com/watch?v=U-C44y1xBDE",
+              "channel": "Kiko Palomares",
+              "lang": "es",
+              "summary": "Explicación práctica de por qué NOT IN falla con valores NULL y cómo NOT EXISTS lo resuelve de forma segura."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "nulls-1",
+              "kind": "problem",
+              "title": "1. Bono de Empleados (Employee Bonus)",
+              "difficulty": "Easy",
+              "summary": "Evalúa filtros sobre columnas anulables en un LEFT JOIN preservando filas sin coincidencia."
+            },
+            {
+              "order": 2,
+              "id": "nulls-2",
+              "kind": "problem",
+              "title": "2. Reconciliación de Nulos con IFNULL",
+              "difficulty": "Medium",
+              "summary": "Reconcilia compensaciones faltantes sustituyendo valores NULL por cero antes de sumar."
+            },
+            {
+              "order": 3,
+              "id": "nulls-3",
+              "kind": "problem",
+              "title": "3. La Trampa de NOT IN con Nulos (Anti-Join Seguro)",
+              "difficulty": "Medium",
+              "summary": "Implementa un anti-join seguro frente a llaves foráneas nulas donde NOT IN fallaría silenciosamente."
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "topicId": "rounding",
+          "title": "Operaciones Numéricas y Redondeo",
+          "summary": "Aprende a calcular tasas y promedios precisos con ROUND y a blindar divisiones mediante NULLIF para evitar errores fatales de división por cero.",
+          "prerequisites": [
+            "nulls"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "SQL Tutorial | How to Avoid a Divide By Zero Error in SQL | NULLIF",
+              "url": "https://www.youtube.com/watch?v=cYLm__SkCiQ",
+              "channel": "Learn at Knowstar",
+              "lang": "en",
+              "summary": "Uso práctico de NULLIF en expresiones aritméticas para prevenir errores de división por cero en SQL."
+            },
+            {
+              "title": "SQL for Data Analytics - Learn SQL in 4 Hours",
+              "url": "https://www.youtube.com/watch?v=7mz73uXD9DA",
+              "channel": "Luke Barousse",
+              "lang": "en",
+              "summary": "Curso completo de SQL analítico cubriendo agregaciones, funciones numéricas y métricas de negocio."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "rounding-1",
+              "kind": "problem",
+              "title": "4. Tiempo Promedio por Máquina (ROUND)",
+              "difficulty": "Easy",
+              "summary": "Calcula la duración promedio de procesos emparejados y redondea el resultado a tres decimales."
+            },
+            {
+              "order": 2,
+              "id": "rounding-2",
+              "kind": "problem",
+              "title": "5. Tasa de Confirmación (Confirmation Rate)",
+              "difficulty": "Medium",
+              "summary": "Calcula la tasa de confirmación por usuario manejando denominadores en cero de forma segura."
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "topicId": "joins",
+          "title": "Joins Avanzados y Topologías Multitabla",
+          "summary": "Distingue el filtrado en ON versus WHERE en LEFT JOIN, encadena múltiples tablas sin perder filas y modela jerarquías con Self-Joins.",
+          "prerequisites": [
+            "nulls"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "Intermediate SQL Tutorial | Inner/Outer Joins | Use Cases",
+              "url": "https://www.youtube.com/watch?v=9URM1_2S0ho",
+              "channel": "Alex The Analyst",
+              "lang": "en",
+              "summary": "Guía clara de INNER, LEFT y OUTER JOIN en SQL con casos de uso reales y errores frecuentes."
+            },
+            {
+              "title": "Advanced SQL Full Course | Master Joins, Window Functions, Subqueries, CTEs in SQL",
+              "url": "https://www.youtube.com/watch?v=D2xUEYR-GIY",
+              "channel": "DataCamp",
+              "lang": "en",
+              "summary": "Curso avanzado de SQL que profundiza en Joins multitabla, subconsultas, CTEs y funciones de ventana."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "joins-1",
+              "kind": "problem",
+              "title": "6. Visitas sin Transacción (Anti-Join con ON AND)",
+              "difficulty": "Easy",
+              "summary": "Detecta visitas sin transacciones asociando condiciones en la cláusula ON y contando ocurrencias."
+            },
+            {
+              "order": 2,
+              "id": "joins-2",
+              "kind": "problem",
+              "title": "7. Triple Join: Clientes, Pedidos y Catálogo",
+              "difficulty": "Medium",
+              "summary": "Encadena tres tablas con LEFT JOIN para totalizar el gasto por cliente incluyendo clientes sin compras."
+            },
+            {
+              "order": 3,
+              "id": "joins-3",
+              "kind": "problem",
+              "title": "8. Self-Join: Empleados y sus Supervisores",
+              "difficulty": "Medium",
+              "summary": "Aplica un Self-Join jerárquico para contar reportes directos y calcular el promedio de edad por supervisor."
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "topicId": "dates",
+          "title": "Fechas, Marcas de Tiempo e Intervalos",
+          "summary": "Calcula diferencias temporales, ventanas móviles, retención de cohorte Día 1 y reportes mensuales con DATEDIFF, DATE_SUB y formateo seguro.",
+          "prerequisites": [
+            "rounding",
+            "joins"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "SQL Interview Prep 10: Date Functions (DATE_SUB, DATEDIFF, DATE_FORMAT)",
+              "url": "https://www.youtube.com/watch?v=cCMKAR4EgnQ",
+              "channel": "datawithradhe",
+              "lang": "en",
+              "summary": "Patrones clave de entrevista con DATE_SUB, DATEDIFF y DATE_FORMAT para métricas temporales en SQL."
+            },
+            {
+              "title": "SQL DATEDIFF Function Explained",
+              "url": "https://www.youtube.com/watch?v=RYphaulfsfc",
+              "channel": "Ryan & Matt Data Science",
+              "lang": "en",
+              "summary": "Explicación paso a paso de DATEDIFF para medir intervalos entre fechas en consultas analíticas."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "dates-1",
+              "kind": "problem",
+              "title": "9. Temperaturas Crecientes (DATEDIFF)",
+              "difficulty": "Easy",
+              "summary": "Compara temperaturas consecutivas día contra día usando aritmética de fechas con DATEDIFF."
+            },
+            {
+              "order": 2,
+              "id": "dates-2",
+              "kind": "problem",
+              "title": "10. Ventana Móvil de 30 Días (SUBDATE / DATE_SUB)",
+              "difficulty": "Medium",
+              "summary": "Agrega usuarios activos diarios dentro de una ventana móvil inclusiva de 30 días."
+            },
+            {
+              "order": 3,
+              "id": "dates-3",
+              "kind": "problem",
+              "title": "29. Retención de Día 1 (LeetCode 550)",
+              "difficulty": "Medium",
+              "summary": "Mide la retención de Día 1 identificando el primer login de cada jugador y su actividad al día siguiente."
+            },
+            {
+              "order": 4,
+              "id": "dates-4",
+              "kind": "problem",
+              "title": "30. Reporte Mensual de Transacciones (LeetCode 1193)",
+              "difficulty": "Medium",
+              "summary": "Resume conteos y montos totales vs aprobados agrupados por mes (YYYY-MM) y país."
+            }
+          ]
+        },
+        {
+          "order": 5,
+          "topicId": "deduplication",
+          "title": "Deduplicación Analítica vs Física",
+          "summary": "Compara COUNT(DISTINCT) con la deduplicación analítica basada en ROW_NUMBER() y RANK() para preservar trazabilidad, desempates y determinismo.",
+          "prerequisites": [
+            "joins"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "How to remove Duplicate Data in SQL | SQL Query to remove duplicate",
+              "url": "https://www.youtube.com/watch?v=h48xzQR3wNQ",
+              "channel": "techTFQ",
+              "lang": "en",
+              "summary": "Estrategias con funciones de ventana y agregaciones para detectar y eliminar registros duplicados en SQL."
+            },
+            {
+              "title": "Watch Me Remove Duplicate Transactions in SQL (The Right Way)",
+              "url": "https://www.youtube.com/watch?v=zPWSq48Id9Y",
+              "channel": "Absent Data",
+              "lang": "en",
+              "summary": "Caso práctico de limpieza de transacciones duplicadas preservando métricas exactas mediante ROW_NUMBER()."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "dedup-2",
+              "kind": "problem",
+              "title": "12. Materias Únicas por Profesor (COUNT DISTINCT)",
+              "difficulty": "Easy",
+              "summary": "Cuenta materias distintas por profesor aplicando agregación con COUNT(DISTINCT) sin inflar filas."
+            },
+            {
+              "order": 2,
+              "id": "dedup-1",
+              "kind": "problem",
+              "title": "11. Deduplicación Analítica con ROW_NUMBER()",
+              "difficulty": "Medium",
+              "summary": "Deduplica registros por correo electrónico conservando el identificador más antiguo mediante ROW_NUMBER()."
+            },
+            {
+              "order": 3,
+              "id": "dedup-3",
+              "kind": "problem",
+              "title": "31. Último Registro por Usuario (Latest per Key)",
+              "difficulty": "Medium",
+              "summary": "Obtiene la versión más reciente del perfil de cada usuario ordenando marcas de tiempo por partición."
+            },
+            {
+              "order": 4,
+              "id": "dedup-4",
+              "kind": "problem",
+              "title": "33. Deduplicación Permisiva: Retener Empates con RANK()",
+              "difficulty": "Medium",
+              "summary": "Retiene empates del monto máximo por cliente aplicando RANK() en lugar de ROW_NUMBER()."
+            }
+          ]
+        },
+        {
+          "order": 6,
+          "topicId": "strings",
+          "title": "Manipulación de Strings y Limpieza",
+          "summary": "Normaliza texto sucio en pipelines SQL usando CONCAT, UPPER, LOWER, SUBSTRING y la diferencia crítica entre CHAR_LENGTH y LENGTH.",
+          "prerequisites": [
+            "nulls"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "SQL String Functions - Manipulate String Values - SQL Tutorial #28",
+              "url": "https://www.youtube.com/watch?v=W5YA5B2RQBU",
+              "channel": "Data with Baraa",
+              "lang": "en",
+              "summary": "Tutorial visual de limpieza de texto en SQL: CONCAT, TRIM, SUBSTRING, UPPER/LOWER y longitud de cadenas."
+            },
+            {
+              "title": "Advanced SQL Tutorial | String Functions + Use Cases",
+              "url": "https://www.youtube.com/watch?v=GQj6_6V_jVA",
+              "channel": "Alex The Analyst",
+              "lang": "en",
+              "summary": "Funciones de string en SQL aplicadas a casos reales de estandarización y parsing de columnas."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "strings-1",
+              "kind": "problem",
+              "title": "13. Corrección de Nombres (CONCAT, UPPER, LOWER)",
+              "difficulty": "Easy",
+              "summary": "Normaliza nombres capitalizando solo el primer carácter y convirtiendo el resto a minúsculas."
+            },
+            {
+              "order": 2,
+              "id": "strings-2",
+              "kind": "problem",
+              "title": "14. Tweets Inválidos (CHAR_LENGTH vs LENGTH)",
+              "difficulty": "Easy",
+              "summary": "Filtra publicaciones inválidas midiendo longitud en caracteres reales frente a longitud en bytes."
+            }
+          ]
+        },
+        {
+          "order": 7,
+          "topicId": "ctes",
+          "title": "Common Table Expressions (CTEs) & Chained CTEs",
+          "summary": "Estructura transformaciones SQL complejas en etapas legibles y modulares mediante cláusulas WITH y CTEs encadenadas.",
+          "prerequisites": [
+            "joins",
+            "deduplication"
+          ],
+          "tier": 3,
+          "youtubeVideos": [
+            {
+              "title": "SQL CTE (Common Table Expression) Visually Explained | Full Guide WITH Clause | #SQL Course 28",
+              "url": "https://www.youtube.com/watch?v=5x1uodxEIaM",
+              "channel": "Data with Baraa",
+              "lang": "en",
+              "summary": "Guía visual completa de Common Table Expressions (WITH) para descomponer consultas SQL complejas."
+            },
+            {
+              "title": "Cómo usar CTEs (WITH) para hacer consultas más claras | WITH en SQL",
+              "url": "https://www.youtube.com/watch?v=9rFGR_sqprU",
+              "channel": "DataBoosters",
+              "lang": "es",
+              "summary": "Cómo usar CTEs (WITH) en SQL para estructurar consultas analíticas claras y mantenibles."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "ctes-1",
+              "kind": "problem",
+              "title": "15. Salarios Superiores al Promedio Departamental",
+              "difficulty": "Medium",
+              "summary": "Calcula promedios departamentales en una CTE para filtrar empleados por encima de su media local."
+            },
+            {
+              "order": 2,
+              "id": "ctes-2",
+              "kind": "problem",
+              "title": "16. Chained CTEs: Región Líder en Ventas",
+              "difficulty": "Hard",
+              "summary": "Encadena múltiples CTEs para agregar ventas regionales y extraer la región líder."
+            }
+          ]
+        },
+        {
+          "order": 8,
+          "topicId": "subqueries",
+          "title": "Subconsultas en Todas sus Formas",
+          "summary": "Aplica subconsultas escalares, derivadas y correlacionadas, evaluando sus implicaciones de costo frente a joins y agregaciones.",
+          "prerequisites": [
+            "joins"
+          ],
+          "tier": 3,
+          "youtubeVideos": [
+            {
+              "title": "SQL Subqueries & CTEs Explained (WITH, Recursive CTE) (Part 4)",
+              "url": "https://www.youtube.com/watch?v=Z0WKStK4cYw",
+              "channel": "Lakehouse_Lab",
+              "lang": "en",
+              "summary": "Explicación comparativa de subconsultas escalares, tablas derivadas y su transición hacia CTEs."
+            },
+            {
+              "title": "SQL Foundations Full Course | Tables, Joins, CTEs & Window Functions",
+              "url": "https://www.youtube.com/watch?v=rEH6wHCF19g",
+              "channel": "Unlearning Labs - There is no limit to learning",
+              "lang": "en",
+              "summary": "Fundamentos completos de SQL integrando tablas, joins, subconsultas y CTEs en PostgreSQL."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "subqueries-2",
+              "kind": "problem",
+              "title": "18. Empleados Cuyo Manager Dejó la Empresa",
+              "difficulty": "Easy",
+              "summary": "Detecta empleados bajo cierto umbral salarial cuyo gerente ya no existe en la tabla de personal."
+            },
+            {
+              "order": 2,
+              "id": "subqueries-1",
+              "kind": "problem",
+              "title": "17. Gerentes con al menos 5 Reportes Directos",
+              "difficulty": "Medium",
+              "summary": "Identifica gerentes con al menos cinco subordinados directos mediante agrupación o subconsulta."
+            }
+          ]
+        },
+        {
+          "order": 9,
+          "topicId": "window_functions",
+          "title": "Window Functions (El Corazón de SQL Avanzado)",
+          "summary": "Domina OVER (PARTITION BY ... ORDER BY ...), ROW_NUMBER vs RANK vs DENSE_RANK, LAG/LEAD, acumulados, medias móviles y Gaps & Islands.",
+          "prerequisites": [
+            "ctes",
+            "deduplication"
+          ],
+          "tier": 4,
+          "youtubeVideos": [
+            {
+              "title": "SQL Window Functions You MUST Know",
+              "url": "https://www.youtube.com/watch?v=5EUaRlmyoD8",
+              "channel": "Absent Data",
+              "lang": "en",
+              "summary": "Las funciones de ventana esenciales en SQL: rankings, acumulados y navegación entre filas con LAG/LEAD."
+            },
+            {
+              "title": "SQL for Data Analytics – Intermediate Course + Project",
+              "url": "https://www.youtube.com/watch?v=QKIGsShyEsQ",
+              "channel": "Luke Barousse",
+              "lang": "en",
+              "summary": "Curso intermedio de SQL para analítica enfocado en Window Functions, particiones y marcos de ventana."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "window-7",
+              "kind": "problem",
+              "title": "34. Comparativa de Rankings: ROW_NUMBER vs RANK vs DENSE_RANK",
+              "difficulty": "Easy",
+              "summary": "Contrasta en una sola consulta el comportamiento de ROW_NUMBER, RANK y DENSE_RANK ante empates."
+            },
+            {
+              "order": 2,
+              "id": "window-5",
+              "kind": "problem",
+              "title": "27. Segundo Salario Más Alto (o NULL)",
+              "difficulty": "Medium",
+              "summary": "Reporta el segundo salario distinto más alto garantizando NULL explícito cuando no exista."
+            },
+            {
+              "order": 3,
+              "id": "window-2",
+              "kind": "problem",
+              "title": "20. Top Salario por Departamento (DENSE_RANK)",
+              "difficulty": "Medium",
+              "summary": "Extrae el salario más alto por departamento conservando empates con DENSE_RANK()."
+            },
+            {
+              "order": 4,
+              "id": "window-1",
+              "kind": "problem",
+              "title": "19. Números Consecutivos (LEAD / LAG)",
+              "difficulty": "Medium",
+              "summary": "Detecta valores que se repiten al menos tres veces consecutivas comparando filas adyacentes."
+            },
+            {
+              "order": 5,
+              "id": "window-4",
+              "kind": "problem",
+              "title": "26. Media Móvil de 3 Días (ROWS BETWEEN)",
+              "difficulty": "Medium",
+              "summary": "Calcula una media móvil de 3 días sobre ventas diarias mediante marcos ROWS BETWEEN."
+            },
+            {
+              "order": 6,
+              "id": "window-3",
+              "kind": "problem",
+              "title": "21. Suma Acumulativa Móvil (Running Total)",
+              "difficulty": "Hard",
+              "summary": "Genera el saldo acumulado cronológico por cliente usando funciones de ventana ordenadas."
+            },
+            {
+              "order": 7,
+              "id": "window-6",
+              "kind": "problem",
+              "title": "32. Top 3 Salarios Únicos por Departamento (LeetCode 185)",
+              "difficulty": "Hard",
+              "summary": "Clasifica los tres salarios únicos más altos por departamento aplicando DENSE_RANK() particionado."
+            },
+            {
+              "order": 8,
+              "id": "gaps-1",
+              "kind": "problem",
+              "title": "28. Rachas de Login Consecutivas (Gaps & Islands)",
+              "difficulty": "Hard",
+              "summary": "Agrupa rachas de inicios de sesión consecutivos por usuario usando el patrón Gaps & Islands."
+            }
+          ]
+        },
+        {
+          "order": 10,
+          "topicId": "recursive_ctes",
+          "title": "CTEs Recursivas (Jerarquías y Series)",
+          "summary": "Construye recorridos jerárquicos de organigramas y generadores de series calendáricas sin huecos mediante WITH RECURSIVE.",
+          "prerequisites": [
+            "ctes",
+            "dates"
+          ],
+          "tier": 5,
+          "youtubeVideos": [
+            {
+              "title": "Recursive SQL Queries Tutorial | Learn to write SQL Queries using Recursion",
+              "url": "https://www.youtube.com/watch?v=7hZYh9qXxe4",
+              "channel": "techTFQ",
+              "lang": "en",
+              "summary": "Tutorial completo de consultas recursivas (WITH RECURSIVE): miembro ancla, paso recursivo y condición de parada."
+            },
+            {
+              "title": "Recursive CTE in SQL Explained | WITH RECURSIVE, UNION ALL & SUBSTRING",
+              "url": "https://www.youtube.com/watch?v=91rHygnw8YI",
+              "channel": "Matheen BI & Analytics and Services",
+              "lang": "en",
+              "summary": "Ejemplos prácticos de WITH RECURSIVE con UNION ALL para jerarquías y secuencias en SQL."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "recursive-1",
+              "kind": "problem",
+              "title": "22. Niveles del Organigrama (WITH RECURSIVE)",
+              "difficulty": "Medium",
+              "summary": "Calcula el nivel jerárquico de cada empleado desde el CEO mediante una CTE recursiva."
+            },
+            {
+              "order": 2,
+              "id": "recursive-2",
+              "kind": "problem",
+              "title": "23. Calendario con Días sin Pedidos",
+              "difficulty": "Hard",
+              "summary": "Genera un calendario continuo de fechas con WITH RECURSIVE para incluir días con cero pedidos."
+            }
+          ]
+        },
+        {
+          "order": 11,
+          "topicId": "pivots",
+          "title": "Pivot con Agregación Condicional",
+          "summary": "Convierte dimensiones verticales en columnas de reporte multi-métrica con agregación condicional CASE WHEN y alineación por ROW_NUMBER().",
+          "prerequisites": [
+            "window_functions"
+          ],
+          "tier": 5,
+          "youtubeVideos": [
+            {
+              "title": "Pivoting in SQL | Create a Summary Table with CASE and GROUP BY",
+              "url": "https://www.youtube.com/watch?v=7nPaYXgPKpA",
+              "channel": "Maven Analytics",
+              "lang": "en",
+              "summary": "Cómo construir tablas resumen pivotadas en cualquier dialecto SQL usando CASE WHEN y GROUP BY."
+            },
+            {
+              "title": "CASE WHEN in SQL | Pivot Rows into Columns + 4 Interview Traps",
+              "url": "https://www.youtube.com/watch?v=mKRSQLkvq2o",
+              "channel": "Data Guy Introvert",
+              "lang": "en",
+              "summary": "Patrones de pivoteo de filas a columnas con CASE WHEN y trampas comunes en entrevistas SQL."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "pivot-1",
+              "kind": "problem",
+              "title": "24. Ventas por Trimestre (Pivot)",
+              "difficulty": "Medium",
+              "summary": "Pivota ventas trimestrales de filas a columnas (q1–q4) con agregación condicional."
+            },
+            {
+              "order": 2,
+              "id": "pivot-2",
+              "kind": "problem",
+              "title": "25. Occupations (HackerRank Classic)",
+              "difficulty": "Hard",
+              "summary": "Pivota profesiones en columnas alineando nombres alfabéticamente por fila con ROW_NUMBER()."
+            }
+          ]
+        },
+        {
+          "order": 12,
+          "topicId": "exists_predicates",
+          "title": "Predicados de Existencia: EXISTS, NOT EXISTS y SELECT 1",
+          "summary": "Aprovecha el cortocircuito del optimizador CBO con Semi-Joins (EXISTS) y Anti-Joins (NOT EXISTS) inmunes a la trampa de NULLs.",
+          "prerequisites": [
+            "subqueries",
+            "joins"
+          ],
+          "tier": 4,
+          "youtubeVideos": [
+            {
+              "title": "How to use the SQL EXISTS and NOT EXISTS conditional operators",
+              "url": "https://www.youtube.com/watch?v=BAiQq_u2pd8",
+              "channel": "Vlad Mihalcea",
+              "lang": "en",
+              "summary": "Uso correcto de EXISTS y NOT EXISTS como semi-joins y anti-joins eficientes en SQL."
+            },
+            {
+              "title": "How To Write SQL Server Queries Correctly: EXISTS and NOT EXISTS",
+              "url": "https://www.youtube.com/watch?v=b7nttrh7ZnM",
+              "channel": "Erik Darling (Erik Darling Data)",
+              "lang": "en",
+              "summary": "Buenas prácticas de rendimiento e invariantes lógicos al escribir predicados EXISTS y NOT EXISTS."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "exists-1",
+              "kind": "problem",
+              "title": "35. Clientes con Compras de Alto Valor (EXISTS / Semi-Join)",
+              "difficulty": "Easy",
+              "summary": "Filtra clientes con al menos una compra de alto valor mediante un Semi-Join con EXISTS."
+            },
+            {
+              "order": 2,
+              "id": "exists-2",
+              "kind": "problem",
+              "title": "36. Departamentos sin Empleados Activos (NOT EXISTS Anti-Join)",
+              "difficulty": "Medium",
+              "summary": "Lista departamentos sin empleados activos implementando un Anti-Join seguro con NOT EXISTS."
+            }
+          ]
+        }
       ]
     },
     {
@@ -109,6 +738,424 @@
           "status": "pending",
           "evidenceNote": ""
         }
+      ],
+      "modules": [
+        {
+          "order": 1,
+          "topicId": "pandas-sql-mental-map",
+          "title": "SQL-to-Pandas Pipeline & Arrow Dtypes",
+          "summary": "Traduce SELECT, WHERE, DISTINCT, ORDER BY y LIMIT a proyección columnar, máscaras booleanas y buffers PyArrow sin bucles en Pandas.",
+          "prerequisites": [],
+          "tier": 0,
+          "youtubeVideos": [
+            {
+              "title": "Python Pandas Tutorial (Part 1): Getting Started with Data Analysis - Installation and Loading Data",
+              "url": "https://www.youtube.com/watch?v=ZyhVh-qRZPA",
+              "channel": "Corey Schafer",
+              "lang": "en",
+              "summary": "Introducción a Pandas: carga de datasets, inspección de tipos y fundamentos de DataFrames."
+            },
+            {
+              "title": "Python Pandas Tutorial (Part 2): DataFrame and Series Basics - Selecting Rows and Columns",
+              "url": "https://www.youtube.com/watch?v=zmdjNSmRXF4",
+              "channel": "Corey Schafer",
+              "lang": "en",
+              "summary": "Selección columnar y por etiquetas en Pandas como base de proyección equivalente a SQL SELECT."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "pd-map-1",
+              "kind": "problem",
+              "title": "1. High-Value Active Customers (Projection & Sort)",
+              "difficulty": "Easy",
+              "summary": "Traduce proyección SELECT, filtro WHERE, ordenamiento múltiple y límite a Pandas vectorizado."
+            },
+            {
+              "order": 2,
+              "id": "pd-map-2",
+              "kind": "problem",
+              "title": "2. Distinct Tier Deduplication & Normalization",
+              "difficulty": "Easy",
+              "summary": "Elimina nulos, normaliza strings y deduplica combinaciones únicas preservando orden determinista."
+            },
+            {
+              "order": 3,
+              "id": "pd-map-3",
+              "kind": "problem",
+              "title": "3. Top-K Revenue Products with Tie-Breaking",
+              "difficulty": "Medium",
+              "summary": "Calcula ingresos agregados por producto y selecciona el Top-K con desempate estable."
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "topicId": "pandas-vectorized-filtering",
+          "title": "Vectorized Filtering, .loc[], .query() & np.select",
+          "summary": "Implementa predicados compuestos bit-a-bit (&, |, ~), .isin(), .between() y clasificación tipo CASE WHEN con np.select en memoria continua.",
+          "prerequisites": [
+            "pandas-sql-mental-map"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "Python Pandas Tutorial (Part 4): Filtering - Using Conditionals to Filter Rows and Columns",
+              "url": "https://www.youtube.com/watch?v=Lw2rlcxScZY",
+              "channel": "Corey Schafer",
+              "lang": "en",
+              "summary": "Filtrado condicional vectorizado de filas y columnas en Pandas usando máscaras booleanas y .loc[]."
+            },
+            {
+              "title": "Python Pandas Tutorial (Part 3): Indexes - How to Set, Reset, and Use Indexes",
+              "url": "https://www.youtube.com/watch?v=W9XjRYFkkyw",
+              "channel": "Corey Schafer",
+              "lang": "en",
+              "summary": "Uso efectivo de índices, set_index y reset_index para consultas rápidas y limpias en Pandas."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "pd-filt-1",
+              "kind": "problem",
+              "title": "4. Multi-Predicate Order Triage",
+              "difficulty": "Easy",
+              "summary": "Combina múltiples máscaras booleanas (&, isin, between) para filtrar pedidos prioritarios."
+            },
+            {
+              "order": 2,
+              "id": "pd-filt-2",
+              "kind": "problem",
+              "title": "5. Tiered Risk Classification (np.select)",
+              "difficulty": "Medium",
+              "summary": "Implementa clasificación condicional multi-nivel equivalente a CASE WHEN mediante np.select."
+            },
+            {
+              "order": 3,
+              "id": "pd-filt-3",
+              "kind": "problem",
+              "title": "6. Vectorized String & Domain Masking",
+              "difficulty": "Medium",
+              "summary": "Normaliza texto y aplica filtros vectorizados de dominio de correo sin bucles."
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "topicId": "pandas-groupby-agg",
+          "title": "Split-Apply-Combine & Named Aggregations",
+          "summary": "Domina Split-Apply-Combine con named aggregations, preservación explícita de grupos nulos (dropna=False) y filtros post-agregación HAVING.",
+          "prerequisites": [
+            "pandas-vectorized-filtering"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "Python Pandas Tutorial (Part 8): Grouping and Aggregating - Analyzing and Exploring Your Data",
+              "url": "https://www.youtube.com/watch?v=txMdrV1Ut64",
+              "channel": "Corey Schafer",
+              "lang": "en",
+              "summary": "Guía de Grouping y Aggregating en Pandas para calcular métricas por segmento sin perder claridad."
+            },
+            {
+              "title": "Python Pandas Tutorial 7. Group By (Split Apply Combine)",
+              "url": "https://www.youtube.com/watch?v=Wb2Tp35dZ-I",
+              "channel": "codebasics",
+              "lang": "en",
+              "summary": "Patrón Split-Apply-Combine con groupby() en Pandas explicado paso a paso con ejemplos tabulares."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "pd-grp-1",
+              "kind": "problem",
+              "title": "7. Channel Metrics with Null Preservation (dropna=False)",
+              "difficulty": "Easy",
+              "summary": "Agrupa métricas por canal preservando explícitamente categorías nulas con dropna=False."
+            },
+            {
+              "order": 2,
+              "id": "pd-grp-2",
+              "kind": "problem",
+              "title": "8. Conditional Conversion Rates (Vectorized COUNT CASE)",
+              "difficulty": "Medium",
+              "summary": "Calcula tasas de conversión condicionales agregando máscaras booleanas por campaña."
+            },
+            {
+              "order": 3,
+              "id": "pd-grp-3",
+              "kind": "problem",
+              "title": "9. Having Filter & Multi-Metric Merchant Funnel",
+              "difficulty": "Medium",
+              "summary": "Traduce una consulta SQL con COUNT(DISTINCT), SUM(CASE) y HAVING a groupby vectorizado."
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "topicId": "pandas-window-transform",
+          "title": "Vectorized Window Functions (transform, rank, shift, cumsum)",
+          "summary": "Reproduce funciones de ventana SQL OVER (PARTITION BY ... ORDER BY ...) mediante groupby().transform(), rank(method=\"dense\"), shift y cumsum.",
+          "prerequisites": [
+            "pandas-groupby-agg"
+          ],
+          "tier": 3,
+          "youtubeVideos": [
+            {
+              "title": "Pandas Transform Method: From Beginner to PRO in One Video! 🎓",
+              "url": "https://www.youtube.com/watch?v=enkUCyaHszc",
+              "channel": "Pragmatic Works",
+              "lang": "en",
+              "summary": "Dominio del método transform() en Pandas para agregar estadísticas de grupo manteniendo la forma original."
+            },
+            {
+              "title": "How to Rank Data in Pandas — Explained with Real Examples",
+              "url": "https://www.youtube.com/watch?v=5aPaswzC2jY",
+              "channel": "Ryan & Matt Data Science",
+              "lang": "en",
+              "summary": "Métodos de ranking en Pandas (dense, min, first) equivalentes a las funciones de ventana SQL."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "pd-win-1",
+              "kind": "problem",
+              "title": "10. Department Top Salaries (Dense Rank)",
+              "difficulty": "Medium",
+              "summary": "Encuentra los tres salarios distintos más altos por departamento usando dense_rank vectorizado."
+            },
+            {
+              "order": 2,
+              "id": "pd-win-2",
+              "kind": "problem",
+              "title": "11. Month-over-Month Revenue Delta (Shift & LAG)",
+              "difficulty": "Medium",
+              "summary": "Calcula variaciones mensuales de ingresos por cuenta mediante groupby().shift(1)."
+            },
+            {
+              "order": 3,
+              "id": "pd-win-3",
+              "kind": "problem",
+              "title": "12. Running Balance & Partition Share (cumsum + transform)",
+              "difficulty": "Hard",
+              "summary": "Calcula saldo acumulado y participación porcentual dentro de cada cuenta con cumsum y transform."
+            }
+          ]
+        },
+        {
+          "order": 5,
+          "topicId": "pandas-joins-antijoins",
+          "title": "Relational Joins, Anti-Joins & merge_asof",
+          "summary": "Ejecuta merges relacionales validando cardinalidad, anti-joins con indicator=True, prevención de fan-out y cruces temporales con merge_asof.",
+          "prerequisites": [
+            "pandas-vectorized-filtering"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "Video 24: Merging and Joining Data sets in Pandas",
+              "url": "https://www.youtube.com/watch?v=l7UpStklGc8",
+              "channel": "DATABOI",
+              "lang": "en",
+              "summary": "Guía práctica de pd.merge() y tipos de join relacional entre DataFrames en Pandas."
+            },
+            {
+              "title": "Pandas merge_asof() - A Simple Guide",
+              "url": "https://www.youtube.com/watch?v=CgH6-mNnQrA",
+              "channel": "Finxter AI Nuggets",
+              "lang": "en",
+              "summary": "Cómo usar pd.merge_asof() para emparejar series temporales por llave más cercana sin explosión cartesiana."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "pd-join-1",
+              "kind": "problem",
+              "title": "13. Orphaned Customers Anti-Join (indicator=True)",
+              "difficulty": "Easy",
+              "summary": "Detecta clientes sin pedidos ejecutando un anti-join determinista con indicator=True."
+            },
+            {
+              "order": 2,
+              "id": "pd-join-2",
+              "kind": "problem",
+              "title": "14. Fan-Out Safe Revenue & Support Join",
+              "difficulty": "Medium",
+              "summary": "Agrega pedidos y tickets por separado antes de unir para evitar explosión cartesiana fan-out."
+            },
+            {
+              "order": 3,
+              "id": "pd-join-3",
+              "kind": "problem",
+              "title": "15. Point-in-Time FX Rate Lookup (merge_asof)",
+              "difficulty": "Hard",
+              "summary": "Empareja cada operación comercial con la tasa FX vigente más cercana usando merge_asof."
+            }
+          ]
+        },
+        {
+          "order": 6,
+          "topicId": "pandas-reshaping-pivots",
+          "title": "Reshaping, pivot_table(), melt() & explode()",
+          "summary": "Transforma tablas Long-to-Wide y Wide-to-Long con pivot_table(), melt() y expansión vectorizada de listas anidadas mediante explode().",
+          "prerequisites": [
+            "pandas-groupby-agg"
+          ],
+          "tier": 3,
+          "youtubeVideos": [
+            {
+              "title": "Pretty Powerful Pandas - Reshaping with Pivot and Melt",
+              "url": "https://www.youtube.com/watch?v=xSjAKdvUb3g",
+              "channel": "Datacove",
+              "lang": "en",
+              "summary": "Reestructuración de DataFrames con pivot y melt para alternar entre formatos wide y long."
+            },
+            {
+              "title": "Python Pandas Explode Columns Tutorial",
+              "url": "https://www.youtube.com/watch?v=NNz6yOA_G1A",
+              "channel": "Ryan & Matt Data Science",
+              "lang": "en",
+              "summary": "Cómo desanidar listas en columnas con explode() en Pandas manteniendo trazabilidad por fila."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "pd-reshp-1",
+              "kind": "problem",
+              "title": "16. Quarterly Sales Pivot with Fixed Schema",
+              "difficulty": "Easy",
+              "summary": "Pivota ventas regionales a columnas trimestrales fijas (Q1–Q4) rellenando ceros faltantes."
+            },
+            {
+              "order": 2,
+              "id": "pd-reshp-2",
+              "kind": "problem",
+              "title": "17. Unpivot Wide Metrics to Long Schema (melt)",
+              "difficulty": "Medium",
+              "summary": "Convierte columnas anchas trimestrales en formato tidy largo mediante pd.melt()."
+            },
+            {
+              "order": 3,
+              "id": "pd-reshp-3",
+              "kind": "problem",
+              "title": "18. Tag Explosion & Unique Article Count",
+              "difficulty": "Medium",
+              "summary": "Divide etiquetas separadas por coma, las desanida con explode() y cuenta artículos únicos."
+            }
+          ]
+        },
+        {
+          "order": 7,
+          "topicId": "pandas-timeseries-rolling",
+          "title": "Datetime Vectorization, resample() & rolling()",
+          "summary": "Construye ventanas móviles rolling(), reindexación calendárica con resample() y sessionización de eventos Gaps & Islands 100% vectorizada.",
+          "prerequisites": [
+            "pandas-window-transform",
+            "pandas-joins-antijoins"
+          ],
+          "tier": 4,
+          "youtubeVideos": [
+            {
+              "title": "Practical Python Data Science Techniques : Time Series Analysis with Pandas | packtpub.com",
+              "url": "https://www.youtube.com/watch?v=0fWa9-Vj89g",
+              "channel": "Packt ",
+              "lang": "en",
+              "summary": "Análisis práctico de series temporales en Pandas: índices datetime, resampleo y ventanas móviles."
+            },
+            {
+              "title": "Learn Python Pandas Expanding Easily (10 Examples)",
+              "url": "https://www.youtube.com/watch?v=5Bv-5GCj6GQ",
+              "channel": "Ryan & Matt Data Science",
+              "lang": "en",
+              "summary": "Cálculos acumulativos y ventanas expansivas en Pandas aplicados a secuencias temporales."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "pd-ts-1",
+              "kind": "problem",
+              "title": "19. 3-Observation Rolling Average per Sensor",
+              "difficulty": "Medium",
+              "summary": "Calcula promedios móviles de 3 observaciones por sensor manteniendo el orden temporal."
+            },
+            {
+              "order": 2,
+              "id": "pd-ts-2",
+              "kind": "problem",
+              "title": "20. Calendar Gap-Filling & Daily Resample",
+              "difficulty": "Medium",
+              "summary": "Agrega ingresos diarios y rellena días calendario faltantes con cero mediante reindex/resample."
+            },
+            {
+              "order": 3,
+              "id": "pd-ts-3",
+              "kind": "problem",
+              "title": "21. Vectorized User Sessionization (Gaps & Islands)",
+              "difficulty": "Hard",
+              "summary": "Asigna IDs de sesión por usuario detectando brechas de inactividad mediante diff() y cumsum()."
+            }
+          ]
+        },
+        {
+          "order": 8,
+          "topicId": "pandas-nulls-memory-perf",
+          "title": "Null Semantics (3VL), Memory Downcasting & Anti-Pattern Audit",
+          "summary": "Optimiza pipelines de producción combinando coalesce vectorizado, downcasting numérico/categórico seguro y eliminación de iterrows().",
+          "prerequisites": [
+            "pandas-timeseries-rolling",
+            "pandas-reshaping-pivots"
+          ],
+          "tier": 5,
+          "youtubeVideos": [
+            {
+              "title": "Python Pandas Tutorial (Part 9): Cleaning Data - Casting Datatypes and Handling Missing Values",
+              "url": "https://www.youtube.com/watch?v=KdmPHEnPJPs",
+              "channel": "Corey Schafer",
+              "lang": "en",
+              "summary": "Limpieza de nulos y conversión segura de tipos de datos (casting) en Pandas."
+            },
+            {
+              "title": "Three ways to optimize your Pandas data frame's memory footprint",
+              "url": "https://www.youtube.com/watch?v=q3k3UrunY3M",
+              "channel": "Python and Pandas with Reuven Lerner",
+              "lang": "en",
+              "summary": "Tres técnicas clave de downcasting y categorías para reducir drásticamente la memoria en Pandas."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "pd-perf-1",
+              "kind": "problem",
+              "title": "22. Vectorized Coalesce & Safe ROAS Ratio",
+              "difficulty": "Easy",
+              "summary": "Traduce COALESCE y NULLIF a combine_first y división vectorizada segura ante ceros."
+            },
+            {
+              "order": 2,
+              "id": "pd-perf-2",
+              "kind": "problem",
+              "title": "23. Memory-Safe Category & Numeric Downcasting",
+              "difficulty": "Medium",
+              "summary": "Reduce el footprint de memoria aplicando downcasting numérico seguro y tipo category."
+            },
+            {
+              "order": 3,
+              "id": "pd-perf-3",
+              "kind": "problem",
+              "title": "24. Zero-Loop Stateful Discount Waterfall Refactor",
+              "difficulty": "Hard",
+              "summary": "Refactoriza un cálculo de descuentos por cliente eliminando iterrows() hacia vectorización pura."
+            }
+          ]
+        }
       ]
     },
     {
@@ -139,6 +1186,423 @@
           "type": "capstone",
           "status": "pending",
           "evidenceNote": ""
+        }
+      ],
+      "modules": [
+        {
+          "order": 1,
+          "topicId": "rest-http-query-params",
+          "title": "HTTP Requests, Query Params & Status Handling",
+          "summary": "Consume APIs REST en Python manejando query params, headers de autenticación, códigos 404/2xx y reutilización de conexiones TCP.",
+          "prerequisites": [],
+          "tier": 0,
+          "youtubeVideos": [
+            {
+              "title": "M1.18 Working with APIs in Python: Retries, Pagination, Secrets | FDE on Databricks",
+              "url": "https://www.youtube.com/watch?v=t5p8FvhiAqs",
+              "channel": "THE BRICK LEARNING",
+              "lang": "en",
+              "summary": "Consumo profesional de APIs en Python: autenticación, parámetros, paginación y manejo de fallos."
+            },
+            {
+              "title": "APIs for Data Engineers: Requests, Pagination & Retries in Python",
+              "url": "https://www.youtube.com/watch?v=KG-7MCF6BUI",
+              "channel": "D-Code It",
+              "lang": "en",
+              "summary": "Patrones de consumo HTTP para Data Engineers: requests, paginación y reintentos en Python."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "be-rest-1",
+              "kind": "problem",
+              "title": "1. Query Active Users by Role",
+              "difficulty": "Easy",
+              "summary": "Consulta usuarios filtrando por rol y estado activo desde un endpoint REST con query params."
+            },
+            {
+              "order": 2,
+              "id": "be-rest-2",
+              "kind": "problem",
+              "title": "2. Safe Resource Lookup with 404 Handling",
+              "difficulty": "Easy",
+              "summary": "Recupera un recurso por ID manejando explícitamente respuestas 404 Not Found devolviendo None."
+            },
+            {
+              "order": 3,
+              "id": "be-rest-3",
+              "kind": "problem",
+              "title": "3. Authenticated Header & Client Filtering",
+              "difficulty": "Medium",
+              "summary": "Envía headers de autenticación y filtra en cliente órdenes que superen el umbral mínimo."
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "topicId": "rest-page-pagination",
+          "title": "Offset & Page-Based Pagination Loops",
+          "summary": "Implementa recolectores paginados por página/offset con invariantes de parada seguros y agregación sobre múltiples endpoints estilo HackerRank.",
+          "prerequisites": [
+            "rest-http-query-params"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "Python FastAPI Tutorial (Part 13): Pagination - Loading More Data with Query Parameters",
+              "url": "https://www.youtube.com/watch?v=f1zggIOxmJg",
+              "channel": "Corey Schafer",
+              "lang": "en",
+              "summary": "Implementación y consumo de paginación con parámetros limit y offset en APIs Python."
+            },
+            {
+              "title": "Mastering API Pagination with Python & FastAPI (Limit-Offset & Cursor Explained)",
+              "url": "https://www.youtube.com/watch?v=powvddxPs_c",
+              "channel": "Turtle Code",
+              "lang": "en",
+              "summary": "Comparativa práctica entre paginación limit-offset y basada en cursores en Python."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "be-page-1",
+              "kind": "problem",
+              "title": "4. Sum Total Revenue Across Paginated Invoices",
+              "difficulty": "Easy",
+              "summary": "Recorre todas las páginas de facturas emitidas hasta agotar total_pages y suma sus montos."
+            },
+            {
+              "order": 2,
+              "id": "be-page-2",
+              "kind": "problem",
+              "title": "5. Football Matches Total Goals (HackerRank Classic)",
+              "difficulty": "Medium",
+              "summary": "Calcula goles totales de un equipo combinando páginas como local y visitante estilo HackerRank."
+            },
+            {
+              "order": 3,
+              "id": "be-page-3",
+              "kind": "problem",
+              "title": "6. Competition Winner Total Goals",
+              "difficulty": "Medium",
+              "summary": "Consulta metadatos de competencia para identificar al ganador y sumar sus goles en el torneo."
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "topicId": "rest-cursor-filtering",
+          "title": "Cursor Pagination, Filtering & Aggregation",
+          "summary": "Recorre streams paginados por cursor en O(1), aplica filtros en cliente y ordena resultados Top-N con desempates deterministas.",
+          "prerequisites": [
+            "rest-page-pagination"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "Mastering API Pagination with Python & FastAPI (Limit-Offset & Cursor Explained)",
+              "url": "https://www.youtube.com/watch?v=powvddxPs_c",
+              "channel": "Turtle Code",
+              "lang": "en",
+              "summary": "Mecánica y ventajas de la paginación por cursor frente a offset en colecciones dinámicas."
+            },
+            {
+              "title": "APIs for Data Engineers: Requests, Pagination & Retries in Python",
+              "url": "https://www.youtube.com/watch?v=KG-7MCF6BUI",
+              "channel": "D-Code It",
+              "lang": "en",
+              "summary": "Estrategias prácticas para recolectar y agregar páginas completas desde APIs REST en Python."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "be-cur-1",
+              "kind": "problem",
+              "title": "7. Cursor-Paginated Event Stream Collector",
+              "difficulty": "Medium",
+              "summary": "Itera un stream de eventos paginado por cursor opaco recolectando IDs de error por servicio."
+            },
+            {
+              "order": 2,
+              "id": "be-cur-2",
+              "kind": "problem",
+              "title": "8. Top Articles by Comments (Deterministic Tie-Break)",
+              "difficulty": "Medium",
+              "summary": "Extrae los artículos más comentados sobre un feed con cursor aplicando desempate alfabético."
+            },
+            {
+              "order": 3,
+              "id": "be-cur-3",
+              "kind": "problem",
+              "title": "9. Cursor Aggregation & Top-N Spenders",
+              "difficulty": "Hard",
+              "summary": "Agrega transacciones filtradas por categoría en un feed con cursor y devuelve el Top-N."
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "topicId": "rest-resilient-etl",
+          "title": "Multi-Endpoint Joins, `429` Retries & Normalization",
+          "summary": "Construye clientes ETL resilientes que evitan N+1 joins, respetan headers Retry-After en 429, aplican backoff exponencial en 503 y aplanan JSON.",
+          "prerequisites": [
+            "rest-cursor-filtering"
+          ],
+          "tier": 3,
+          "youtubeVideos": [
+            {
+              "title": "Retries with Exponential Backoff and Retry-After in Python",
+              "url": "https://www.youtube.com/watch?v=jQDRS7Hxdr0",
+              "channel": "codewildsdev",
+              "lang": "en",
+              "summary": "Implementación en Python de reintentos con backoff exponencial y respeto al header Retry-After en HTTP 429."
+            },
+            {
+              "title": "Python Requests: How To Retry Failed Requests",
+              "url": "https://www.youtube.com/watch?v=Hui1IvaIAfM",
+              "channel": "ScrapeOps",
+              "lang": "en",
+              "summary": "Estrategias de retry resiliente con Python requests y urllib3 frente a errores transitorios de red."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "be-etl-1",
+              "kind": "problem",
+              "title": "10. Multi-Endpoint Users + Orders Left Join",
+              "difficulty": "Medium",
+              "summary": "Realiza un Left Join en memoria entre /users y /orders paginados evitando consultas N+1."
+            },
+            {
+              "order": 2,
+              "id": "be-etl-2",
+              "kind": "problem",
+              "title": "11. Resilient Client with 429 Retry-After & 503 Backoff",
+              "difficulty": "Medium",
+              "summary": "Implementa un cliente HTTP resiliente que respeta Retry-After en 429 y reintenta 503 con backoff."
+            },
+            {
+              "order": 3,
+              "id": "be-etl-3",
+              "kind": "problem",
+              "title": "12. Nested JSON Flattening & Resilient Multi-Resource ETL",
+              "difficulty": "Hard",
+              "summary": "Combina reintentos, joins entre múltiples recursos REST y aplanamiento de JSON anidado."
+            }
+          ]
+        },
+        {
+          "order": 5,
+          "topicId": "fastapi-routing-params",
+          "title": "FastAPI Routing, Path/Query Params & Type Coercion",
+          "summary": "Diseña rutas FastAPI respetando precedencia estática vs dinámica, restricciones tipadas en Path/Query, Enums y convertidores multi-segmento.",
+          "prerequisites": [
+            "rest-http-query-params"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "How to Use FastAPI: A Detailed Python Tutorial",
+              "url": "https://www.youtube.com/watch?v=SORiTsvnU28",
+              "channel": "ArjanCodes",
+              "lang": "en",
+              "summary": "Tutorial detallado de FastAPI cubriendo enrutamiento, parámetros tipados y arquitectura limpia."
+            },
+            {
+              "title": "FastAPI: Full Tutorial for Beginners",
+              "url": "https://www.youtube.com/watch?v=t-prCXQGxGk",
+              "channel": "Cloud Explainers",
+              "lang": "en",
+              "summary": "Guía práctica de FastAPI desde cero: endpoints, path/query params y respuestas JSON."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "be-rt-1",
+              "kind": "problem",
+              "title": "13. Static vs Dynamic Route Precedence",
+              "difficulty": "Easy",
+              "summary": "Declara rutas FastAPI ordenando endpoints estáticos antes de dinámicos con validación de tipo."
+            },
+            {
+              "order": 2,
+              "id": "be-rt-2",
+              "kind": "problem",
+              "title": "14. Query Constraints & Optional Filtering",
+              "difficulty": "Easy",
+              "summary": "Implementa filtrado opcional sobre catálogo usando restricciones Query tipadas."
+            },
+            {
+              "order": 3,
+              "id": "be-rt-3",
+              "kind": "problem",
+              "title": "15. Enum Constraints & Multi-Segment Path Converters",
+              "difficulty": "Medium",
+              "summary": "Restringe parámetros de ruta con Enum y captura rutas multi-segmento mediante convertidor path."
+            }
+          ]
+        },
+        {
+          "order": 6,
+          "topicId": "fastapi-pydantic-validation",
+          "title": "Pydantic v2 Schemas, Field Constraints & `422` Errors",
+          "summary": "Define contratos estrictos con Pydantic v2 (ConfigDict extra=\"forbid\", Field), modelos anidados, @field_validator y @model_validator cruzado.",
+          "prerequisites": [
+            "fastapi-routing-params"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "FastAPI Tutorial EP2 - Posting Data to an API (with Pydantic)",
+              "url": "https://www.youtube.com/watch?v=w_dp6EzMST0",
+              "channel": "James Clare",
+              "lang": "en",
+              "summary": "Validación de payloads POST en FastAPI mediante esquemas Pydantic y errores automáticos 422."
+            },
+            {
+              "title": "Python FastAPI Tutorial (Part 6): Completing CRUD - Update and Delete (PUT, PATCH, DELETE)",
+              "url": "https://www.youtube.com/watch?v=VyoGAoxQhxM",
+              "channel": "Corey Schafer",
+              "lang": "en",
+              "summary": "Operaciones CRUD completas en FastAPI integrando validación de modelos Pydantic para PUT/PATCH."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "be-pyd-1",
+              "kind": "problem",
+              "title": "16. Pydantic v2 BaseModel & Strict Field Constraints",
+              "difficulty": "Easy",
+              "summary": "Valida payloads POST con Pydantic v2 ConfigDict(extra=\"forbid\") y restricciones Field."
+            },
+            {
+              "order": 2,
+              "id": "be-pyd-2",
+              "kind": "problem",
+              "title": "17. Nested Schemas & @field_validator Normalization",
+              "difficulty": "Medium",
+              "summary": "Aplica esquemas anidados y normalización automática mediante @field_validator en Pydantic v2."
+            },
+            {
+              "order": 3,
+              "id": "be-pyd-3",
+              "kind": "problem",
+              "title": "18. Cross-Field @model_validator Invariants",
+              "difficulty": "Medium",
+              "summary": "Valida invariantes entre múltiples campos (fechas/rangos) usando @model_validator(mode=\"after\")."
+            }
+          ]
+        },
+        {
+          "order": 7,
+          "topicId": "fastapi-responses-errors",
+          "title": "`response_model`, Status Codes & `HTTPException`",
+          "summary": "Blinda salidas API con response_model para filtrar secretos, aplica semántica 201/204/409 y centraliza errores de dominio con exception handlers.",
+          "prerequisites": [
+            "fastapi-pydantic-validation"
+          ],
+          "tier": 3,
+          "youtubeVideos": [
+            {
+              "title": "FastAPI Tutorial #11 - Pydantic Response Models",
+              "url": "https://www.youtube.com/watch?v=4WeTHD3kwIM",
+              "channel": "Tisfoulla Academy",
+              "lang": "en",
+              "summary": "Uso de response_model en FastAPI para proyectar campos seguros y ocultar atributos internos."
+            },
+            {
+              "title": "Refactor a Messy FastAPI App Into Clean Architecture",
+              "url": "https://www.youtube.com/watch?v=FXwBWS4qDAA",
+              "channel": "ArjanCodes",
+              "lang": "en",
+              "summary": "Refactorización hacia arquitectura limpia en FastAPI separando dominio, excepciones y capa HTTP."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "be-err-1",
+              "kind": "problem",
+              "title": "19. Stripping Secrets with response_model",
+              "difficulty": "Easy",
+              "summary": "Proyecta respuestas seguras con response_model para excluir contraseñas y secretos del JSON."
+            },
+            {
+              "order": 2,
+              "id": "be-err-2",
+              "kind": "problem",
+              "title": "20. 201 Created, 204 No Content & 409 Conflict",
+              "difficulty": "Medium",
+              "summary": "Implementa un registro de llaves con estados 201 Created, 204 No Content y 409 Conflict."
+            },
+            {
+              "order": 3,
+              "id": "be-err-3",
+              "kind": "problem",
+              "title": "21. Custom Exception Handler & Uniform Error Envelope",
+              "difficulty": "Hard",
+              "summary": "Registra excepciones de dominio personalizadas y un exception handler con formato uniforme."
+            }
+          ]
+        },
+        {
+          "order": 8,
+          "topicId": "fastapi-deps-testing",
+          "title": "Dependency Injection (`Depends`), Pagination & Stateful CRUD",
+          "summary": "Orquesta inyección de dependencias reutilizable con Depends() para autenticación y paginación, cerrando con CRUD completo con PATCH parcial.",
+          "prerequisites": [
+            "fastapi-responses-errors",
+            "rest-resilient-etl"
+          ],
+          "tier": 4,
+          "youtubeVideos": [
+            {
+              "title": "Mastering API Testing with FastAPI: Databases, Dependencies, and More!",
+              "url": "https://www.youtube.com/watch?v=9gC3Ot0LoUQ",
+              "channel": "ArjanCodes",
+              "lang": "en",
+              "summary": "Inyección de dependencias con Depends() y pruebas automatizadas de endpoints en FastAPI."
+            },
+            {
+              "title": "How I Actually Build FastAPI Backends for Production",
+              "url": "https://www.youtube.com/watch?v=XlnmN4BfCxw",
+              "channel": "ArjanCodes",
+              "lang": "en",
+              "summary": "Estructura real de backends FastAPI en producción con routers, dependencias y validación."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "be-dep-1",
+              "kind": "problem",
+              "title": "22. Reusable Auth Dependency with Depends()",
+              "difficulty": "Medium",
+              "summary": "Crea una dependencia reutilizable de autenticación mediante Depends() con soporte de errores 401."
+            },
+            {
+              "order": 2,
+              "id": "be-dep-2",
+              "kind": "problem",
+              "title": "23. Composable Pagination Dependency",
+              "difficulty": "Medium",
+              "summary": "Encapsula paginación estándar en una dependencia composable inyectable en endpoints GET."
+            },
+            {
+              "order": 3,
+              "id": "be-dep-3",
+              "kind": "problem",
+              "title": "24. Full Stateful CRUD Workflow with Partial PATCH",
+              "difficulty": "Hard",
+              "summary": "Construye un CRUD completo en FastAPI incluyendo actualizaciones parciales mediante PATCH."
+            }
+          ]
         }
       ]
     },
@@ -191,6 +1655,697 @@
           "status": "pending",
           "evidenceNote": ""
         }
+      ],
+      "modules": [
+        {
+          "order": 1,
+          "topicId": "arrays-and-hashing",
+          "title": "Arrays & Hashing",
+          "summary": "Acelera búsquedas de O(N²) a O(N) mediante tablas hash, conjuntos de frecuencia y cubetas (Bucket Sort) sobre arreglos y strings.",
+          "prerequisites": [],
+          "tier": 0,
+          "youtubeVideos": [
+            {
+              "title": "Two Sum - Leetcode 1 - HashMap - Python",
+              "url": "https://www.youtube.com/watch?v=KLlXCFG5TnA",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Two Sum en Python: cómo reemplazar fuerza bruta por un HashMap en tiempo lineal O(N)."
+            },
+            {
+              "title": "Group Anagrams - Categorize Strings by Count - Leetcode 49",
+              "url": "https://www.youtube.com/watch?v=vzdNOK2oB2E",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Group Anagrams en Python usando conteo de frecuencias como llave hash en O(N·K)."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "two-sum",
+              "kind": "problem",
+              "title": "1. Two Sum",
+              "difficulty": "Easy",
+              "summary": "Encuentra el par de índices que suma al objetivo en tiempo O(N) usando un mapa hash de complementos."
+            },
+            {
+              "order": 2,
+              "id": "contains-duplicate",
+              "kind": "problem",
+              "title": "2. Contains Duplicate",
+              "difficulty": "Easy",
+              "summary": "Verifica en tiempo lineal si algún entero aparece repetido empleando un conjunto hash."
+            },
+            {
+              "order": 3,
+              "id": "group-anagrams",
+              "kind": "problem",
+              "title": "3. Group Anagrams",
+              "difficulty": "Medium",
+              "summary": "Agrupa cadenas anagramas indexando cada palabra por su firma canónica de frecuencias."
+            },
+            {
+              "order": 4,
+              "id": "top-k-frequent-elements",
+              "kind": "problem",
+              "title": "4. Top K Frequent Elements",
+              "difficulty": "Medium",
+              "summary": "Extrae los K elementos más frecuentes evitando ordenar todo el arreglo mediante Bucket Sort."
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "topicId": "two-pointers",
+          "title": "Two Pointers",
+          "summary": "Recorre secuencias ordenadas y palíndromos con punteros convergentes para reducir la complejidad espacial a O(1) y evitar duplicados.",
+          "prerequisites": [
+            "arrays-and-hashing"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "Valid Palindrome - Leetcode 125 - Python",
+              "url": "https://www.youtube.com/watch?v=jJXJ16kPFWg",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Valid Palindrome en Python comparando extremos con dos punteros en espacio constante O(1)."
+            },
+            {
+              "title": "3Sum - Leetcode 15 - Python",
+              "url": "https://www.youtube.com/watch?v=jzZsG8n2R9A",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "3Sum en Python combinando ordenamiento y técnica de dos punteros sin tripletas repetidas."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "valid-palindrome",
+              "kind": "problem",
+              "title": "5. Valid Palindrome",
+              "difficulty": "Easy",
+              "summary": "Valida palíndromos alfanuméricos comparando extremos con dos punteros en espacio O(1)."
+            },
+            {
+              "order": 2,
+              "id": "two-sum-ii-input-array-is-sorted",
+              "kind": "problem",
+              "title": "6. Two Sum II - Input Array Is Sorted",
+              "difficulty": "Medium",
+              "summary": "Localiza dos sumandos en un arreglo ordenado aprovechando punteros convergentes en O(1) espacio."
+            },
+            {
+              "order": 3,
+              "id": "3sum",
+              "kind": "problem",
+              "title": "7. 3Sum",
+              "difficulty": "Medium",
+              "summary": "Encuentra tripletas únicas que suman cero combinando ordenamiento previo y dos punteros."
+            },
+            {
+              "order": 4,
+              "id": "container-with-most-water",
+              "kind": "problem",
+              "title": "8. Container With Most Water",
+              "difficulty": "Medium",
+              "summary": "Maximiza el área entre líneas verticales desplazando el puntero de menor altura."
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "topicId": "sliding-window",
+          "title": "Sliding Window",
+          "summary": "Mantiene invariantes sobre subarreglos y subcadenas contiguas expandiendo y contrayendo ventanas [L, R] en tiempo amortizado O(N).",
+          "prerequisites": [
+            "two-pointers"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "Sliding Window: Best Time to Buy and Sell Stock - Leetcode 121 - Python",
+              "url": "https://www.youtube.com/watch?v=1pkOgXD63yU",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Best Time to Buy and Sell Stock en Python usando ventana deslizante de un solo paso."
+            },
+            {
+              "title": "Minimum Window Substring - Airbnb Interview Question - Leetcode 76",
+              "url": "https://www.youtube.com/watch?v=jSto0O4AJbM",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Minimum Window Substring en Python manteniendo conteos de ventana válidos en O(N)."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "best-time-to-buy-and-sell-stock",
+              "kind": "problem",
+              "title": "9. Best Time to Buy and Sell Stock",
+              "difficulty": "Easy",
+              "summary": "Calcula la máxima ganancia en una sola pasada rastreando el precio mínimo histórico."
+            },
+            {
+              "order": 2,
+              "id": "longest-substring-without-repeating-characters",
+              "kind": "problem",
+              "title": "10. Longest Substring Without Repeating Characters",
+              "difficulty": "Medium",
+              "summary": "Encuentra la subcadena sin repeticiones más larga con ventana deslizante y conjunto/mapa."
+            },
+            {
+              "order": 3,
+              "id": "longest-repeating-character-replacement",
+              "kind": "problem",
+              "title": "11. Longest Repeating Character Replacement",
+              "difficulty": "Medium",
+              "summary": "Maximiza la longitud de subcadena homogénea permitiéndose hasta K reemplazos en la ventana."
+            },
+            {
+              "order": 4,
+              "id": "minimum-window-substring",
+              "kind": "problem",
+              "title": "12. Minimum Window Substring",
+              "difficulty": "Hard",
+              "summary": "Halla la ventana mínima en S que cubre todas las frecuencias requeridas de caracteres en T."
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "topicId": "stack-and-monotonic",
+          "title": "Stack & Monotonic Stack",
+          "summary": "Resuelve anidamiento LIFO, evaluación polaca inversa e histogramas de área máxima con pilas monótonas en O(N).",
+          "prerequisites": [
+            "arrays-and-hashing"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "Valid Parentheses - Stack - Leetcode 20 - Python",
+              "url": "https://www.youtube.com/watch?v=WTzjTskDFMg",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Valid Parentheses en Python utilizando una pila LIFO y mapa de pares de cierre."
+            },
+            {
+              "title": "LARGEST RECTANGLE IN HISTOGRAM - Leetcode 84 - Python",
+              "url": "https://www.youtube.com/watch?v=zx5Sw9130L0",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Largest Rectangle in Histogram en Python con pila monótona creciente en O(N)."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "valid-parentheses",
+              "kind": "problem",
+              "title": "13. Valid Parentheses",
+              "difficulty": "Easy",
+              "summary": "Verifica el balanceo estricto de paréntesis, llaves y corchetes mediante una pila LIFO."
+            },
+            {
+              "order": 2,
+              "id": "daily-temperatures",
+              "kind": "problem",
+              "title": "14. Daily Temperatures",
+              "difficulty": "Medium",
+              "summary": "Calcula cuántos días faltan para una temperatura mayor usando una pila monótona decreciente."
+            },
+            {
+              "order": 3,
+              "id": "evaluate-reverse-polish-notation",
+              "kind": "problem",
+              "title": "15. Evaluate Reverse Polish Notation",
+              "difficulty": "Medium",
+              "summary": "Evalúa expresiones en notación postfija con pila y truncamiento entero hacia cero."
+            },
+            {
+              "order": 4,
+              "id": "largest-rectangle-in-histogram",
+              "kind": "problem",
+              "title": "16. Largest Rectangle in Histogram",
+              "difficulty": "Hard",
+              "summary": "Determina el rectángulo de mayor área en un histograma aplicando pila monótona en O(N)."
+            }
+          ]
+        },
+        {
+          "order": 5,
+          "topicId": "binary-search",
+          "title": "Binary Search",
+          "summary": "Divide espacios de búsqueda ordenados y arreglos rotados a la mitad en cada paso para garantizar consultas en O(log N).",
+          "prerequisites": [
+            "two-pointers"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "Binary Search - Leetcode 704 - Python",
+              "url": "https://www.youtube.com/watch?v=s4DPM8ct1pI",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Binary Search clásico en Python cuidando límites de punteros y cálculo sin overflow."
+            },
+            {
+              "title": "Search in rotated sorted array - Leetcode 33 - Python",
+              "url": "https://www.youtube.com/watch?v=U8XENwh8Oy8",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Search in Rotated Sorted Array en Python identificando la mitad ordenada en O(log N)."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "binary-search",
+              "kind": "problem",
+              "title": "17. Binary Search",
+              "difficulty": "Easy",
+              "summary": "Localiza un objetivo en un arreglo ordenado mediante búsqueda binaria en O(log N)."
+            },
+            {
+              "order": 2,
+              "id": "find-minimum-in-rotated-sorted-array",
+              "kind": "problem",
+              "title": "19. Find Minimum in Rotated Sorted Array",
+              "difficulty": "Medium",
+              "summary": "Encuentra el pivote mínimo de un arreglo ordenado y rotado en tiempo O(log N)."
+            },
+            {
+              "order": 3,
+              "id": "search-in-rotated-sorted-array",
+              "kind": "problem",
+              "title": "18. Search in Rotated Sorted Array",
+              "difficulty": "Medium",
+              "summary": "Busca un objetivo en un arreglo rotado identificando qué mitad permanece ordenada."
+            }
+          ]
+        },
+        {
+          "order": 6,
+          "topicId": "linked-lists",
+          "title": "Linked Lists",
+          "summary": "Manipula referencias in-place con nodos centinela y punteros rápido/lento de Floyd para invertir, fusionar y reordenar listas en O(1) espacio.",
+          "prerequisites": [
+            "two-pointers"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "Reverse Linked List - Iterative AND Recursive - Leetcode 206 - Python",
+              "url": "https://www.youtube.com/watch?v=G0_I-ZF0S38",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Reverse Linked List en Python implementado tanto de forma iterativa O(1) como recursiva."
+            },
+            {
+              "title": "Linked List Cycle - Floyd's Tortoise and Hare - Leetcode 141 - Python",
+              "url": "https://www.youtube.com/watch?v=gBTe7lFR3vc",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Linked List Cycle en Python aplicando el algoritmo de la tortuga y la liebre de Floyd."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "reverse-linked-list",
+              "kind": "problem",
+              "title": "20. Reverse Linked List",
+              "difficulty": "Easy",
+              "summary": "Invierte las referencias de una lista enlazada simple in-place con tres punteros."
+            },
+            {
+              "order": 2,
+              "id": "merge-two-sorted-lists",
+              "kind": "problem",
+              "title": "21. Merge Two Sorted Lists",
+              "difficulty": "Easy",
+              "summary": "Fusiona dos listas enlazadas ordenadas usando un nodo centinela en O(N+M)."
+            },
+            {
+              "order": 3,
+              "id": "linked-list-cycle",
+              "kind": "problem",
+              "title": "22. Linked List Cycle",
+              "difficulty": "Easy",
+              "summary": "Detecta ciclos en una lista enlazada con espacio O(1) mediante punteros rápido y lento."
+            },
+            {
+              "order": 4,
+              "id": "reorder-list",
+              "kind": "problem",
+              "title": "23. Reorder List",
+              "difficulty": "Medium",
+              "summary": "Reordena extremos de una lista enlazada combinando punto medio, inversión y fusión alternada."
+            }
+          ]
+        },
+        {
+          "order": 7,
+          "topicId": "trees-and-bst",
+          "title": "Trees & BST",
+          "summary": "Aplica recursión DFS, recorridos por niveles BFS y límites de rango (low, high) para validar y transformar árboles binarios y BST.",
+          "prerequisites": [
+            "binary-search",
+            "linked-lists"
+          ],
+          "tier": 3,
+          "youtubeVideos": [
+            {
+              "title": "Maximum Depth of Binary Tree - 3 Solutions - Leetcode 104 - Python",
+              "url": "https://www.youtube.com/watch?v=hTM3phVI6YQ",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Maximum Depth of Binary Tree con tres enfoques: DFS recursivo, DFS iterativo y BFS."
+            },
+            {
+              "title": "Validate Binary Search Tree - Depth First Search - Leetcode 98",
+              "url": "https://www.youtube.com/watch?v=s6ATEkipzow",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Validate Binary Search Tree en Python propagando cotas válidas izquierda/derecha."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "maximum-depth-of-binary-tree",
+              "kind": "problem",
+              "title": "24. Maximum Depth of Binary Tree",
+              "difficulty": "Easy",
+              "summary": "Calcula la profundidad máxima de un árbol binario mediante recursión DFS o niveles BFS."
+            },
+            {
+              "order": 2,
+              "id": "invert-binary-tree",
+              "kind": "problem",
+              "title": "25. Invert Binary Tree",
+              "difficulty": "Easy",
+              "summary": "Refleja especularmente un árbol binario intercambiando subárboles izquierdo y derecho."
+            },
+            {
+              "order": 3,
+              "id": "validate-binary-search-tree",
+              "kind": "problem",
+              "title": "26. Validate Binary Search Tree",
+              "difficulty": "Medium",
+              "summary": "Verifica la invariante global de un árbol binario de búsqueda propagando límites (low, high)."
+            },
+            {
+              "order": 4,
+              "id": "binary-tree-level-order-traversal",
+              "kind": "problem",
+              "title": "27. Binary Tree Level Order Traversal",
+              "difficulty": "Medium",
+              "summary": "Agrupa los valores de un árbol binario nivel por nivel usando una cola FIFO (BFS)."
+            }
+          ]
+        },
+        {
+          "order": 8,
+          "topicId": "tries-prefix-trees",
+          "title": "Tries (Prefix Trees)",
+          "summary": "Indexa diccionarios por prefijos en O(L) independientemente de N y combina Tries con backtracking para búsqueda simultánea en matrices.",
+          "prerequisites": [
+            "trees-and-bst"
+          ],
+          "tier": 4,
+          "youtubeVideos": [
+            {
+              "title": "Implement Trie (Prefix Tree) - Leetcode 208",
+              "url": "https://www.youtube.com/watch?v=oobqoCJlHA0",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Implementación completa de un Trie (Prefix Tree) en Python con insert, search y startsWith."
+            },
+            {
+              "title": "Word Search II - Backtracking Trie - Leetcode 212 - Python",
+              "url": "https://www.youtube.com/watch?v=asbcE9mZz_U",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Word Search II en Python combinando Trie y DFS backtracking sobre matriz de caracteres."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "implement-trie-prefix-tree",
+              "kind": "problem",
+              "title": "28. Implement Trie (Prefix Tree)",
+              "difficulty": "Medium",
+              "summary": "Construye un árbol de prefijos con operaciones insert, search y startsWith en O(L)."
+            },
+            {
+              "order": 2,
+              "id": "design-add-and-search-words-data-structure",
+              "kind": "problem",
+              "title": "29. Design Add and Search Words Data Structure",
+              "difficulty": "Medium",
+              "summary": "Extiende un Trie para soportar búsquedas con comodines \".\" mediante ramificación DFS."
+            },
+            {
+              "order": 3,
+              "id": "word-search-ii",
+              "kind": "problem",
+              "title": "30. Word Search II",
+              "difficulty": "Hard",
+              "summary": "Encuentra múltiples palabras en un tablero 2D combinando Trie de prefijos y backtracking."
+            }
+          ]
+        },
+        {
+          "order": 9,
+          "topicId": "heaps-priority-queues",
+          "title": "Heaps & Priority Queues",
+          "summary": "Mantén top-K elementos, medianas en streaming con Dual-Heap y fusión de K listas ordenadas usando colas de prioridad en O(N log K).",
+          "prerequisites": [
+            "trees-and-bst"
+          ],
+          "tier": 4,
+          "youtubeVideos": [
+            {
+              "title": "Kth Largest Element in an Array - Quick Select - Leetcode 215 - Python",
+              "url": "https://www.youtube.com/watch?v=XEmy13g1Qxc",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Kth Largest Element in an Array en Python analizando Heaps y QuickSelect."
+            },
+            {
+              "title": "Find Median from Data Stream - Heap & Priority Queue - Leetcode 295",
+              "url": "https://www.youtube.com/watch?v=itmhHWaHupI",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Find Median from Data Stream en Python balanceando un Max-Heap y un Min-Heap."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "kth-largest-element-in-an-array",
+              "kind": "problem",
+              "title": "31. Kth Largest Element in an Array",
+              "difficulty": "Medium",
+              "summary": "Obtiene el K-ésimo elemento mayor usando un Min-Heap acotado de tamaño K o QuickSelect."
+            },
+            {
+              "order": 2,
+              "id": "find-median-from-data-stream",
+              "kind": "problem",
+              "title": "32. Find Median from Data Stream",
+              "difficulty": "Hard",
+              "summary": "Calcula la mediana dinámica de un flujo usando dos Heaps balanceados (Max-Heap + Min-Heap)."
+            },
+            {
+              "order": 3,
+              "id": "merge-k-sorted-lists",
+              "kind": "problem",
+              "title": "33. Merge k Sorted Lists",
+              "difficulty": "Hard",
+              "summary": "Fusiona K listas enlazadas ordenadas extrayendo siempre la cabeza mínima con un Min-Heap."
+            }
+          ]
+        },
+        {
+          "order": 10,
+          "topicId": "graphs-and-topological-sort",
+          "title": "Graphs & Topological Sort",
+          "summary": "Modela grillas, dependencias DAG y grafos cíclicos mediante DFS/BFS, mapas de clonación y ordenamiento topológico de Kahn.",
+          "prerequisites": [
+            "trees-and-bst",
+            "heaps-priority-queues"
+          ],
+          "tier": 5,
+          "youtubeVideos": [
+            {
+              "title": "NUMBER OF ISLANDS - Leetcode 200 - Python",
+              "url": "https://www.youtube.com/watch?v=pV2kpPD66nE",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Number of Islands en Python recorriendo componentes conexas en matriz 2D con BFS/DFS."
+            },
+            {
+              "title": "Course Schedule - Graph Adjacency List - Leetcode 207",
+              "url": "https://www.youtube.com/watch?v=EgI5nU9etnU",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Course Schedule en Python detectando ciclos en grafos dirigidos de prerrequisitos."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "number-of-islands",
+              "kind": "problem",
+              "title": "34. Number of Islands",
+              "difficulty": "Medium",
+              "summary": "Cuenta componentes conexas de tierra en una matriz binaria recorriendo con DFS o BFS."
+            },
+            {
+              "order": 2,
+              "id": "course-schedule",
+              "kind": "problem",
+              "title": "35. Course Schedule",
+              "difficulty": "Medium",
+              "summary": "Determina si es posible completar cursos detectando ciclos en un grafo dirigido de dependencias."
+            },
+            {
+              "order": 3,
+              "id": "course-schedule-ii",
+              "kind": "problem",
+              "title": "36. Course Schedule II",
+              "difficulty": "Medium",
+              "summary": "Calcula un orden topológico válido para cursos o devuelve lista vacía ante ciclos."
+            },
+            {
+              "order": 4,
+              "id": "clone-graph",
+              "kind": "problem",
+              "title": "37. Clone Graph",
+              "difficulty": "Medium",
+              "summary": "Realiza una copia profunda de un grafo no dirigido con ciclos mapeando nodos originales a clones."
+            }
+          ]
+        },
+        {
+          "order": 11,
+          "topicId": "intervals-and-events",
+          "title": "Intervals & Events",
+          "summary": "Fusiona rangos solapados, minimiza eliminaciones greedy ordenando por tiempo de fin y calcula concurrencia máxima con sweep-line.",
+          "prerequisites": [
+            "heaps-priority-queues"
+          ],
+          "tier": 5,
+          "youtubeVideos": [
+            {
+              "title": "Merge Intervals - Sorting - Leetcode 56",
+              "url": "https://www.youtube.com/watch?v=44H3cEC2fFM",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Merge Intervals en Python ordenando intervalos por inicio para fusionar solapamientos."
+            },
+            {
+              "title": "Non-Overlapping Intervals - Leetcode 435 - Python",
+              "url": "https://www.youtube.com/watch?v=nONCGxWoUfM",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Non-Overlapping Intervals en Python usando selección voraz por fin mínimo."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "merge-intervals",
+              "kind": "problem",
+              "title": "38. Merge Intervals",
+              "difficulty": "Medium",
+              "summary": "Ordena intervalos por tiempo de inicio y fusiona rangos solapados en una pasada."
+            },
+            {
+              "order": 2,
+              "id": "non-overlapping-intervals",
+              "kind": "problem",
+              "title": "39. Non-overlapping Intervals",
+              "difficulty": "Medium",
+              "summary": "Minimiza intervalos a remover ordenando vorazmente por tiempo de finalización."
+            },
+            {
+              "order": 3,
+              "id": "meeting-rooms-ii",
+              "kind": "problem",
+              "title": "40. Meeting Rooms II",
+              "difficulty": "Medium",
+              "summary": "Calcula el máximo de salas simultáneas mediante ordenamiento de eventos o Min-Heap de salidas."
+            }
+          ]
+        },
+        {
+          "order": 12,
+          "topicId": "dynamic-programming",
+          "title": "Dynamic Programming",
+          "summary": "Descompón subproblemas superpuestos con recurrencias Bottom-Up 1D, optimización de espacio y segmentación DP sobre cadenas.",
+          "prerequisites": [
+            "graphs-and-topological-sort",
+            "intervals-and-events"
+          ],
+          "tier": 6,
+          "youtubeVideos": [
+            {
+              "title": "Climbing Stairs - Dynamic Programming - Leetcode 70 - Python",
+              "url": "https://www.youtube.com/watch?v=Y0lT9Fck7qI",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Climbing Stairs en Python: transición de árbol de decisión a programación dinámica Bottom-Up O(1) espacio."
+            },
+            {
+              "title": "Coin Change - Dynamic Programming Bottom Up - Leetcode 322",
+              "url": "https://www.youtube.com/watch?v=H9bfqozjoqs",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Coin Change en Python formulando la tabla DP mínima para alcanzar el monto objetivo."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "climbing-stairs",
+              "kind": "problem",
+              "title": "41. Climbing Stairs",
+              "difficulty": "Easy",
+              "summary": "Calcula formas distintas de subir N escalones mediante recurrencia Fibonacci en O(1) espacio."
+            },
+            {
+              "order": 2,
+              "id": "coin-change",
+              "kind": "problem",
+              "title": "42. Coin Change",
+              "difficulty": "Medium",
+              "summary": "Halla el mínimo número de monedas para formar un monto aplicando DP Bottom-Up 1D."
+            },
+            {
+              "order": 3,
+              "id": "longest-increasing-subsequence",
+              "kind": "problem",
+              "title": "43. Longest Increasing Subsequence",
+              "difficulty": "Medium",
+              "summary": "Determina la subsecuencia estrictamente creciente más larga mediante DP o paciencia."
+            },
+            {
+              "order": 4,
+              "id": "word-break",
+              "kind": "problem",
+              "title": "44. Word Break",
+              "difficulty": "Medium",
+              "summary": "Verifica si una cadena puede segmentarse en palabras del diccionario usando DP sobre prefijos."
+            }
+          ]
+        }
       ]
     },
     {
@@ -211,6 +2366,553 @@
           "type": "capstone",
           "status": "pending",
           "evidenceNote": ""
+        }
+      ],
+      "modules": [
+        {
+          "order": 1,
+          "topicId": "sd-fundamentals-scale",
+          "title": "Fundamentos de Escala, Capacity Math y Consenso Distribuido",
+          "summary": "Domina cálculos back-of-the-envelope (QPS, ancho de banda), Ley de Little, tail latency en fan-out, PACELC y Consistent Hashing.",
+          "prerequisites": [],
+          "tier": 0,
+          "youtubeVideos": [
+            {
+              "title": "Consistent Hashing | Algorithms You Should Know #1",
+              "url": "https://www.youtube.com/watch?v=UF9Iqmg94tk",
+              "channel": "ByteByteGo",
+              "lang": "en",
+              "summary": "Consistent Hashing explicado visualmente: anillo hash, nodos virtuales y remapeo mínimo al escalar."
+            },
+            {
+              "title": "Consistent Hashing: Easy Explanation for System Design Interviews",
+              "url": "https://www.youtube.com/watch?v=vccwdhfqIrI",
+              "channel": "Hello Interview",
+              "lang": "en",
+              "summary": "Guía práctica de Consistent Hashing enfocada en entrevistas de System Design."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "sd-scale-q1",
+              "kind": "quiz",
+              "title": "1. What are the approximate average QPS, peak QPS, and peak ingress bandwidth?",
+              "difficulty": "Easy",
+              "summary": "Estima QPS promedio, QPS pico y ancho de banda de ingreso para mil millones de eventos diarios."
+            },
+            {
+              "order": 2,
+              "id": "sd-scale-q2",
+              "kind": "quiz",
+              "title": "2. Using Little's Law (L = λ × W), what happens at 2,300 QPS and why does p99 latency spike?",
+              "difficulty": "Medium",
+              "summary": "Diagnostica saturación de hilos y explosión de latencia p99 aplicando la Ley de Little (L = λ·W)."
+            },
+            {
+              "order": 3,
+              "id": "sd-scale-q3",
+              "kind": "quiz",
+              "title": "3. Approximately what fraction of cached keys are invalidated/remapped when the client list shrinks from 10 to 9 nodes, and how is this prevented?",
+              "difficulty": "Medium",
+              "summary": "Evalúa el porcentaje de llaves remapeadas cuando falla un nodo bajo hashing modular frente a consistente."
+            },
+            {
+              "order": 4,
+              "id": "sd-scale-q4",
+              "kind": "quiz",
+              "title": "4. What is the approximate probability that the overall user request experiences tail latency >= 80 ms?",
+              "difficulty": "Hard",
+              "summary": "Calcula la amplificación de tail latency en arquitecturas fan-out de 25 microservicios paralelos."
+            },
+            {
+              "order": 5,
+              "id": "sd-scale-q5",
+              "kind": "quiz",
+              "title": "5. Which TWO statements accurately reflect CAP/PACELC classifications in real systems?",
+              "difficulty": "Hard",
+              "summary": "Clasifica sistemas financieros y contadores sociales bajo el modelo de trade-offs CAP/PACELC."
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "topicId": "sd-storage-indexing",
+          "title": "Motores de Almacenamiento, Índices B+ Tree vs LSM-Tree, Sharding y Replicación",
+          "summary": "Compara B+ Tree vs LSM-Tree en escritura intensiva, Bloom Filters en SSTables, quorums Dynamo (W+R>N), tombstones y Read-Your-Own-Writes.",
+          "prerequisites": [
+            "sd-fundamentals-scale"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "B-tree vs B+ tree in Database Systems",
+              "url": "https://www.youtube.com/watch?v=UzHl2VzyZS4",
+              "channel": "Hussein Nasser",
+              "lang": "en",
+              "summary": "Análisis profundo de B-Tree vs B+ Tree y su impacto en lecturas por rango en bases de datos."
+            },
+            {
+              "title": "L07: LSM Trees vs B-Trees | Which Data Structure Powers NoSQL Databases?",
+              "url": "https://www.youtube.com/watch?v=Oq7NmwyYcak",
+              "channel": "Aarchi Gandhi",
+              "lang": "en",
+              "summary": "LSM-Trees frente a B-Trees: por qué motores NoSQL como Cassandra/RocksDB aceleran escrituras."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "sd-storage-q4",
+              "kind": "quiz",
+              "title": "1. How do Bloom Filters solve this at minimal RAM cost?",
+              "difficulty": "Easy",
+              "summary": "Explica cómo los Bloom Filters evitan lecturas innecesarias a disco en SSTables para llaves inexistentes."
+            },
+            {
+              "order": 2,
+              "id": "sd-storage-q1",
+              "kind": "quiz",
+              "title": "2. Why does an LSM-Tree engine (RocksDB/Cassandra/Bigtable) significantly outperform a traditional B+ Tree for this workload?",
+              "difficulty": "Medium",
+              "summary": "Analiza por qué motores LSM-Tree superan a B+ Tree en cargas intensivas de escritura secuencial."
+            },
+            {
+              "order": 3,
+              "id": "sd-storage-q2",
+              "kind": "quiz",
+              "title": "3. Which combination of write quorum (W) and read quorum (R) satisfies W + R > N while minimizing write latency?",
+              "difficulty": "Medium",
+              "summary": "Calcula quorums de lectura/escritura (W + R > N) en almacenamiento sin líder con N = 5 réplicas."
+            },
+            {
+              "order": 4,
+              "id": "sd-storage-q5",
+              "kind": "quiz",
+              "title": "4. Which TWO architectural fixes guarantee Read-Your-Own-Writes consistency without routing 100% of global reads to the Primary?",
+              "difficulty": "Medium",
+              "summary": "Garantiza consistencia Read-Your-Own-Writes sin perder escalabilidad de réplicas de lectura."
+            },
+            {
+              "order": 5,
+              "id": "sd-storage-q3",
+              "kind": "quiz",
+              "title": "5. What is the exact physical root cause of this degradation?",
+              "difficulty": "Hard",
+              "summary": "Diagnostica degradación de latencia por acumulación de tombstones al usar Cassandra como cola de tareas."
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "topicId": "sd-caching-cdn",
+          "title": "Arquitecturas de Caché Distribuido, Políticas de Evicción y CDN",
+          "summary": "Mitiga Cache Stampede, Cache Penetration y contaminación LRU en batch, eligiendo patrones Write-Behind y mecanismos de origen en CDN.",
+          "prerequisites": [
+            "sd-fundamentals-scale"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "Caching Pitfalls Every Developer Should Know",
+              "url": "https://www.youtube.com/watch?v=wh98s0XhMmQ",
+              "channel": "ByteByteGo",
+              "lang": "en",
+              "summary": "Errores críticos de caché distribuida: stampede, avalanchas y políticas de invalidación."
+            },
+            {
+              "title": "What Is A CDN? How Does It Work?",
+              "url": "https://www.youtube.com/watch?v=RI9np1LWzqw",
+              "channel": "ByteByteGo",
+              "lang": "en",
+              "summary": "Funcionamiento interno de un CDN, edge PoPs, cache hits y reducción de latencia global."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "sd-cache-q4",
+              "kind": "quiz",
+              "title": "1. Which caching write pattern fits best?",
+              "difficulty": "Easy",
+              "summary": "Elige la estrategia de escritura en caché adecuada para contadores de alta frecuencia con tolerancia acotada."
+            },
+            {
+              "order": 2,
+              "id": "sd-cache-q1",
+              "kind": "quiz",
+              "title": "2. What is this failure mode called, and which mechanism eliminates it without a single-point lock bottleneck?",
+              "difficulty": "Medium",
+              "summary": "Identifica fallas de Cache Stampede al expirar llaves virales y cómo mitigarlas sin punto único de falla."
+            },
+            {
+              "order": 3,
+              "id": "sd-cache-q2",
+              "kind": "quiz",
+              "title": "3. Which combination cleanly stops this Cache Penetration attack?",
+              "difficulty": "Medium",
+              "summary": "Combina Bloom Filters y caché negativa para detener ataques de Cache Penetration sobre la BD."
+            },
+            {
+              "order": 4,
+              "id": "sd-cache-q5",
+              "kind": "quiz",
+              "title": "4. Which TWO CDN mechanisms collapse origin load and keep responses fast during updates?",
+              "difficulty": "Medium",
+              "summary": "Selecciona mecanismos de CDN para colapsar solicitudes concurrentes al origen durante picos de publicación."
+            },
+            {
+              "order": 5,
+              "id": "sd-cache-q3",
+              "kind": "quiz",
+              "title": "5. Why does the widget hit rate plummet to near 0% after the batch job, and which eviction policy solves it?",
+              "difficulty": "Hard",
+              "summary": "Explica la contaminación de caché LRU durante escaneos batch y cómo políticas como W-TinyLFU la previenen."
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "topicId": "sd-messaging-streaming",
+          "title": "Colas de Mensajes, Streaming Distribuido (Kafka), CDC y Semántica de Entrega",
+          "summary": "Elimina dual-writes con Transactional Outbox + CDC, dimensiona particiones e ISR en Kafka, evita poison pills y preserva orden por llave.",
+          "prerequisites": [
+            "sd-storage-indexing"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "System Design: Apache Kafka In 3 Minutes",
+              "url": "https://www.youtube.com/watch?v=HZklgPkboro",
+              "channel": "ByteByteGo",
+              "lang": "en",
+              "summary": "Arquitectura de Apache Kafka en 3 minutos: topics, particiones, logs inmutables y consumer groups."
+            },
+            {
+              "title": "🧠 System Design Fundamentals 16 ✅ Transactional Outbox Design Pattern Explained | Prevent Event Loss",
+              "url": "https://www.youtube.com/watch?v=0elWkIeODfM",
+              "channel": "InterviewWithBunny",
+              "lang": "en",
+              "summary": "Patrón Transactional Outbox explicado para evitar pérdida de eventos entre BD y broker."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "sd-msg-q4",
+              "kind": "quiz",
+              "title": "1. Why is a Log-based broker (Kafka/Pulsar) preferred over a traditional Push/Delete queue (RabbitMQ/SQS)?",
+              "difficulty": "Easy",
+              "summary": "Justifica el uso de brokers basados en log inmutable frente a colas push cuando hay múltiples consumidores."
+            },
+            {
+              "order": 2,
+              "id": "sd-msg-q1",
+              "kind": "quiz",
+              "title": "2. What is the canonical pattern to eliminate this Dual-Write inconsistency without slow distributed 2PC?",
+              "difficulty": "Medium",
+              "summary": "Resuelve inconsistencias de escritura dual entre PostgreSQL y Kafka mediante Transactional Outbox + CDC."
+            },
+            {
+              "order": 3,
+              "id": "sd-msg-q2",
+              "kind": "quiz",
+              "title": "3. How many worker pods actively consume partitions, and what happens to writes if 2 of the 3 brokers holding Partition 4 go down?",
+              "difficulty": "Medium",
+              "summary": "Calcula consumidores activos frente a particiones y comportamiento ante caída de brokers con acks=all."
+            },
+            {
+              "order": 4,
+              "id": "sd-msg-q5",
+              "kind": "quiz",
+              "title": "4. Which TWO design choices preserve per-account ordering without sacrificing horizontal scale or end-to-end correctness?",
+              "difficulty": "Medium",
+              "summary": "Preserva el orden estricto por account_id sin sacrificar el paralelismo horizontal en streaming."
+            },
+            {
+              "order": 5,
+              "id": "sd-msg-q3",
+              "kind": "quiz",
+              "title": "5. What cascading failure occurs after 6 minutes?",
+              "difficulty": "Hard",
+              "summary": "Analiza el bloqueo de partición por mensajes poison pill y el rol de Dead-Letter Queues."
+            }
+          ]
+        },
+        {
+          "order": 5,
+          "topicId": "sd-data-lakehouse",
+          "title": "Data Lakehouse, Arquitectura Medallion y Formatos Abiertos (Iceberg / Delta)",
+          "summary": "Optimiza I/O con Apache Iceberg y Parquet, elige Merge-on-Read para CDC, evita sobre-particionado y protege snapshots para Time Travel.",
+          "prerequisites": [
+            "sd-storage-indexing",
+            "sd-messaging-streaming"
+          ],
+          "tier": 3,
+          "youtubeVideos": [
+            {
+              "title": "Apache Iceberg Explained in 10 Minutes",
+              "url": "https://www.youtube.com/watch?v=w0AbqT3-7dw",
+              "channel": "IT k Funde",
+              "lang": "en",
+              "summary": "Apache Iceberg explicado: metadatos en capas, evolución de esquema y transacciones ACID sobre object storage."
+            },
+            {
+              "title": "Apache Iceberg Vs. Delta Lake: The Full Breakdown for 2026",
+              "url": "https://www.youtube.com/watch?v=bxsgKvkyc7Y",
+              "channel": "The Data and AI Guy",
+              "lang": "en",
+              "summary": "Comparativa arquitectónica entre Apache Iceberg y Delta Lake en Lakehouses modernos."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "sd-lake-q4",
+              "kind": "quiz",
+              "title": "1. Why does strict Bronze immutability allow complete recovery?",
+              "difficulty": "Easy",
+              "summary": "Explica cómo la inmutabilidad estricta en la capa Bronze permite reprocesar fallos lógicos en Silver."
+            },
+            {
+              "order": 2,
+              "id": "sd-lake-q1",
+              "kind": "quiz",
+              "title": "2. How do Iceberg + Parquet minimize network I/O on Object Storage?",
+              "difficulty": "Medium",
+              "summary": "Detalla cómo Iceberg y Parquet minimizan I/O combinando pruning de particiones, row groups y columnas."
+            },
+            {
+              "order": 3,
+              "id": "sd-lake-q3",
+              "kind": "quiz",
+              "title": "3. What caused this failure and how should the physical layout be redesigned?",
+              "difficulty": "Medium",
+              "summary": "Diagnostica explosión de archivos pequeños y overhead de metadatos por sobre-particionado de alta cardinalidad."
+            },
+            {
+              "order": 4,
+              "id": "sd-lake-q2",
+              "kind": "quiz",
+              "title": "4. Why should you configure Merge-on-Read (MoR) for streaming writes paired with periodic async compaction rather than pure Copy-on-Write (CoW)?",
+              "difficulty": "Hard",
+              "summary": "Evalúa Merge-on-Read vs Copy-on-Write para escrituras CDC frecuentes combinadas con compactación."
+            },
+            {
+              "order": 5,
+              "id": "sd-lake-q5",
+              "kind": "quiz",
+              "title": "5. Which TWO production issues result from 0-hour retention, and what is the proper fix?",
+              "difficulty": "Hard",
+              "summary": "Analiza los riesgos de retención cero en VACUUM/expire_snapshots sobre lectores concurrentes y Time Travel."
+            }
+          ]
+        },
+        {
+          "order": 6,
+          "topicId": "sd-distributed-compute",
+          "title": "Cómputo Distribuido: Spark Internals, Shuffle, Skew y Streaming State",
+          "summary": "Identifica Stage boundaries en Spark, elimina shuffles con Broadcast Hash Join, resuelve Data Skew, evita UDFs lentas y comprende Chandy-Lamport en Flink.",
+          "prerequisites": [
+            "sd-data-lakehouse"
+          ],
+          "tier": 4,
+          "youtubeVideos": [
+            {
+              "title": "#9 Secret Behind Spark Shuffle | Deep Dive into Shuffle Internals in one Shot | From Zero to Hero",
+              "url": "https://www.youtube.com/watch?v=8x6h0pe6mQc",
+              "channel": "OneStop Insightful Tech Log",
+              "lang": "en",
+              "summary": "Anatomía interna del Shuffle en Apache Spark: etapas map/reduce, spill a disco y cuellos de botella."
+            },
+            {
+              "title": "Spark + Iceberg in 1 Hour - Memory Tuning, Joins, Partition - Week 3 Day 1 - DataExpert.io Boot Camp",
+              "url": "https://www.youtube.com/watch?v=3R-SLYK-P_0",
+              "channel": "DataExpert",
+              "lang": "en",
+              "summary": "Tuning de memoria, joins y particionamiento combinando Apache Spark e Iceberg a escala."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "sd-comp-q4",
+              "kind": "quiz",
+              "title": "1. How many Spark Stages are created and why?",
+              "difficulty": "Easy",
+              "summary": "Cuenta cuántas etapas (Stages) genera un pipeline Spark compuesto únicamente por transformaciones Narrow."
+            },
+            {
+              "order": 2,
+              "id": "sd-comp-q1",
+              "kind": "quiz",
+              "title": "2. How does Broadcast Hash Join eliminate the 4 TB network shuffle?",
+              "difficulty": "Medium",
+              "summary": "Explica cómo Broadcast Hash Join elimina shuffles de terabytes al cruzar hechos contra dimensiones pequeñas."
+            },
+            {
+              "order": 3,
+              "id": "sd-comp-q3",
+              "kind": "quiz",
+              "title": "3. What two severe penalties does the Python UDF trigger?",
+              "difficulty": "Medium",
+              "summary": "Identifica los costos de serialización y pérdida de optimización Catalyst al usar UDFs Python en PySpark."
+            },
+            {
+              "order": 4,
+              "id": "sd-comp-q2",
+              "kind": "quiz",
+              "title": "4. Which combination resolves this Data Skew straggler cleanly?",
+              "difficulty": "Hard",
+              "summary": "Combina salting de llaves y AQE para mitigar stragglers y OOM por Data Skew en joins distribuidos."
+            },
+            {
+              "order": 5,
+              "id": "sd-comp-q5",
+              "kind": "quiz",
+              "title": "5. Which TWO statements accurately describe Flink's Chandy-Lamport checkpointing?",
+              "difficulty": "Hard",
+              "summary": "Evalúa el mecanismo de barreras de checkpoint Chandy-Lamport en streaming con estado de Apache Flink."
+            }
+          ]
+        },
+        {
+          "order": 7,
+          "topicId": "sd-reliability-observability",
+          "title": "Confiabilidad, Rate Limiting, Circuit Breakers y Observabilidad (SLO/OTel)",
+          "summary": "Diseña Rate Limiters atómicos en Redis Lua, Circuit Breakers y Bulkheads, Error Budgets/Burn Rate y protege Prometheus de alta cardinalidad.",
+          "prerequisites": [
+            "sd-caching-cdn",
+            "sd-storage-indexing"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "Rate Limiter System Design: Token Bucket, Leaky Bucket, Scaling",
+              "url": "https://www.youtube.com/watch?v=YXkOdWBwqaA",
+              "channel": "ByteByteGo",
+              "lang": "en",
+              "summary": "Diseño de Rate Limiter distribuido: Token Bucket, Leaky Bucket y escalamiento en Redis."
+            },
+            {
+              "title": "SLA, SLO, SLI, RPO and RTO Explained: Error Budgets and Burn Rate | Episode 52 · Module 8",
+              "url": "https://www.youtube.com/watch?v=jzKFYtHRWvo",
+              "channel": "Code Silica",
+              "lang": "en",
+              "summary": "SLI, SLO, Error Budgets y Burn Rate explicados para alertas SRE accionables."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "sd-rel-q4",
+              "kind": "quiz",
+              "title": "1. Which two resilience patterns prevent Checkout from exhausting all worker threads?",
+              "difficulty": "Easy",
+              "summary": "Aplica timeouts acotados, Circuit Breakers y Bulkheads para aislar fallos lentos en cascada."
+            },
+            {
+              "order": 2,
+              "id": "sd-rel-q1",
+              "kind": "quiz",
+              "title": "2. What is the current Error Budget Burn Rate, and why do SRE teams use multi-window burn-rate alerts instead of CPU > 80%?",
+              "difficulty": "Medium",
+              "summary": "Calcula el Burn Rate del Error Budget y justifica alertas multi-ventana para evitar fatiga operativa."
+            },
+            {
+              "order": 3,
+              "id": "sd-rel-q2",
+              "kind": "quiz",
+              "title": "3. Why does this fail under concurrent bursts, and what is the production fix?",
+              "difficulty": "Medium",
+              "summary": "Detecta condiciones de carrera en Rate Limiters sobre Redis y las corrige con atomicidad Lua."
+            },
+            {
+              "order": 4,
+              "id": "sd-rel-q5",
+              "kind": "quiz",
+              "title": "4. Which TWO statements explain why this causes a prolonged outage and how to fix Kubernetes health probes?",
+              "difficulty": "Medium",
+              "summary": "Analiza por qué acoplar livenessProbes a bases de datos externas provoca reinicios en cascada."
+            },
+            {
+              "order": 5,
+              "id": "sd-rel-q3",
+              "kind": "quiz",
+              "title": "5. What happens to the Prometheus TSDB within hours and where do high-cardinality IDs belong?",
+              "difficulty": "Hard",
+              "summary": "Explica la explosión de cardinalidad en TSDB de Prometheus al usar UUIDs como etiquetas de métricas."
+            }
+          ]
+        },
+        {
+          "order": 8,
+          "topicId": "sd-case-studies",
+          "title": "Casos de Estudio End-to-End: Streaming Ad-Clicks, Rate Limiter, Lakehouse CDC y Ledger",
+          "summary": "Integra patrones end-to-end en 4 arquitecturas reales: Ad-Click hot-keys, URL Shortener (Base62 + HTTP 302), Payment Ledger y Lakehouse CDC.",
+          "prerequisites": [
+            "sd-distributed-compute",
+            "sd-reliability-observability"
+          ],
+          "tier": 5,
+          "youtubeVideos": [
+            {
+              "title": "System Design Interview: Designing a URL Shortener (like Bitly) | Step-by-Step Guide",
+              "url": "https://www.youtube.com/watch?v=6-35QC8PvqM",
+              "channel": "The Code Architect",
+              "lang": "en",
+              "summary": "Diseño paso a paso de un acortador de URLs: capacidad, Base62, caché y redirecciones."
+            },
+            {
+              "title": "System Design: Design YouTube",
+              "url": "https://www.youtube.com/watch?v=jWRW2xGMqSw",
+              "channel": "ByteByteGo",
+              "lang": "en",
+              "summary": "Arquitectura completa de YouTube combinando CDN, blob storage, colas y sharding de metadatos."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "sd-case-q2",
+              "kind": "quiz",
+              "title": "1. How many unique URLs does Base62^7 support, and how should IDs be generated?",
+              "difficulty": "Medium",
+              "summary": "Calcula capacidad de URLs con Base62^7 y elige estrategias sin colisiones para generación distribuida de IDs."
+            },
+            {
+              "order": 2,
+              "id": "sd-case-q3",
+              "kind": "quiz",
+              "title": "2. Why must the redirect endpoint return HTTP `302 Found` (or `307`) instead of `301 Moved Permanently`?",
+              "difficulty": "Medium",
+              "summary": "Justifica códigos HTTP 302/307 frente a 301 cuando un acortador requiere analítica y edición de destinos."
+            },
+            {
+              "order": 3,
+              "id": "sd-case-q5",
+              "kind": "quiz",
+              "title": "3. Which TWO design elements ensure both low-latency streaming visibility and 100% financial billing accuracy?",
+              "difficulty": "Medium",
+              "summary": "Integra CDC streaming con Lakehouse ACID para lograr frescura menor a 2 minutos y exactitud auditable."
+            },
+            {
+              "order": 4,
+              "id": "sd-case-q1",
+              "kind": "quiz",
+              "title": "4. Which architectural pattern resolves this celebrity hot-key bottleneck end-to-end?",
+              "difficulty": "Hard",
+              "summary": "Resuelve cuellos de botella por hot-keys en agregación de clics de 1M eventos/seg mediante pre-agregación."
+            },
+            {
+              "order": 5,
+              "id": "sd-case-q4",
+              "kind": "quiz",
+              "title": "5. Which two practices prevent deadlocks and guarantee exact monetary reconciliation?",
+              "difficulty": "Hard",
+              "summary": "Previene deadlocks en transferencias concurrentes mediante ordenamiento canónico de bloqueos y doble partida."
+            }
+          ]
         }
       ]
     },
@@ -267,6 +2969,552 @@
           "type": "capstone",
           "status": "pending",
           "evidenceNote": ""
+        }
+      ],
+      "modules": [
+        {
+          "order": 1,
+          "topicId": "gcp-pde-ingestion-pubsub-datastream",
+          "title": "Ingesta en Streaming y CDC: Cloud Pub/Sub, Datastream y Storage Transfer",
+          "summary": "Diseña ingesta streaming y CDC en GCP eligiendo Pub/Sub BigQuery Subscriptions, Datastream WAL/retention, Transfer Appliance y Claim Check.",
+          "prerequisites": [],
+          "tier": 0,
+          "youtubeVideos": [
+            {
+              "title": "Introduction to Datastream for BigQuery",
+              "url": "https://www.youtube.com/watch?v=vMo6Zgkvt40",
+              "channel": "Google Cloud Tech",
+              "lang": "en",
+              "summary": "Introducción oficial a Cloud Datastream para replicación CDC serverless hacia BigQuery."
+            },
+            {
+              "title": "Arquitectura de Streaming en GCP: PubSub a BigQuery con Dataflow",
+              "url": "https://www.youtube.com/watch?v=ydMijXHKNV0",
+              "channel": "Google Cloud con Eduardo",
+              "lang": "es",
+              "summary": "Arquitectura de streaming en Google Cloud conectando Pub/Sub y Dataflow hacia BigQuery."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "gcp-pde-ing-q5",
+              "kind": "quiz",
+              "title": "1. Which TWO steps implement the standard Claim Check pattern safely within Pub/Sub limits?",
+              "difficulty": "Easy",
+              "summary": "Implementa el patrón Claim Check usando GCS y Pub/Sub para payloads que exceden el límite de mensaje."
+            },
+            {
+              "order": 2,
+              "id": "gcp-pde-ing-q1",
+              "kind": "quiz",
+              "title": "2. Which ingestion architecture meets these requirements at the lowest compute cost and ops overhead?",
+              "difficulty": "Medium",
+              "summary": "Elige la ruta de menor costo operativo para ingestar 40k eventos/seg desde Pub/Sub hacia BigQuery."
+            },
+            {
+              "order": 3,
+              "id": "gcp-pde-ing-q3",
+              "kind": "quiz",
+              "title": "3. What is the estimated network transfer time, and which GCP migration option meets the 30-day deadline?",
+              "difficulty": "Medium",
+              "summary": "Calcula el tiempo de transferencia WAN para 150 TB y selecciona el servicio físico de migración adecuado."
+            },
+            {
+              "order": 4,
+              "id": "gcp-pde-ing-q4",
+              "kind": "quiz",
+              "title": "4. What happens to subsequent valid events for that `account_id`, and what is the proper Pub/Sub configuration?",
+              "difficulty": "Medium",
+              "summary": "Diagnostica bloqueo de claves ordenadas en Pub/Sub ante mensajes malformados y su manejo con DLQ."
+            },
+            {
+              "order": 5,
+              "id": "gcp-pde-ing-q2",
+              "kind": "quiz",
+              "title": "5. What caused the primary OLTP outage and how do you prevent it?",
+              "difficulty": "Hard",
+              "summary": "Previene saturación de WAL en PostgreSQL primario causada por replicación pausada en Datastream."
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "topicId": "gcp-pde-bigquery-internals",
+          "title": "BigQuery Internals: Dremel, Capacitor, Particionado, Clustering y Slots",
+          "summary": "Optimiza BigQuery dominando particionado diario + clustering (4 cols), Physical Billing, BI Engine, Storage Read API y detección de skew en JOINs.",
+          "prerequisites": [
+            "gcp-pde-ingestion-pubsub-datastream"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "BigQuery Architecture Explained | GCP Data Engineer | Google Cloud Tutorial",
+              "url": "https://www.youtube.com/watch?v=lp8EUbk_PRM",
+              "channel": "GeekCoders",
+              "lang": "en",
+              "summary": "Arquitectura interna de BigQuery (Dremel, Colossus, Capacitor) para ingenieros de datos GCP."
+            },
+            {
+              "title": "BigQuery Tutorial: Serverless Data Warehouse Explained | GCP Analytics for Beginners",
+              "url": "https://www.youtube.com/watch?v=fk7qfkCau3o",
+              "channel": "CodeLucky",
+              "lang": "en",
+              "summary": "Fundamentos del almacén de datos serverless BigQuery: almacenamiento columnar y separación de cómputo."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "gcp-pde-bq-q5",
+              "kind": "quiz",
+              "title": "1. Which TWO practices optimize BigQuery reads and queries?",
+              "difficulty": "Easy",
+              "summary": "Optimiza lecturas masivas de BigQuery hacia Spark mediante Storage Read API y poda de columnas."
+            },
+            {
+              "order": 2,
+              "id": "gcp-pde-bq-q2",
+              "kind": "quiz",
+              "title": "2. How can you cut storage costs by >60% without deleting data or changing any SQL?",
+              "difficulty": "Medium",
+              "summary": "Reduce costos de almacenamiento en tablas compresibles evaluando el modelo de facturación Physical Bytes."
+            },
+            {
+              "order": 3,
+              "id": "gcp-pde-bq-q3",
+              "kind": "quiz",
+              "title": "3. Which BigQuery capability delivers sub-second acceleration transparently?",
+              "difficulty": "Medium",
+              "summary": "Acelera tableros Looker Studio concurrentes en BigQuery de forma transparente mediante BI Engine."
+            },
+            {
+              "order": 4,
+              "id": "gcp-pde-bq-q1",
+              "kind": "quiz",
+              "title": "4. Which physical design minimizes scanned bytes and avoids partition explosion?",
+              "difficulty": "Hard",
+              "summary": "Diseña particionado diario y clustering multi-columna evitando exceder el límite de particiones."
+            },
+            {
+              "order": 5,
+              "id": "gcp-pde-bq-q4",
+              "kind": "quiz",
+              "title": "5. What is the diagnosis and fastest SQL fix?",
+              "difficulty": "Hard",
+              "summary": "Diagnostica Data Skew en Execution Details de BigQuery comparando Avg vs Max Slot Time."
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "topicId": "gcp-pde-dataflow-beam",
+          "title": "Cloud Dataflow & Apache Beam: Watermarks, Ventanas, Triggers y Streaming Engine",
+          "summary": "Domina Apache Beam / Dataflow: ventanas fijas con early/late triggers, Combine.perKey anti-OOM, Dead-Letter TupleTags, Splittable DoFn y Drain.",
+          "prerequisites": [
+            "gcp-pde-ingestion-pubsub-datastream"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "Google Cloud Dataflow Tutorial: Apache Beam, Streaming + Live Demo (Pub/Sub → BigQuery) By Shubham",
+              "url": "https://www.youtube.com/watch?v=DnkmsmW72Ok",
+              "channel": "The Analyst Mind",
+              "lang": "en",
+              "summary": "Tutorial de Google Cloud Dataflow y Apache Beam con demo streaming de Pub/Sub a BigQuery."
+            },
+            {
+              "title": "GCP Dataflow + Pub/Sub + BigQuery | Streaming Weather Data Hands-On Tutorial (Part 1)",
+              "url": "https://www.youtube.com/watch?v=j9rUZSrl2XU",
+              "channel": "Latest Technologies",
+              "lang": "en",
+              "summary": "Pipeline práctico en streaming combinando Pub/Sub, Dataflow y BigQuery en Google Cloud."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "gcp-pde-df-q4",
+              "kind": "quiz",
+              "title": "1. Why did Dataflow fail to scale across 50 workers, and how do you break the bottleneck?",
+              "difficulty": "Easy",
+              "summary": "Identifica cuellos de botella sin fusión/desbalanceo en DoFns y cómo escalar lectura paralela con SDF."
+            },
+            {
+              "order": 2,
+              "id": "gcp-pde-df-q1",
+              "kind": "quiz",
+              "title": "2. Which Apache Beam windowing & trigger configuration satisfies these requirements?",
+              "difficulty": "Medium",
+              "summary": "Configura ventanas fijas, allowed lateness y triggers acumulativos para eventos móviles tardíos."
+            },
+            {
+              "order": 3,
+              "id": "gcp-pde-df-q3",
+              "kind": "quiz",
+              "title": "3. What happens in Dataflow Streaming when a `DoFn` raises an unhandled exception?",
+              "difficulty": "Medium",
+              "summary": "Previene reintentos infinitos de Pub/Sub implementando salidas secundarias Dead-Letter con TupleTag."
+            },
+            {
+              "order": 4,
+              "id": "gcp-pde-df-q5",
+              "kind": "quiz",
+              "title": "4. Which TWO operational practices apply?",
+              "difficulty": "Medium",
+              "summary": "Aplica actualización in-place y Drain en despliegues CI/CD de Dataflow Streaming sin perder ventanas."
+            },
+            {
+              "order": 5,
+              "id": "gcp-pde-df-q2",
+              "kind": "quiz",
+              "title": "5. Which Beam refactor fixes the OOM and hot-key bottleneck?",
+              "difficulty": "Hard",
+              "summary": "Refactoriza GroupByKey hacia Combine.perKey con hot-key fanout para evitar OOM en Dataflow."
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "topicId": "gcp-pde-dataproc-spark",
+          "title": "Cloud Dataproc & Spark en GCP: Serverless, Efímeros, GCS Connector y Spot VMs",
+          "summary": "Moderniza cargas Spark en GCP con Dataproc Serverless, Enhanced Flexibility Mode para Spot VMs, GCS Connector (`gs://`) y optimización de archivos.",
+          "prerequisites": [
+            "gcp-pde-bigquery-internals"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "Google Cloud Dataproc Tutorial for Beginners | Managed Spark, Serverless, Clusters & GKE",
+              "url": "https://www.youtube.com/watch?v=e4QEvyyN9aM",
+              "channel": "TechTrapture",
+              "lang": "en",
+              "summary": "Guía completa de Cloud Dataproc: clusters efímeros, Dataproc Serverless y ejecución de Spark."
+            },
+            {
+              "title": "Data Processing Services in Google Cloud: A Complete Guide",
+              "url": "https://www.youtube.com/watch?v=6PKg8iP_OUE",
+              "channel": "TechTrapture",
+              "lang": "en",
+              "summary": "Comparativa de servicios de procesamiento de datos en GCP: Dataproc vs Dataflow vs BigQuery."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "gcp-pde-dp-q3",
+              "kind": "quiz",
+              "title": "1. What happens to `/data/silver/sales`, and what is the required path prefix?",
+              "difficulty": "Easy",
+              "summary": "Evita pérdida de datos al usar clusters efímeros escribiendo directamente en GCS (`gs://`) en vez de HDFS."
+            },
+            {
+              "order": 2,
+              "id": "gcp-pde-dp-q1",
+              "kind": "quiz",
+              "title": "2. Which architectural modernization reduces compute & storage cost by >80% with least ops?",
+              "difficulty": "Medium",
+              "summary": "Migra cargas Hadoop fijas a clusters efímeros/Dataproc Serverless para reducir costos drásticamente."
+            },
+            {
+              "order": 3,
+              "id": "gcp-pde-dp-q4",
+              "kind": "quiz",
+              "title": "3. How should secure access be enabled?",
+              "difficulty": "Medium",
+              "summary": "Habilita inspección segura de Spark History UI en clusters privados sin asignar IPs públicas."
+            },
+            {
+              "order": 4,
+              "id": "gcp-pde-dp-q5",
+              "kind": "quiz",
+              "title": "4. Which TWO tuning actions resolve the slow GCS commit and small-files problem?",
+              "difficulty": "Medium",
+              "summary": "Optimiza escritura Spark sobre GCS mitigando el problema de archivos pequeños y commits lentos."
+            },
+            {
+              "order": 5,
+              "id": "gcp-pde-dp-q2",
+              "kind": "quiz",
+              "title": "5. Which Dataproc feature prevents Spot VM preemption from losing completed shuffle data?",
+              "difficulty": "Hard",
+              "summary": "Activa Enhanced Flexibility Mode (EFM) para evitar pérdida de shuffle ante expulsión de Spot VMs."
+            }
+          ]
+        },
+        {
+          "order": 5,
+          "topicId": "gcp-pde-orchestration-dataform-composer",
+          "title": "Orquestación ELT y Workflows: Dataform (SQLX) vs Cloud Composer vs Workflows",
+          "summary": "Orquesta ELT declarativo en BigQuery con Dataform SQLX (`partitionFilter`, assertions) y Airflow 2 en Cloud Composer (Deferrable Operators, `ds`).",
+          "prerequisites": [
+            "gcp-pde-bigquery-internals",
+            "gcp-pde-dataproc-spark"
+          ],
+          "tier": 3,
+          "youtubeVideos": [
+            {
+              "title": "Getting Started with Dataform in Google Cloud",
+              "url": "https://www.youtube.com/watch?v=1KncpyBNBEc",
+              "channel": "Nodematic Tutorials",
+              "lang": "en",
+              "summary": "Primeros pasos con Dataform en Google Cloud para modelado SQLX y pruebas en BigQuery."
+            },
+            {
+              "title": "Introducción a Cloud Composer (Curso GCP #11)",
+              "url": "https://www.youtube.com/watch?v=lJQoN-YNdr0",
+              "channel": "Aprender Big Data",
+              "lang": "es",
+              "summary": "Introducción a Cloud Composer (Apache Airflow gestionado) para orquestar pipelines en GCP."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "gcp-pde-orch-q5",
+              "kind": "quiz",
+              "title": "1. Which TWO rules must every production Airflow/Composer DAG follow?",
+              "difficulty": "Easy",
+              "summary": "Aplica idempotencia por fecha lógica (`ds`) y evita consultas pesadas en nivel superior de DAGs."
+            },
+            {
+              "order": 2,
+              "id": "gcp-pde-orch-q1",
+              "kind": "quiz",
+              "title": "2. Which native GCP service eliminates the $550/month Composer overhead while preserving Git CI/CD, DAG lineage, and data quality assertions?",
+              "difficulty": "Medium",
+              "summary": "Sustituye orquestación pesada por Dataform SQLX para transformaciones y aserciones nativas en BigQuery."
+            },
+            {
+              "order": 3,
+              "id": "gcp-pde-orch-q3",
+              "kind": "quiz",
+              "title": "3. Why did this break the Composer Scheduler, and what is the fix?",
+              "difficulty": "Medium",
+              "summary": "Diagnostica timeouts de DagBag en Cloud Composer causados por cómputo en tiempo de parseo del DAG."
+            },
+            {
+              "order": 4,
+              "id": "gcp-pde-orch-q4",
+              "kind": "quiz",
+              "title": "4. How do you eliminate sensor worker starvation in Airflow 2 / Composer?",
+              "difficulty": "Medium",
+              "summary": "Elimina saturación de workers en sensores largos adoptando Deferrable Operators en Airflow 2."
+            },
+            {
+              "order": 5,
+              "id": "gcp-pde-orch-q2",
+              "kind": "quiz",
+              "title": "5. Why is BigQuery scanning all 25 TB of the target table during `MERGE`, and what Dataform config fixes it?",
+              "difficulty": "Hard",
+              "summary": "Añade filtro estático de partición en cláusula `on` de MERGE incremental Dataform para evitar full scans."
+            }
+          ]
+        },
+        {
+          "order": 6,
+          "topicId": "gcp-pde-storage-databases",
+          "title": "Selección de Almacenamiento y Bases de Datos: GCS, Spanner, Bigtable, AlloyDB y Firestore",
+          "summary": "Elige almacenamiento y BD en GCP: diseño anti-hotspot en Bigtable, Cloud Spanner (TrueTime, interleaved, bit-reversed PKs) y GCS Archive.",
+          "prerequisites": [
+            "gcp-pde-dataflow-beam"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "GCP Database Options Explained | Cloud SQL, Spanner, Firestore, Bigtable & BigQuery (Part 15)",
+              "url": "https://www.youtube.com/watch?v=8V_9BP2X1_E",
+              "channel": "3 Byte",
+              "lang": "en",
+              "summary": "Guía de selección de bases de datos GCP: Cloud SQL, Cloud Spanner, Firestore, Bigtable y BigQuery."
+            },
+            {
+              "title": "How does Bigtable work?",
+              "url": "https://www.youtube.com/watch?v=EvoGRcMvVYw",
+              "channel": "Google Cloud Tech",
+              "lang": "en",
+              "summary": "Funcionamiento interno de Cloud Bigtable y principios clave de diseño de Row Keys."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "gcp-pde-stor-q4",
+              "kind": "quiz",
+              "title": "1. Which Bigtable capability isolates heavy batch reads from live production traffic?",
+              "difficulty": "Easy",
+              "summary": "Aísla lecturas batch analíticas del tráfico online de baja latencia mediante perfiles de App en Bigtable."
+            },
+            {
+              "order": 2,
+              "id": "gcp-pde-stor-q2",
+              "kind": "quiz",
+              "title": "2. Which GCP database service is purpose-built for this workload?",
+              "difficulty": "Medium",
+              "summary": "Selecciona Cloud Spanner para consistencia ACID global, joins SQL y escalamiento horizontal masivo."
+            },
+            {
+              "order": 3,
+              "id": "gcp-pde-stor-q3",
+              "kind": "quiz",
+              "title": "3. Why does their GCP bill spike dramatically compared to `Standard`?",
+              "difficulty": "Medium",
+              "summary": "Evalúa penalizaciones por borrado temprano en clases Archive/Coldline de Cloud Storage."
+            },
+            {
+              "order": 4,
+              "id": "gcp-pde-stor-q5",
+              "kind": "quiz",
+              "title": "4. Which TWO Spanner schema techniques achieve both goals?",
+              "difficulty": "Medium",
+              "summary": "Combina tablas intercaladas y llaves bit-reversed/UUIDv4 en Spanner para localidad sin hotspots."
+            },
+            {
+              "order": 5,
+              "id": "gcp-pde-stor-q1",
+              "kind": "quiz",
+              "title": "5. What caused the hotspot and which row key redesign fixes it?",
+              "difficulty": "Hard",
+              "summary": "Rediseña Row Keys de Bigtable evitando prefijos monotónicos que saturan un único nodo SSD."
+            }
+          ]
+        },
+        {
+          "order": 7,
+          "topicId": "gcp-pde-governance-security",
+          "title": "Gobernanza, Seguridad y Privacidad: IAM, VPC-SC, CMEK, DLP y Dataplex",
+          "summary": "Aplica seguridad Zero-Trust en GCP: VPC Service Controls, Cloud DLP determinista, Policy Tags/CLS, CMEK y Workload Identity Federation.",
+          "prerequisites": [
+            "gcp-pde-orchestration-dataform-composer",
+            "gcp-pde-storage-databases"
+          ],
+          "tier": 4,
+          "youtubeVideos": [
+            {
+              "title": "How to secure your cloud with VPC Service Controls",
+              "url": "https://www.youtube.com/watch?v=5lcrA3sANHk",
+              "channel": "Google Cloud Tech",
+              "lang": "en",
+              "summary": "Cómo prevenir exfiltración de datos en GCP mediante perímetros con VPC Service Controls."
+            },
+            {
+              "title": "How to build a data pipeline with Google Cloud",
+              "url": "https://www.youtube.com/watch?v=yVUXvabnMRU",
+              "channel": "Google Cloud Tech",
+              "lang": "en",
+              "summary": "Arquitectura de pipelines de datos gobernados y seguros en Google Cloud Platform."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "gcp-pde-gov-q4",
+              "kind": "quiz",
+              "title": "1. Which encryption option is required?",
+              "difficulty": "Easy",
+              "summary": "Elige CMEK para mantener control de revocación inmediata de cifrado sobre datos en BigQuery y GCS."
+            },
+            {
+              "order": 2,
+              "id": "gcp-pde-gov-q2",
+              "kind": "quiz",
+              "title": "2. Which Cloud DLP de-identification transformation meets this requirement?",
+              "difficulty": "Medium",
+              "summary": "Aplica tokenización determinista con Cloud DLP para permitir joins analíticos sin exponer PII."
+            },
+            {
+              "order": 3,
+              "id": "gcp-pde-gov-q3",
+              "kind": "quiz",
+              "title": "3. Which BigQuery governance feature delivers this behavior without duplicating tables?",
+              "difficulty": "Medium",
+              "summary": "Implementa Policy Tags / Column-Level Security y enmascaramiento dinámico sin duplicar tablas."
+            },
+            {
+              "order": 4,
+              "id": "gcp-pde-gov-q5",
+              "kind": "quiz",
+              "title": "4. Which TWO IAM practices eliminate static credential leak risks and over-privileged pipelines?",
+              "difficulty": "Medium",
+              "summary": "Elimina llaves JSON estáticas en CI/CD usando Workload Identity Federation y mínimo privilegio."
+            },
+            {
+              "order": 5,
+              "id": "gcp-pde-gov-q1",
+              "kind": "quiz",
+              "title": "5. Which GCP security control enforces this exfiltration boundary?",
+              "difficulty": "Hard",
+              "summary": "Configura perímetros VPC Service Controls para bloquear exfiltración incluso con credenciales válidas."
+            }
+          ]
+        },
+        {
+          "order": 8,
+          "topicId": "gcp-pde-ml-vertex-exam",
+          "title": "ML en Producción, BigQuery ML, Vertex AI Feature Store y Decision Playbook PDE",
+          "summary": "Despliega ML en producción con BigQuery ML (`ARIMA_PLUS`, `TRANSFORM`, `ML.EXPLAIN_PREDICT`), Vertex AI Feature Store y Batch Prediction.",
+          "prerequisites": [
+            "gcp-pde-governance-security"
+          ],
+          "tier": 5,
+          "youtubeVideos": [
+            {
+              "title": "BigQuery ML in a minute",
+              "url": "https://www.youtube.com/watch?v=0RMT8uEplbM",
+              "channel": "Google Cloud Tech",
+              "lang": "en",
+              "summary": "Introducción rápida a BigQuery ML para entrenar y predecir modelos directamente con SQL."
+            },
+            {
+              "title": "Introduction to Vertex AI Feature Store",
+              "url": "https://www.youtube.com/watch?v=jXD8Sfx4hvQ",
+              "channel": "Google Cloud Tech",
+              "lang": "en",
+              "summary": "Cómo Vertex AI Feature Store garantiza paridad entrenamiento-inferencia y consultas point-in-time."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "gcp-pde-ml-q4",
+              "kind": "quiz",
+              "title": "1. Which BigQuery ML function returns per-row Shapley feature attributions alongside predictions?",
+              "difficulty": "Easy",
+              "summary": "Genera explicaciones por fila basadas en Shapley en BigQuery ML con ML.EXPLAIN_PREDICT."
+            },
+            {
+              "order": 2,
+              "id": "gcp-pde-ml-q1",
+              "kind": "quiz",
+              "title": "2. Which GCP ML solution is fastest to build and avoids exporting data out of BigQuery?",
+              "difficulty": "Medium",
+              "summary": "Entrena pronósticos de series temporales a escala directamente en SQL usando ARIMA_PLUS en BigQuery ML."
+            },
+            {
+              "order": 3,
+              "id": "gcp-pde-ml-q3",
+              "kind": "quiz",
+              "title": "3. Where must those preprocessing expressions be placed in `CREATE MODEL`?",
+              "difficulty": "Medium",
+              "summary": "Encapsula transformaciones en la cláusula TRANSFORM de CREATE MODEL evitando skew en inferencia."
+            },
+            {
+              "order": 4,
+              "id": "gcp-pde-ml-q5",
+              "kind": "quiz",
+              "title": "4. Which TWO Vertex AI choices optimize cost for the 30M nightly batch job and detect shifting fraud distributions?",
+              "difficulty": "Medium",
+              "summary": "Combina Batch Prediction offline y Model Monitoring continuo para optimizar costos y detectar drift."
+            },
+            {
+              "order": 5,
+              "id": "gcp-pde-ml-q2",
+              "kind": "quiz",
+              "title": "5. Which Vertex AI component eliminates BOTH temporal data leakage and training-serving skew?",
+              "difficulty": "Hard",
+              "summary": "Adopta Vertex AI Feature Store con búsquedas Point-in-Time para eliminar fugas temporales y skew."
+            }
+          ]
         }
       ]
     }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Award,
   Check,
@@ -33,6 +33,15 @@ export default function TelemetryModal({
 }) {
   const [exportStatus, setExportStatus] = useState(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -98,23 +107,30 @@ export default function TelemetryModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+    <div
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Telemetría Unificada y Progreso 2027"
+    >
+      <div className="bg-slate-900/95 border border-slate-700/90 rounded-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl ring-1 ring-inset ring-white/[0.06]">
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0 bg-slate-900">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <Layers className="w-5 h-5 text-indigo-400" />
-            <h2 className="text-base font-bold text-slate-100">
+            <div className="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center">
+              <Layers className="w-4 h-4 text-indigo-300" />
+            </div>
+            <h2 className="text-base font-bold text-slate-50">
               Telemetría Unificada &amp; Progreso 2027
             </h2>
             {isVisitor ? (
-              <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-700/60">
-                <Lock className="w-3 h-3" />
+              <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-md bg-amber-950/60 text-amber-200 border border-amber-700/60">
+                <Lock className="w-3 h-3 text-amber-400" />
                 Visitor Practice Mode (read-only portfolio)
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-700/60">
-                <ShieldCheck className="w-3 h-3" />
+              <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-md bg-emerald-950/60 text-emerald-200 border border-emerald-700/60">
+                <ShieldCheck className="w-3 h-3 text-emerald-400" />
                 Owner Mode ({sqlDialect === 'postgres' ? 'Neon Sync Active' : 'Local Sync Active'})
               </span>
             )}
@@ -122,7 +138,8 @@ export default function TelemetryModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-200 p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+            aria-label="Cerrar telemetría"
+            className="text-slate-400 hover:text-slate-100 p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -132,34 +149,38 @@ export default function TelemetryModal({
         <div className="p-5 overflow-y-auto space-y-6 text-xs">
           {/* Top KPI Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
-              <div className="text-slate-400">Progreso Coding Global</div>
-              <div className="text-lg font-bold text-emerald-400 mt-1 font-mono">
+            <div className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800/90 ring-1 ring-inset ring-white/[0.03]">
+              <div className="text-slate-400 text-[11px] font-medium">
+                Progreso Coding Global
+              </div>
+              <div className="text-lg font-bold text-emerald-400 mt-1 font-mono tabular-nums">
                 {solvedCount}/{totalCatalog} ({completionPct}%)
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
-              <div className="text-slate-400">Total Envíos</div>
-              <div className="text-lg font-bold text-sky-400 mt-1 font-mono">
+            <div className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800/90 ring-1 ring-inset ring-white/[0.03]">
+              <div className="text-slate-400 text-[11px] font-medium">Total Envíos</div>
+              <div className="text-lg font-bold text-sky-400 mt-1 font-mono tabular-nums">
                 {totalSubmissions}
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
-              <div className="text-slate-400">Accepted</div>
-              <div className="text-lg font-bold text-emerald-300 mt-1 font-mono">
+            <div className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800/90 ring-1 ring-inset ring-white/[0.03]">
+              <div className="text-slate-400 text-[11px] font-medium">Accepted</div>
+              <div className="text-lg font-bold text-emerald-300 mt-1 font-mono tabular-nums">
                 {acceptedCount}
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
-              <div className="text-slate-400">Wrong / Error</div>
-              <div className="text-lg font-bold text-rose-400 mt-1 font-mono">{errorCount}</div>
+            <div className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800/90 ring-1 ring-inset ring-white/[0.03]">
+              <div className="text-slate-400 text-[11px] font-medium">Wrong / Error</div>
+              <div className="text-lg font-bold text-rose-400 mt-1 font-mono tabular-nums">
+                {errorCount}
+              </div>
             </div>
           </div>
 
           {/* By Arena Breakdown (All 6 Arenas: Coding + Quiz) */}
           {arenaEntries.length > 0 && (
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5 tabular-nums">
                 Progreso por Arena ({arenaEntries.length} Arenas)
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -185,30 +206,30 @@ export default function TelemetryModal({
                   return (
                     <div
                       key={arenaId}
-                      className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2"
+                      className="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800/90 space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className="font-semibold text-slate-100 truncate">
                             {arenaMeta.label}
                           </span>
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800">
                             {isQuiz ? 'Quiz' : 'Code'}
                           </span>
                         </div>
-                        <span className="font-mono text-emerald-400 shrink-0">
+                        <span className="font-mono tabular-nums font-semibold text-emerald-400 shrink-0">
                           {done}/{total}
                         </span>
                       </div>
                       <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
                         <div
-                          className={`h-full transition-all ${
+                          className={`h-full transition-all duration-300 ${
                             isQuiz ? 'bg-cyan-500' : 'bg-indigo-500'
                           }`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                      <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono tabular-nums">
                         <span>
                           {pct}% {isQuiz ? 'acierto' : 'completado'}
                         </span>
@@ -249,17 +270,17 @@ export default function TelemetryModal({
                   return (
                     <div
                       key={trackId}
-                      className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5"
+                      className="p-3 rounded-xl bg-slate-950/90 border border-slate-800/90 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-medium text-slate-200 truncate">{displayName}</span>
-                        <span className="font-mono text-amber-300 shrink-0">
+                        <span className="font-mono tabular-nums text-amber-300 shrink-0">
                           {solved}/{total} ({pct}%)
                         </span>
                       </div>
                       <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
                         <div
-                          className="h-full bg-amber-500 transition-all"
+                          className="h-full bg-amber-500 transition-all duration-300"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -273,7 +294,7 @@ export default function TelemetryModal({
           {/* Per Topic Breakdown */}
           {topicEntries.length > 0 && (
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5 tabular-nums">
                 Avance por Módulo ({topicEntries.length})
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
@@ -287,7 +308,7 @@ export default function TelemetryModal({
                   return (
                     <div
                       key={topicId}
-                      className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5"
+                      className="p-3 rounded-xl bg-slate-950/90 border border-slate-800/90 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
@@ -300,13 +321,13 @@ export default function TelemetryModal({
                             {topicMap[topicId]?.title || topicId}
                           </span>
                         </div>
-                        <span className="font-mono text-emerald-400 shrink-0">
+                        <span className="font-mono tabular-nums text-emerald-400 shrink-0">
                           {solved}/{total} ({pct}%)
                         </span>
                       </div>
                       <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
                         <div
-                          className="h-full bg-emerald-500 transition-all"
+                          className="h-full bg-emerald-500 transition-all duration-300"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -323,7 +344,7 @@ export default function TelemetryModal({
               Últimos Envíos Registrados
             </h3>
             {recentList.length === 0 ? (
-              <div className="text-slate-500 italic py-4 text-center">
+              <div className="text-slate-400 italic py-4 text-center rounded-xl bg-slate-950/60 border border-slate-800/80">
                 Aún no hay envíos registrados. Usa Submit (Ctrl+Shift+Enter) para guardar tu progreso.
               </div>
             ) : (
@@ -335,7 +356,7 @@ export default function TelemetryModal({
                   return (
                     <div
                       key={idx}
-                      className="px-3 py-2 rounded bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 font-mono"
+                      className="px-3.5 py-2 rounded-lg bg-slate-950/90 border border-slate-800/90 flex items-center justify-between gap-2 font-mono"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <CheckCircle2
@@ -359,7 +380,7 @@ export default function TelemetryModal({
                           {item.status}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 text-slate-400 shrink-0">
+                      <div className="flex items-center gap-3 text-slate-400 shrink-0 tabular-nums">
                         <span>{item.executionTimeMs ?? 0}ms</span>
                         <span className="hidden sm:flex items-center gap-1">
                           <Clock className="w-3 h-3" />
@@ -375,7 +396,7 @@ export default function TelemetryModal({
         </div>
 
         {/* Footer with Bitácora Export */}
-        <div className="px-5 py-3 border-t border-slate-800 bg-slate-900/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-5 py-3 border-t border-slate-800 bg-slate-900/95 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -412,7 +433,7 @@ export default function TelemetryModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer"
+            className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition cursor-pointer"
           >
             Cerrar
           </button>

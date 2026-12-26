@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookMarked, BookOpen, FileCode2, Lock, ShieldCheck } from 'lucide-react';
+import { BookMarked, BookOpen, Code2, FileCode2, HelpCircle, Lock, ShieldCheck } from 'lucide-react';
 import CodeEditor from './components/CodeEditor.jsx';
 import ConsoleOutput from './components/ConsoleOutput.jsx';
 import Navbar from './components/Navbar.jsx';
@@ -162,6 +162,7 @@ export default function App() {
   const [currentProblem, setCurrentProblem] = useState(null);
   const [currentQuiz, setCurrentQuiz] = useState(null);
   const [leftTab, setLeftTab] = useState('problem'); // 'problem' | 'guide' | 'notebooks'
+  const [mobilePane, setMobilePane] = useState('primary'); // 'primary' | 'secondary' (< lg)
   const [code, setCode] = useState('');
   const [patternNote, setPatternNote] = useState('');
   const [insightNote, setInsightNote] = useState('');
@@ -178,6 +179,7 @@ export default function App() {
   topicsRef.current = topics;
   const serverProblemStateRef = useRef({});
   const dirtyMapRef = useRef(new Map());
+  const catalogRequestIdRef = useRef(0);
 
   const refreshTelemetry = useCallback(async () => {
     try {
@@ -293,7 +295,14 @@ export default function App() {
   }, []);
 
   const loadArenaCatalog = useCallback(
-    async (arena, track = 'all') => {
+    async (arena, track = 'all', options = {}) => {
+      const {
+        skipAutoSelect = false,
+        targetTopicId = null,
+        targetItemId = null,
+      } = options;
+      const requestId = ++catalogRequestIdRef.current;
+
       try {
         const meta = ARENA_MAP[arena] || ARENA_MAP.sql;
         const isQuiz = meta.kind === 'quiz';
@@ -314,6 +323,8 @@ export default function App() {
             apiFetch(`/api/topics?${topicParams.toString()}`),
             apiFetch(`/api/quizzes?${itemParams.toString()}`),
           ]);
+          if (requestId !== catalogRequestIdRef.current) return null;
+
           const nextTopics = topicsRes.ok ? await topicsRes.json() : [];
           const rawQuizzes = quizzesRes.ok ? await quizzesRes.json() : [];
           const nextQuizzes = Array.isArray(rawQuizzes)
@@ -326,25 +337,40 @@ export default function App() {
           setCurrentProblem(null);
 
           if (nextQuizzes.length > 0) {
-            const savedLastQuizId = localStorage.getItem(lastQuizKey(arena));
+            const savedLastQuizId = skipAutoSelect
+              ? null
+              : localStorage.getItem(lastQuizKey(arena));
             const targetQuiz =
-              nextQuizzes.find((q) => q.id === savedLastQuizId) || nextQuizzes[0];
+              (targetItemId && nextQuizzes.find((q) => q.id === targetItemId)) ||
+              (targetTopicId && nextQuizzes.find((q) => q.topicId === targetTopicId)) ||
+              (savedLastQuizId && nextQuizzes.find((q) => q.id === savedLastQuizId)) ||
+              nextQuizzes[0];
             const matchTopic =
-              nextTopics.find((t) => t.id === targetQuiz.topicId) || nextTopics[0] || null;
+              (targetTopicId && nextTopics.find((t) => t.id === targetTopicId)) ||
+              nextTopics.find((t) => t.id === targetQuiz.topicId) ||
+              nextTopics[0] ||
+              null;
             setCurrentTopic(matchTopic);
             setCurrentQuiz(targetQuiz);
             localStorage.setItem(lastQuizKey(arena), targetQuiz.id);
-          } else {
-            setCurrentTopic(nextTopics[0] || null);
-            setCurrentQuiz(null);
+            return { items: nextQuizzes, topics: nextTopics, selectedItem: targetQuiz };
           }
-          return nextQuizzes;
+
+          setCurrentTopic(
+            (targetTopicId && nextTopics.find((t) => t.id === targetTopicId)) ||
+              nextTopics[0] ||
+              null
+          );
+          setCurrentQuiz(null);
+          return { items: [], topics: nextTopics, selectedItem: null };
         }
 
         const [topicsRes, problemsRes] = await Promise.all([
           apiFetch(`/api/topics?${topicParams.toString()}`),
           apiFetch(`/api/problems?${itemParams.toString()}`),
         ]);
+        if (requestId !== catalogRequestIdRef.current) return null;
+
         const nextTopics = topicsRes.ok ? await topicsRes.json() : [];
         const nextProblems = problemsRes.ok ? await problemsRes.json() : [];
 
@@ -354,23 +380,36 @@ export default function App() {
         setCurrentQuiz(null);
 
         if (nextProblems.length > 0) {
-          const savedLastId = localStorage.getItem(lastProblemKey(arena));
+          const savedLastId = skipAutoSelect
+            ? null
+            : localStorage.getItem(lastProblemKey(arena));
           const targetProblem =
-            nextProblems.find((p) => p.id === savedLastId) || nextProblems[0];
+            (targetItemId && nextProblems.find((p) => p.id === targetItemId)) ||
+            (targetTopicId && nextProblems.find((p) => p.topicId === targetTopicId)) ||
+            (savedLastId && nextProblems.find((p) => p.id === savedLastId)) ||
+            nextProblems[0];
           const matchTopic =
-            nextTopics.find((t) => t.id === targetProblem.topicId) || nextTopics[0] || null;
+            (targetTopicId && nextTopics.find((t) => t.id === targetTopicId)) ||
+            nextTopics.find((t) => t.id === targetProblem.topicId) ||
+            nextTopics[0] ||
+            null;
           setCurrentTopic(matchTopic);
           await loadProblem(targetProblem.id, nextTopics);
-        } else {
-          setCurrentTopic(nextTopics[0] || null);
-          setCurrentProblem(null);
-          setCode('');
-          setResult(null);
+          return { items: nextProblems, topics: nextTopics, selectedItem: targetProblem };
         }
-        return nextProblems;
+
+        setCurrentTopic(
+          (targetTopicId && nextTopics.find((t) => t.id === targetTopicId)) ||
+            nextTopics[0] ||
+            null
+        );
+        setCurrentProblem(null);
+        setCode('');
+        setResult(null);
+        return { items: [], topics: nextTopics, selectedItem: null };
       } catch (err) {
         console.error('Failed to load catalog:', err);
-        return [];
+        return null;
       }
     },
     [loadProblem]
@@ -447,9 +486,11 @@ export default function App() {
     if (nextArena !== 'dsa' && leftTab === 'notebooks') {
       setLeftTab('problem');
     }
+    const meta = ARENA_MAP[nextArena] || ARENA_MAP.sql;
+    setMobilePane(meta.kind === 'quiz' ? 'secondary' : 'primary');
 
-    const found = await loadArenaCatalog(nextArena, selectedTrack);
-    if (found.length === 0 && selectedTrack !== 'all') {
+    const res = await loadArenaCatalog(nextArena, selectedTrack);
+    if (res && res.items.length === 0 && selectedTrack !== 'all') {
       setSelectedTrack('all');
       localStorage.setItem(ACTIVE_TRACK_KEY, 'all');
       await loadArenaCatalog(nextArena, 'all');
@@ -460,6 +501,63 @@ export default function App() {
     handleSelectTopView('arena');
     await handleSelectArena(arenaId);
   };
+
+  const handleLaunchRoadmapItem = useCallback(
+    async ({ arena, topicId = null, itemId = null, kind = null, initialLeftTab = null } = {}) => {
+      const targetArena = arena || 'sql';
+      const meta = ARENA_MAP[targetArena] || ARENA_MAP.sql;
+      const isQuiz = meta.kind === 'quiz' || kind === 'quiz';
+
+      setTopView('arena');
+      localStorage.setItem(TOP_VIEW_KEY, 'arena');
+      setActiveArena(targetArena);
+      localStorage.setItem(ACTIVE_ARENA_KEY, targetArena);
+
+      if (isQuiz) {
+        setLeftTab(initialLeftTab || 'guide');
+        setMobilePane(initialLeftTab === 'guide' ? 'primary' : 'secondary');
+      } else {
+        const safeLeftTab =
+          initialLeftTab === 'notebooks' && targetArena !== 'dsa'
+            ? 'problem'
+            : initialLeftTab || 'problem';
+        setLeftTab(safeLeftTab);
+        setMobilePane('primary');
+      }
+
+      if (itemId) {
+        localStorage.setItem(
+          isQuiz ? lastQuizKey(targetArena) : lastProblemKey(targetArena),
+          itemId
+        );
+      }
+
+      const catalogRes = await loadArenaCatalog(targetArena, selectedTrack, {
+        skipAutoSelect: true,
+        targetTopicId: topicId,
+        targetItemId: itemId,
+      });
+
+      const foundTarget = catalogRes
+        ? itemId
+          ? catalogRes.items.some((x) => x.id === itemId)
+          : topicId
+            ? catalogRes.topics.some((t) => t.id === topicId) && catalogRes.items.length > 0
+            : catalogRes.items.length > 0
+        : false;
+
+      if (!foundTarget && selectedTrack !== 'all') {
+        setSelectedTrack('all');
+        localStorage.setItem(ACTIVE_TRACK_KEY, 'all');
+        await loadArenaCatalog(targetArena, 'all', {
+          skipAutoSelect: true,
+          targetTopicId: topicId,
+          targetItemId: itemId,
+        });
+      }
+    },
+    [loadArenaCatalog, selectedTrack]
+  );
 
   const handleSelectTrack = async (nextTrack) => {
     setSelectedTrack(nextTrack);
@@ -635,6 +733,7 @@ export default function App() {
       if (!currentProblem || !code.trim() || executing) return;
       setExecuting(true);
       setLastAction(actionLabel);
+      setMobilePane('secondary');
       try {
         const payload = {
           problemId: currentProblem.id,
@@ -742,7 +841,7 @@ export default function App() {
   const isVisitorReadOnly = (writeProtected && !ownerUnlocked) || !lastWritePersisted;
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans">
+    <div className="flex flex-col h-dvh lg:h-screen w-full bg-slate-950 text-slate-100 overflow-hidden font-sans">
       <Navbar
         topView={topView}
         onSelectTopView={handleSelectTopView}
@@ -810,155 +909,230 @@ export default function App() {
         <RoadmapView
           telemetrySummary={telemetrySummary}
           progressState={progressState}
+          quizAttempts={quizAttempts}
           writeProtected={writeProtected}
           ownerUnlocked={ownerUnlocked}
           onOpenTelemetry={() => setShowTelemetryModal(true)}
           onJumpToArena={handleJumpToArenaFromRoadmap}
+          onLaunchRoadmapItem={handleLaunchRoadmapItem}
           onExportBitacora={handleExportBitacora}
         />
-      ) : isQuizArena ? (
-        /* Interactive Quiz & Study Guide Split Layout */
-        <main className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-          <section className="w-full lg:w-1/2 h-1/2 lg:h-full min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-900/30">
-            <div className="h-10 px-4 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between select-none shrink-0">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
-                <BookOpen className="w-3.5 h-3.5 text-teal-400" />
-                <span>Study Guide ({currentTopic?.title || arenaMeta.label})</span>
-              </div>
-              <span className="hidden sm:inline text-[11px] font-mono text-slate-500">
-                {effectiveFullTitle}
-              </span>
-            </div>
-            <div className="flex-1 min-h-0 overflow-hidden select-text">
-              <StudyGuide topic={currentTopic} />
-            </div>
-          </section>
-
-          <section className="w-full lg:w-1/2 h-1/2 lg:h-full min-h-0 flex flex-col overflow-hidden">
-            <QuizPanel
-              arena={activeArena}
-              questions={quizzes}
-              currentQuestion={currentQuiz}
-              onSelectQuestion={handleSelectQuiz}
-              quizAttempts={quizAttempts}
-              onQuizSubmitted={handleQuizSubmitted}
-              writeProtected={writeProtected}
-              ownerUnlocked={ownerUnlocked}
-            />
-          </section>
-        </main>
       ) : (
-        /* Coding Arena Split Layout */
-        <main className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-          {/* Left Pane: Problem / Study Guide / Blind 75 Notebooks + Socratic Tutor */}
-          <section className="w-full lg:w-1/2 h-1/2 lg:h-full min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-900/30">
-            {/* Workspace Tabs */}
-            <div className="h-10 px-4 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between select-none shrink-0">
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setLeftTab('problem')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    leftTab === 'problem'
-                      ? 'bg-slate-800 text-slate-100 shadow'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <FileCode2 className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Problem</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setLeftTab('guide')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    leftTab === 'guide'
-                      ? 'bg-slate-800 text-slate-100 shadow'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
+        <>
+          {/* Mobile / Tablet (< lg) Ergonomic Pane Switcher */}
+          <div className="lg:hidden px-3 py-1.5 bg-slate-900/95 border-b border-slate-800 flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobilePane('primary')}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                mobilePane === 'primary'
+                  ? 'bg-indigo-600/25 text-indigo-200 border-indigo-500/50'
+                  : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+              }`}
+            >
+              {isQuizArena ? (
+                <>
                   <BookOpen className="w-3.5 h-3.5 text-teal-400" />
-                  <span>Study Guide</span>
-                </button>
+                  <span>Guía de Estudio</span>
+                </>
+              ) : (
+                <>
+                  <FileCode2 className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Enunciado / Guía</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobilePane('secondary')}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                mobilePane === 'secondary'
+                  ? 'bg-emerald-600/25 text-emerald-200 border-emerald-500/50'
+                  : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+              }`}
+            >
+              {isQuizArena ? (
+                <>
+                  <HelpCircle className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Quiz</span>
+                </>
+              ) : (
+                <>
+                  <Code2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Editor &amp; Consola</span>
+                  {result && (
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        result.status === 'ACCEPTED' ? 'bg-emerald-400' : 'bg-rose-400'
+                      }`}
+                    />
+                  )}
+                </>
+              )}
+            </button>
+          </div>
 
-                {activeArena === 'dsa' && (
-                  <button
-                    type="button"
-                    onClick={() => setLeftTab('notebooks')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                      leftTab === 'notebooks'
-                        ? 'bg-emerald-950/80 text-emerald-200 border border-emerald-700/60 shadow'
-                        : 'text-slate-400 hover:text-emerald-300'
-                    }`}
-                  >
-                    <BookMarked className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Blind 75 Notebooks</span>
-                  </button>
-                )}
-              </div>
+          {isQuizArena ? (
+            /* Interactive Quiz & Study Guide Split Layout */
+            <main className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+              <section
+                className={`${
+                  mobilePane === 'primary' ? 'flex' : 'hidden'
+                } lg:flex w-full lg:w-1/2 flex-1 lg:flex-none lg:h-full min-h-0 flex-col lg:border-r border-slate-800 bg-slate-900/30`}
+              >
+                <div className="h-10 px-4 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between select-none shrink-0">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
+                    <BookOpen className="w-3.5 h-3.5 text-teal-400" />
+                    <span>Study Guide ({currentTopic?.title || arenaMeta.label})</span>
+                  </div>
+                  <span className="hidden sm:inline text-[11px] font-mono text-slate-500">
+                    {effectiveFullTitle}
+                  </span>
+                </div>
+                <div className="flex-1 min-h-0 overflow-hidden select-text">
+                  <StudyGuide topic={currentTopic} />
+                </div>
+              </section>
 
-              <span className="hidden sm:inline text-[11px] font-mono text-slate-500">
-                {effectiveFullTitle}
-              </span>
-            </div>
-
-            {/* Tab Content */}
-            <div className="flex-1 min-h-0 overflow-hidden select-text">
-              {leftTab === 'problem' && (
-                <ProblemDescription
-                  problem={currentProblem}
-                  isSolved={isSolved}
-                  sqlDialect={sqlDialect}
-                  patternNote={patternNote}
-                  insightNote={insightNote}
-                  onPatternNoteChange={handlePatternNoteChange}
-                  onInsightNoteChange={handleInsightNoteChange}
-                  onSaveNotesNow={() => {
-                    if (currentProblem) {
-                      markProblemDirty(currentProblem.id, code, patternNote, insightNote);
-                      syncDirtyProblems(currentProblem.id);
-                    }
-                  }}
-                  noteSyncState={noteSyncState}
-                  isVisitorReadOnly={isVisitorReadOnly}
+              <section
+                className={`${
+                  mobilePane === 'secondary' ? 'flex' : 'hidden'
+                } lg:flex w-full lg:w-1/2 flex-1 lg:flex-none lg:h-full min-h-0 flex-col overflow-hidden`}
+              >
+                <QuizPanel
+                  arena={activeArena}
+                  questions={quizzes}
+                  currentQuestion={currentQuiz}
+                  onSelectQuestion={handleSelectQuiz}
+                  quizAttempts={quizAttempts}
+                  onQuizSubmitted={handleQuizSubmitted}
+                  writeProtected={writeProtected}
+                  ownerUnlocked={ownerUnlocked}
                 />
-              )}
-              {leftTab === 'guide' && <StudyGuide topic={currentTopic} />}
-              {leftTab === 'notebooks' && activeArena === 'dsa' && (
-                <NotebookViewer onLoadCode={handleLoadNotebookCode} />
-              )}
-            </div>
+              </section>
+            </main>
+          ) : (
+            /* Coding Arena Split Layout */
+            <main className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+              {/* Left Pane: Problem / Study Guide / Blind 75 Notebooks + Socratic Tutor */}
+              <section
+                className={`${
+                  mobilePane === 'primary' ? 'flex' : 'hidden'
+                } lg:flex w-full lg:w-1/2 flex-1 lg:flex-none lg:h-full min-h-0 flex-col lg:border-r border-slate-800 bg-slate-900/30`}
+              >
+                {/* Workspace Tabs */}
+                <div className="h-10 px-4 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between select-none shrink-0">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setLeftTab('problem')}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                        leftTab === 'problem'
+                          ? 'bg-slate-800 text-slate-100 shadow'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <FileCode2 className="w-3.5 h-3.5 text-indigo-400" />
+                      <span>Problem</span>
+                    </button>
 
-            {/* Socratic Tutor Drawer */}
-            <SocraticTutor problemId={currentProblem?.id} arena={activeArena} />
-          </section>
+                    <button
+                      type="button"
+                      onClick={() => setLeftTab('guide')}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                        leftTab === 'guide'
+                          ? 'bg-slate-800 text-slate-100 shadow'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <BookOpen className="w-3.5 h-3.5 text-teal-400" />
+                      <span>Study Guide</span>
+                    </button>
 
-          {/* Right Pane: Monaco Code Editor + Unified Console Output */}
-          <section className="w-full lg:w-1/2 h-1/2 lg:h-full min-h-0 flex flex-col overflow-hidden">
-            <div className="h-3/5 min-h-0 border-b border-slate-800">
-              <CodeEditor
-                code={code}
-                language={arenaMeta.language}
-                filename={arenaMeta.filename}
-                arenaLabel={arenaMeta.label}
-                onChange={handleCodeChange}
-                onReset={handleReset}
-                onRun={handleRun}
-                onSubmit={handleSubmit}
-              />
-            </div>
+                    {activeArena === 'dsa' && (
+                      <button
+                        type="button"
+                        onClick={() => setLeftTab('notebooks')}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                          leftTab === 'notebooks'
+                            ? 'bg-emerald-950/80 text-emerald-200 border border-emerald-700/60 shadow'
+                            : 'text-slate-400 hover:text-emerald-300'
+                        }`}
+                      >
+                        <BookMarked className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Blind 75 Notebooks</span>
+                      </button>
+                    )}
+                  </div>
 
-            <div className="h-2/5 min-h-0 bg-slate-950 select-text">
-              <ConsoleOutput
-                result={result}
-                loading={executing}
-                arena={activeArena}
-                lastAction={lastAction}
-                sqlDialect={sqlDialect}
-              />
-            </div>
-          </section>
-        </main>
+                  <span className="hidden sm:inline text-[11px] font-mono text-slate-500">
+                    {effectiveFullTitle}
+                  </span>
+                </div>
+
+                {/* Tab Content */}
+                <div className="flex-1 min-h-0 overflow-hidden select-text">
+                  {leftTab === 'problem' && (
+                    <ProblemDescription
+                      problem={currentProblem}
+                      isSolved={isSolved}
+                      sqlDialect={sqlDialect}
+                      patternNote={patternNote}
+                      insightNote={insightNote}
+                      onPatternNoteChange={handlePatternNoteChange}
+                      onInsightNoteChange={handleInsightNoteChange}
+                      onSaveNotesNow={() => {
+                        if (currentProblem) {
+                          markProblemDirty(currentProblem.id, code, patternNote, insightNote);
+                          syncDirtyProblems(currentProblem.id);
+                        }
+                      }}
+                      noteSyncState={noteSyncState}
+                      isVisitorReadOnly={isVisitorReadOnly}
+                    />
+                  )}
+                  {leftTab === 'guide' && <StudyGuide topic={currentTopic} />}
+                  {leftTab === 'notebooks' && activeArena === 'dsa' && (
+                    <NotebookViewer onLoadCode={handleLoadNotebookCode} />
+                  )}
+                </div>
+
+                {/* Socratic Tutor Drawer */}
+                <SocraticTutor problemId={currentProblem?.id} arena={activeArena} />
+              </section>
+
+              {/* Right Pane: Monaco Code Editor + Unified Console Output */}
+              <section
+                className={`${
+                  mobilePane === 'secondary' ? 'flex' : 'hidden'
+                } lg:flex w-full lg:w-1/2 flex-1 lg:flex-none lg:h-full min-h-0 flex-col overflow-hidden`}
+              >
+                <div className="h-3/5 min-h-0 border-b border-slate-800">
+                  <CodeEditor
+                    code={code}
+                    language={arenaMeta.language}
+                    filename={arenaMeta.filename}
+                    arenaLabel={arenaMeta.label}
+                    onChange={handleCodeChange}
+                    onReset={handleReset}
+                    onRun={handleRun}
+                    onSubmit={handleSubmit}
+                  />
+                </div>
+
+                <div className="h-2/5 min-h-0 bg-slate-950 select-text">
+                  <ConsoleOutput
+                    result={result}
+                    loading={executing}
+                    arena={activeArena}
+                    lastAction={lastAction}
+                    sqlDialect={sqlDialect}
+                  />
+                </div>
+              </section>
+            </main>
+          )}
+        </>
       )}
 
       <TelemetryModal

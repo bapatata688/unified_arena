@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Bot, ChevronDown, ChevronUp, Send } from 'lucide-react';
+import { Bot, ChevronDown, ChevronUp, Send, Sparkles } from 'lucide-react';
 import { apiFetch } from '../lib/api.js';
 
 const CONFIRM_PHRASES = [
@@ -9,6 +9,12 @@ const CONFIRM_PHRASES = [
   'dame la solucion completa',
   'confirm solution',
   'give me the full solution',
+];
+
+const HINT_TIERS = [
+  { tier: 1, label: 'Nivel 1: Concepto' },
+  { tier: 2, label: 'Nivel 2: Invariante' },
+  { tier: 3, label: 'Nivel 3: Pseudocódigo' },
 ];
 
 export default function SocraticTutor({ problemId, arena }) {
@@ -71,23 +77,34 @@ export default function SocraticTutor({ problemId, arena }) {
               : 'Tutor Socrático (Invariantes & Big-O)';
 
   return (
-    <div className="border-t border-slate-800 bg-slate-900/90 shrink-0">
+    <div className="border-t border-amber-500/25 bg-slate-900/95 shrink-0 shadow-[0_-4px_20px_-8px_rgba(245,158,11,0.18)]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full px-4 py-2 flex items-center justify-between text-xs font-medium text-amber-300 hover:bg-slate-800/60 transition cursor-pointer"
+        aria-expanded={open}
+        className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-semibold text-amber-300 hover:bg-amber-950/20 transition cursor-pointer"
       >
-        <span className="flex items-center gap-2">
-          <Bot className="w-4 h-4" />
-          <span>{subtitle}</span>
+        <span className="flex items-center gap-2 min-w-0">
+          <span className="w-5 h-5 rounded-md bg-amber-500/15 border border-amber-500/35 flex items-center justify-center shrink-0">
+            <Bot className="w-3.5 h-3.5 text-amber-300" />
+          </span>
+          <span className="truncate">{subtitle}</span>
+          <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-700/50 text-amber-200/90">
+            <Sparkles className="w-2.5 h-2.5" />
+            Modo Guiado
+          </span>
         </span>
-        {open ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+        {open ? (
+          <ChevronDown className="w-4 h-4 text-amber-300 shrink-0" />
+        ) : (
+          <ChevronUp className="w-4 h-4 text-amber-300 shrink-0" />
+        )}
       </button>
 
       {open && (
-        <div className="p-3 border-t border-slate-800 space-y-2.5 max-h-64 overflow-y-auto">
+        <div className="p-3.5 border-t border-slate-800/90 space-y-3 max-h-68 overflow-y-auto bg-[#070b16]">
           <div className="flex flex-wrap items-center gap-1.5">
-            {[1, 2, 3].map((t) => (
+            {HINT_TIERS.map(({ tier: t, label }) => (
               <button
                 key={t}
                 type="button"
@@ -95,13 +112,13 @@ export default function SocraticTutor({ problemId, arena }) {
                   setTier(t);
                   askTutor(question, t);
                 }}
-                className={`px-2 py-1 rounded text-[11px] font-mono border cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-[11px] font-mono font-medium border transition cursor-pointer ${
                   tier === t
-                    ? 'bg-amber-500/20 border-amber-500/40 text-amber-200'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                    ? 'bg-amber-500/20 border-amber-400/55 text-amber-200 shadow-sm'
+                    : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-amber-200 hover:border-slate-700'
                 }`}
               >
-                Pista Nivel {t}
+                {label}
               </button>
             ))}
           </div>
@@ -118,27 +135,28 @@ export default function SocraticTutor({ problemId, arena }) {
                 }
               }}
               placeholder='Pregunta sobre invariante o complejidad (o escribe "Dame la solución completa")'
-              className="flex-1 bg-slate-950 border border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-500"
+              className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400 transition"
             />
             <button
               type="button"
-              disabled={loading}
+              disabled={loading || !problemId}
               onClick={() => askTutor()}
-              className="px-3 py-1.5 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold flex items-center gap-1.5 border border-amber-400/30 shadow-sm disabled:opacity-45 cursor-pointer transition"
             >
               <Send className="w-3 h-3" />
-              Guiar
+              <span>Guiar</span>
             </button>
           </div>
 
           {loading && (
-            <div className="text-xs text-amber-300 font-mono">
-              Analizando tu último envío...
+            <div className="flex items-center gap-2 text-xs text-amber-300 font-mono">
+              <div className="w-3 h-3 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
+              <span>Analizando tu último envío...</span>
             </div>
           )}
 
           {response?.message && (
-            <div className="p-3 rounded bg-slate-950 border border-slate-800 prose prose-invert prose-xs max-w-none text-xs text-slate-200">
+            <div className="p-3.5 rounded-xl bg-slate-950 border border-amber-500/25 prose prose-invert prose-xs max-w-none text-xs text-slate-200 leading-relaxed shadow-inner">
               <Markdown
                 remarkPlugins={[remarkGfm]}
                 components={{
@@ -147,13 +165,13 @@ export default function SocraticTutor({ problemId, arena }) {
                     const isBlock = Boolean(className) || String(children).includes('\n');
                     if (!isBlock) {
                       return (
-                        <code className="bg-slate-800 text-amber-200 px-1 py-0.5 rounded font-mono text-[11px]">
+                        <code className="bg-slate-800/90 text-amber-200 px-1.5 py-0.5 rounded font-mono text-[11px] border border-slate-700/60">
                           {children}
                         </code>
                       );
                     }
                     return (
-                      <pre className="p-2.5 my-2 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-emerald-200 overflow-x-auto">
+                      <pre className="p-2.5 my-2 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono text-emerald-200 overflow-x-auto">
                         <code>{children}</code>
                       </pre>
                     );

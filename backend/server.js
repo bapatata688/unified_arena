@@ -570,14 +570,37 @@ export function createApp({
       if (!roadmap) {
         return res.status(404).json({ error: 'Roadmap configuration not found.' });
       }
-      const [milestoneStates, telemetry] = await Promise.all([
+      const allProblems = loadProblems();
+      const allQuizzes = loadQuizzes();
+      const problemMap = new Map(allProblems.map((p) => [p.id, p]));
+      const quizMap = new Map(allQuizzes.map((q) => [q.id, q]));
+
+      const [milestoneStates, telemetry, quizAttempts] = await Promise.all([
         getMilestoneStates(telemetryBaseDir),
-        getTelemetrySummary(loadProblems(), telemetryBaseDir),
+        getTelemetrySummary(allProblems, telemetryBaseDir),
+        getQuizAttempts({}, telemetryBaseDir),
       ]);
+
+      const solvedProblemIds = new Set(
+        (telemetry.solvedProblems || []).filter((id) => problemMap.has(id))
+      );
+      const latestQuizById = new Map();
+      for (const att of quizAttempts) {
+        if (quizMap.has(att.questionId)) {
+          latestQuizById.set(att.questionId, att);
+        }
+      }
+      const solvedQuizIds = new Set(
+        Array.from(latestQuizById.entries())
+          .filter(([, att]) => att.isCorrect)
+          .map(([qid]) => qid)
+      );
 
       const phases = Array.isArray(roadmap.phases)
         ? roadmap.phases.map((phase) => {
             const stat = telemetry.byArena?.[phase.arena];
+            const isQuizArena =
+              phase.arena === 'system-design' || phase.arena === 'gcp-de';
             const completedCount = stat
               ? stat.kind === 'quiz'
                 ? stat.correctCount ?? 0
@@ -601,10 +624,48 @@ export function createApp({
                 })
               : [];
 
+            const modules = Array.isArray(phase.modules)
+              ? phase.modules.map((mod) => {
+                  const rawItems = Array.isArray(mod.items) ? mod.items : [];
+                  const safeItems = rawItems.map((item) => {
+                    const catalogItem =
+                      item.kind === 'quiz' || isQuizArena
+                        ? quizMap.get(item.id)
+                        : problemMap.get(item.id);
+                    const certTracks = Array.isArray(item.certTracks)
+                      ? item.certTracks
+                      : Array.isArray(catalogItem?.certTracks)
+                        ? catalogItem.certTracks
+                        : [];
+                    return {
+                      order: item.order,
+                      id: item.id,
+                      kind: item.kind || (isQuizArena ? 'quiz' : 'problem'),
+                      title: item.title,
+                      difficulty: item.difficulty || catalogItem?.difficulty || 'Medium',
+                      summary: item.summary || '',
+                      certTracks,
+                    };
+                  });
+                  const modCompletedCount = safeItems.filter((item) =>
+                    item.kind === 'quiz'
+                      ? solvedQuizIds.has(item.id)
+                      : solvedProblemIds.has(item.id)
+                  ).length;
+                  return {
+                    ...mod,
+                    totalCount: safeItems.length,
+                    completedCount: modCompletedCount,
+                    items: safeItems,
+                  };
+                })
+              : [];
+
             return {
               ...phase,
               completedCount,
               milestones,
+              modules,
             };
           })
         : [];

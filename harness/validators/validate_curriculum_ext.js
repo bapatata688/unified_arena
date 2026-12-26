@@ -20,6 +20,17 @@ const REQUIRED_EXT_SECTIONS = [
 
 const VALID_DIFFICULTIES = new Set(['Easy', 'Medium', 'Hard']);
 const VALID_QUIZ_TYPES = new Set(['single_choice', 'multi_select']);
+const VALID_VIDEO_LANGS = new Set(['en', 'es']);
+const YOUTUBE_URL_RE = /^https:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}|youtu\.be\/[A-Za-z0-9_-]{11})(?:[&#?].*)?$/;
+
+const ARENA_CURRICULUM_FILES = {
+  sql: { topicsFile: 'sql_topics.json', itemsFile: 'sql_problems.json', kind: 'problem' },
+  pandas: { topicsFile: 'pandas_topics.json', itemsFile: 'pandas_problems.json', kind: 'problem' },
+  backend: { topicsFile: 'backend_topics.json', itemsFile: 'backend_problems.json', kind: 'problem' },
+  dsa: { topicsFile: 'dsa_topics.json', itemsFile: 'dsa_problems.json', kind: 'problem' },
+  'system-design': { topicsFile: 'sd_topics.json', itemsFile: 'sd_quizzes.json', kind: 'quiz' },
+  'gcp-de': { topicsFile: 'gcp_de_topics.json', itemsFile: 'gcp_de_quizzes.json', kind: 'quiz' },
+};
 
 function validateExtTopics(filename, arenaLabel, expectedCount = 8) {
   const filePath = path.join(CURRICULUM_DIR, filename);
@@ -205,10 +216,33 @@ export function validateGcpDeArena({ topicsOnly = false } = {}) {
   return t.success && q.success;
 }
 
+function hasCycleInModules(modMap) {
+  const state = new Map(); // 0=unvisited, 1=visiting, 2=done
+  function dfs(tid) {
+    const s = state.get(tid) || 0;
+    if (s === 1) return true;
+    if (s === 2) return false;
+    state.set(tid, 1);
+    const mod = modMap.get(tid);
+    for (const pre of mod?.prerequisites || []) {
+      if (modMap.has(pre) && dfs(pre)) return true;
+    }
+    state.set(tid, 2);
+    return false;
+  }
+  for (const tid of modMap.keys()) {
+    if (dfs(tid)) return true;
+  }
+  return false;
+}
+
 export function validateRoadmapAndRoutine() {
   const errors = [];
   const roadmapPath = path.join(CURRICULUM_DIR, 'roadmap.json');
   const routinePath = path.join(CURRICULUM_DIR, 'routine_2027.json');
+  let totalValidatedModules = 0;
+  let totalValidatedItems = 0;
+  let totalValidatedVideos = 0;
 
   if (!fs.existsSync(roadmapPath)) {
     errors.push(`Missing ${roadmapPath}`);
@@ -227,19 +261,164 @@ export function validateRoadmapAndRoutine() {
         errors.push(`roadmap.json must have 6 phases, got ${rm.phases?.length}`);
       } else {
         const milestoneIds = new Set();
+        const globalSeenItems = new Set();
+
         for (const [expectedArena, minTarget] of expectedPhases) {
           const ph = rm.phases.find((p) => p.arena === expectedArena);
           if (!ph) {
             errors.push(`roadmap.json missing phase for arena '${expectedArena}'`);
-          } else {
-            if ((ph.targetCount || 0) < minTarget) {
-              errors.push(`Phase '${expectedArena}' targetCount ${ph.targetCount} < ${minTarget}`);
+            continue;
+          }
+          if ((ph.targetCount || 0) < minTarget) {
+            errors.push(`Phase '${expectedArena}' targetCount ${ph.targetCount} < ${minTarget}`);
+          }
+          for (const m of ph.milestones || []) {
+            milestoneIds.add(m.id);
+          }
+
+          // Pedagogical modules[], items[], DAG & YouTube validation
+          const cfg = ARENA_CURRICULUM_FILES[expectedArena];
+          const topicsArr = JSON.parse(fs.readFileSync(path.join(CURRICULUM_DIR, cfg.topicsFile), 'utf8'));
+          const catalogItems = JSON.parse(fs.readFileSync(path.join(CURRICULUM_DIR, cfg.itemsFile), 'utf8'));
+          const expectedTopicIds = new Set(topicsArr.map((t) => t.id));
+          const catalogItemById = new Map(catalogItems.map((it) => [it.id, it]));
+
+          if (!Array.isArray(ph.modules) || ph.modules.length !== topicsArr.length) {
+            errors.push(
+              `Phase '${expectedArena}' modules count ${ph.modules?.length ?? 0} !== ${topicsArr.length}`
+            );
+            continue;
+          }
+
+          const modMap = new Map();
+          const seenItemIdsInArena = new Set();
+
+          ph.modules.forEach((mod, idx) => {
+            totalValidatedModules++;
+            if (mod.order !== idx + 1) {
+              errors.push(`Phase '${expectedArena}' module[${idx}] order=${mod.order}, expected ${idx + 1}`);
             }
-            for (const m of ph.milestones || []) {
-              milestoneIds.add(m.id);
+            if (!mod.topicId || !expectedTopicIds.has(mod.topicId)) {
+              errors.push(`Phase '${expectedArena}' module[${idx}] unknown topicId '${mod.topicId}'`);
+            } else if (modMap.has(mod.topicId)) {
+              errors.push(`Phase '${expectedArena}' duplicate topicId '${mod.topicId}'`);
+            } else {
+              modMap.set(mod.topicId, mod);
+            }
+
+            if (typeof mod.title !== 'string' || !mod.title.trim()) {
+              errors.push(`Module '${mod.topicId}' missing title`);
+            }
+            if (typeof mod.summary !== 'string' || mod.summary.trim().length < 20) {
+              errors.push(`Module '${mod.topicId}' missing or too short summary`);
+            }
+            if (!Number.isInteger(mod.tier) || mod.tier < 0) {
+              errors.push(`Module '${mod.topicId}' invalid tier '${mod.tier}'`);
+            }
+            if (!Array.isArray(mod.prerequisites)) {
+              errors.push(`Module '${mod.topicId}' prerequisites must be an array`);
+            }
+
+            // YouTube videos validation (1 to 2 per module, offline-deterministic)
+            if (!Array.isArray(mod.youtubeVideos) || mod.youtubeVideos.length < 1 || mod.youtubeVideos.length > 2) {
+              errors.push(`Module '${mod.topicId}' must have 1..2 youtubeVideos, got ${mod.youtubeVideos?.length ?? 0}`);
+            } else {
+              for (const vid of mod.youtubeVideos) {
+                totalValidatedVideos++;
+                if (typeof vid.title !== 'string' || !vid.title.trim()) {
+                  errors.push(`Module '${mod.topicId}' video missing title`);
+                }
+                if (typeof vid.url !== 'string' || !YOUTUBE_URL_RE.test(vid.url)) {
+                  errors.push(`Module '${mod.topicId}' video invalid YouTube URL '${vid.url}'`);
+                }
+                if (typeof vid.channel !== 'string' || !vid.channel.trim()) {
+                  errors.push(`Module '${mod.topicId}' video missing channel`);
+                }
+                if (!VALID_VIDEO_LANGS.has(vid.lang)) {
+                  errors.push(`Module '${mod.topicId}' video invalid lang '${vid.lang}'`);
+                }
+                if (typeof vid.summary !== 'string' || vid.summary.trim().length < 15) {
+                  errors.push(`Module '${mod.topicId}' video missing or too short summary`);
+                }
+              }
+            }
+
+            // Items validation
+            if (!Array.isArray(mod.items) || mod.items.length === 0) {
+              errors.push(`Module '${mod.topicId}' must have non-empty items[]`);
+            } else {
+              mod.items.forEach((item, itemIdx) => {
+                totalValidatedItems++;
+                if (item.order !== itemIdx + 1) {
+                  errors.push(`Module '${mod.topicId}' item[${itemIdx}] order=${item.order}, expected ${itemIdx + 1}`);
+                }
+                if (!item.id || !catalogItemById.has(item.id)) {
+                  errors.push(`Module '${mod.topicId}' unknown item id '${item.id}'`);
+                } else {
+                  const catItem = catalogItemById.get(item.id);
+                  if (catItem.topicId !== mod.topicId) {
+                    errors.push(`Item '${item.id}' belongs to '${catItem.topicId}', placed in '${mod.topicId}'`);
+                  }
+                }
+                if (seenItemIdsInArena.has(item.id) || globalSeenItems.has(item.id)) {
+                  errors.push(`Duplicate item id '${item.id}' in roadmap`);
+                }
+                seenItemIdsInArena.add(item.id);
+                globalSeenItems.add(item.id);
+
+                if (item.kind !== cfg.kind) {
+                  errors.push(`Item '${item.id}' kind='${item.kind}', expected '${cfg.kind}'`);
+                }
+                if (typeof item.title !== 'string' || !item.title.trim()) {
+                  errors.push(`Item '${item.id}' missing title`);
+                }
+                if (!VALID_DIFFICULTIES.has(item.difficulty)) {
+                  errors.push(`Item '${item.id}' invalid difficulty '${item.difficulty}'`);
+                }
+                if (typeof item.summary !== 'string' || item.summary.trim().length < 15) {
+                  errors.push(`Item '${item.id}' missing or too short summary`);
+                }
+                for (const secretKey of ['solutionSQL', 'solutionSQL_pg', 'referenceSolution', 'hiddenTestCases', 'correctOptionIds']) {
+                  if (secretKey in item) {
+                    errors.push(`Item '${item.id}' must not include secret field '${secretKey}'`);
+                  }
+                }
+              });
+            }
+          });
+
+          // Verify all catalog items in arena were mapped
+          if (seenItemIdsInArena.size !== catalogItems.length) {
+            errors.push(
+              `Phase '${expectedArena}' mapped ${seenItemIdsInArena.size}/${catalogItems.length} items`
+            );
+          }
+
+          // Verify prerequisites references & DAG acyclicity
+          for (const mod of ph.modules) {
+            for (const pre of mod.prerequisites || []) {
+              const preMod = modMap.get(pre);
+              if (!preMod) {
+                errors.push(`Module '${mod.topicId}' prerequisite '${pre}' not found in phase '${expectedArena}'`);
+              } else if (!(preMod.order < mod.order || preMod.tier < mod.tier)) {
+                errors.push(
+                  `Module '${mod.topicId}' (order ${mod.order}, tier ${mod.tier}) prerequisite '${pre}' (order ${preMod.order}, tier ${preMod.tier}) violates progression`
+                );
+              }
             }
           }
+          if (hasCycleInModules(modMap)) {
+            errors.push(`Phase '${expectedArena}' prerequisites contain a cycle`);
+          }
         }
+
+        if (totalValidatedModules !== 56) {
+          errors.push(`Expected 56 total modules across 6 phases, got ${totalValidatedModules}`);
+        }
+        if (totalValidatedItems !== 208) {
+          errors.push(`Expected 208 total items across 6 phases, got ${totalValidatedItems}`);
+        }
+
         const requiredMilestones = [
           'hr-sql-basic',
           'hr-sql-intermediate',
@@ -297,7 +476,9 @@ export function validateRoadmapAndRoutine() {
   }
 
   if (errors.length === 0) {
-    console.log('[PASS] [Roadmap & Routine 2027] 6 phases, 17 milestones/capstones, gapAnalysis, and 1440m 7-day schedule verified');
+    console.log(
+      `[PASS] [Roadmap & Routine 2027] 6 phases, ${totalValidatedModules} modules, ${totalValidatedItems} items, ${totalValidatedVideos} YouTube recs, 17 milestones/capstones, gapAnalysis, and 1440m 7-day schedule verified`
+    );
     return true;
   }
 

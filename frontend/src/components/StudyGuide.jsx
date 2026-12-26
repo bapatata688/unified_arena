@@ -6,7 +6,7 @@ import { TRACK_LABEL_MAP } from '../constants/arenas.js';
 export default function StudyGuide({ topic }) {
   if (!topic) {
     return (
-      <div className="p-8 text-center text-slate-500 text-sm">
+      <div className="p-8 text-center text-slate-400 text-sm">
         Selecciona un módulo de estudio para ver la guía del Staff Engineer.
       </div>
     );
@@ -21,69 +21,75 @@ export default function StudyGuide({ topic }) {
       : 'Guía Staff Engineer');
 
   return (
-    <div className="h-full overflow-y-auto px-6 py-6 text-slate-300 leading-relaxed">
-      <div className="max-w-4xl mx-auto space-y-5">
-        {/* Module Header */}
-        <div className="pb-4 border-b border-slate-800">
-          <div className="flex flex-wrap items-center gap-2 mb-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-950/90 text-indigo-300 border border-indigo-800/80">
+    <div className="h-full overflow-y-auto px-5 sm:px-7 py-6 text-slate-200 leading-relaxed">
+      <div className="max-w-4xl mx-auto space-y-6">
+        {/* Module Header Card */}
+        <div className="surface-card rounded-xl p-5 space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-950/90 text-indigo-300 border border-indigo-700/70">
               <BookOpen className="w-3.5 h-3.5" />
-              {badgeText}
+              <span>{badgeText}</span>
             </span>
             {Array.isArray(topic.certTracks) &&
               topic.certTracks.map((trackId) => (
                 <span
                   key={trackId}
-                  className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800/90 text-slate-300 border border-slate-700/80"
+                  className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-950/80 text-slate-300 border border-slate-800"
                 >
                   {TRACK_LABEL_MAP[trackId] || trackId}
                 </span>
               ))}
           </div>
-          <h1 className="text-xl font-bold text-slate-100">{topic.title}</h1>
-          {subtitle && <p className="text-xs text-slate-400 mt-1">{subtitle}</p>}
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-50 tracking-tight">
+            {topic.title}
+          </h1>
+          {subtitle && (
+            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">{subtitle}</p>
+          )}
         </div>
 
-        {/* Markdown Content */}
-        <div className="prose prose-invert prose-sm max-w-none text-slate-300 space-y-4">
+        {/* Markdown Editorial Content */}
+        <div className="prose prose-invert max-w-none text-slate-200 space-y-4">
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
               h1: ({ children }) => (
-                <h1 className="text-xl font-bold text-slate-100 mt-6 mb-3 pb-2 border-b border-slate-800">
+                <h1 className="text-xl font-bold text-slate-50 mt-7 mb-3 pb-2 border-b border-slate-800/90">
                   {children}
                 </h1>
               ),
               h2: ({ children }) => (
-                <h2 className="text-base font-semibold text-slate-100 mt-6 mb-2.5 flex items-center gap-2">
-                  <span className="w-1.5 h-4 bg-emerald-500 rounded-sm shrink-0" />
+                <h2 className="text-base font-bold text-slate-100 mt-7 mb-3 flex items-center gap-2.5 pt-2 border-t border-slate-800/50">
+                  <span className="w-1.5 h-4 bg-gradient-to-b from-emerald-400 to-teal-500 rounded-full shrink-0" />
                   <span>{children}</span>
                 </h2>
               ),
               h3: ({ children }) => (
-                <h3 className="text-sm font-semibold text-slate-200 mt-4 mb-2">{children}</h3>
+                <h3 className="text-sm font-bold text-indigo-200 mt-5 mb-2">{children}</h3>
               ),
               p: ({ children }) => (
-                <p className="text-sm text-slate-300 leading-relaxed mb-3">{children}</p>
+                <p className="text-[14px] text-slate-200 leading-[1.7] mb-3">{children}</p>
               ),
               ul: ({ children }) => (
-                <ul className="list-disc list-inside space-y-1 my-2 text-sm text-slate-300 pl-2">
+                <ul className="list-disc list-inside space-y-1.5 my-2.5 text-[14px] text-slate-200 pl-2 leading-relaxed">
                   {children}
                 </ul>
               ),
               ol: ({ children }) => (
-                <ol className="list-decimal list-inside space-y-1 my-2 text-sm text-slate-300 pl-2">
+                <ol className="list-decimal list-inside space-y-1.5 my-2.5 text-[14px] text-slate-200 pl-2 leading-relaxed">
                   {children}
                 </ol>
               ),
-              li: ({ children }) => <li className="text-slate-300">{children}</li>,
+              li: ({ children }) => <li className="text-slate-200">{children}</li>,
               table: ({ children }) => (
-                <div className="overflow-x-auto my-4 rounded-lg border border-slate-800 bg-slate-900/50">
-                  <table className="w-full text-xs text-left border-collapse">{children}</table>
+                <div className="overflow-x-auto my-4 rounded-xl border border-slate-800/90 bg-slate-900/60 shadow-sm">
+                  <table className="w-full text-xs text-left border-collapse tabular-nums">
+                    {children}
+                  </table>
                 </div>
               ),
               thead: ({ children }) => (
-                <thead className="bg-slate-800/80 text-slate-200 uppercase tracking-wider font-mono text-[11px] border-b border-slate-700">
+                <thead className="bg-slate-800/85 text-slate-100 uppercase tracking-wider font-mono text-[11px] border-b border-slate-700">
                   {children}
                 </thead>
               ),
@@ -92,12 +98,14 @@ export default function StudyGuide({ topic }) {
                   {children}
                 </tbody>
               ),
-              tr: ({ children }) => <tr className="hover:bg-slate-800/30 transition">{children}</tr>,
+              tr: ({ children }) => (
+                <tr className="hover:bg-slate-800/40 transition-colors">{children}</tr>
+              ),
               th: ({ children }) => (
-                <th className="px-3 py-2 font-medium text-slate-300">{children}</th>
+                <th className="px-3.5 py-2.5 font-semibold text-slate-200">{children}</th>
               ),
               td: ({ children }) => (
-                <td className="px-3 py-2 text-slate-300 whitespace-nowrap">{children}</td>
+                <td className="px-3.5 py-2 text-slate-200 whitespace-nowrap">{children}</td>
               ),
               pre: ({ children }) => <>{children}</>,
               code: ({ className, children, ...props }) => {
@@ -124,12 +132,12 @@ export default function StudyGuide({ topic }) {
 
                 if (isAscii) {
                   return (
-                    <div className="my-4 rounded-lg border border-emerald-500/30 bg-slate-950 overflow-hidden">
-                      <div className="px-3 py-1.5 bg-emerald-950/40 border-b border-emerald-500/20 flex items-center gap-1.5 text-[11px] font-mono text-emerald-300">
+                    <div className="my-4 rounded-xl border border-emerald-500/35 bg-slate-950 overflow-hidden shadow-md ring-1 ring-inset ring-emerald-400/10">
+                      <div className="px-3.5 py-2 bg-emerald-950/45 border-b border-emerald-500/25 flex items-center gap-2 text-[11px] font-mono font-semibold text-emerald-300">
                         <Cpu className="w-3.5 h-3.5" />
                         <span>Modelo Mental Visual / Arquitectura</span>
                       </div>
-                      <pre className="p-3.5 text-xs font-mono text-emerald-100 overflow-x-auto leading-snug m-0">
+                      <pre className="p-4 text-xs font-mono text-emerald-100 overflow-x-auto leading-snug m-0">
                         <code>{raw}</code>
                       </pre>
                     </div>
@@ -138,18 +146,19 @@ export default function StudyGuide({ topic }) {
 
                 const badge = lang ? `${lang.toUpperCase()} Snippet` : 'Code Snippet';
                 return (
-                  <div className="my-3 rounded-lg overflow-hidden border border-slate-800 bg-slate-900/90">
-                    <div className="bg-slate-800/70 px-3 py-1 text-[11px] font-mono text-slate-400 border-b border-slate-800">
-                      {badge}
+                  <div className="my-3.5 rounded-xl overflow-hidden border border-slate-800/90 bg-slate-950/90 shadow-sm">
+                    <div className="bg-slate-900/90 px-3.5 py-1.5 text-[11px] font-mono font-semibold text-slate-300 border-b border-slate-800 flex items-center justify-between">
+                      <span>{badge}</span>
+                      <span className="text-[10px] text-slate-500 uppercase">Production Ref</span>
                     </div>
-                    <pre className="p-3 text-xs font-mono text-sky-200 overflow-x-auto leading-relaxed m-0">
+                    <pre className="p-3.5 text-xs font-mono text-sky-100 overflow-x-auto leading-relaxed m-0">
                       <code>{raw}</code>
                     </pre>
                   </div>
                 );
               },
               blockquote: ({ children }) => (
-                <blockquote className="my-3 border-l-4 border-indigo-500 bg-indigo-950/20 px-4 py-2.5 rounded-r-lg text-slate-300 italic text-xs">
+                <blockquote className="my-4 border-l-4 border-indigo-400 bg-indigo-950/25 px-4 py-3 rounded-r-xl text-slate-200 italic text-[13px] leading-relaxed">
                   {children}
                 </blockquote>
               ),
