@@ -1,0 +1,9 @@
+pandas>=2.2.0
+pyarrow>=18.0.0
+numpy>=2.0.0
+fastapi>=0.115.0
+pydantic>=2.10.0
+httpx>=0.28.0
+requests>=2.32.0
+starlette>=0.41.0
+uvicorn>=0.32.0

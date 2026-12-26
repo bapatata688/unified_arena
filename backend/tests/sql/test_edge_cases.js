@@ -170,7 +170,7 @@ async function runEdgeCaseTests() {
 
     // TEST 9: Isolated Telemetry Logging & Bounded Summary (never mutates repo sql_progress.txt)
     testHeader('Telemetry logging and summary metrics (isolated tmpdir)');
-    telemetryMod.logSubmission({
+    await telemetryMod.logSubmission({
       arena: 'sql',
       problemId: 'nulls-1',
       problemTitle: 'Harness Verification Problem',

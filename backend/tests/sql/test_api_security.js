@@ -50,7 +50,11 @@ async function runTests() {
     assert.equal(r.status, 200);
     const p = await (await fetch(BASE + '/api/problems/nulls-1')).json();
     assert.equal(p.solutionSQL, undefined);
-    console.log('OK solutionSQL no expuesta');
+    assert.equal(p.solutionSQL_pg, undefined);
+    const p2 = await (await fetch(BASE + '/api/problems/nulls-2')).json();
+    assert.equal(p2.solutionSQL, undefined);
+    assert.equal(p2.solutionSQL_pg, undefined);
+    console.log('OK solutionSQL / solutionSQL_pg no expuesta');
 
     // 5. CORS: origen externo rechazado
     r = await fetch(BASE + '/api/topics', { headers: { Origin: 'http://evil.example.com' } });

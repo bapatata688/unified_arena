@@ -10,6 +10,7 @@ import {
   Terminal,
   XCircle,
 } from 'lucide-react';
+import { getSqlDialectLabel } from '../constants/arenas.js';
 
 function formatMemory(bytes) {
   if (!bytes) return '0 B';
@@ -228,8 +229,15 @@ function HttpTraceCard({ trace }) {
   );
 }
 
-export default function ConsoleOutput({ result, loading, arena = 'sql', lastAction }) {
+export default function ConsoleOutput({
+  result,
+  loading,
+  arena = 'sql',
+  lastAction,
+  sqlDialect = 'mysql',
+}) {
   const [sqlTab, setSqlTab] = useState('output');
+  const dialectLabel = getSqlDialectLabel(sqlDialect);
 
   useEffect(() => {
     if (result) {
@@ -244,7 +252,7 @@ export default function ConsoleOutput({ result, loading, arena = 'sql', lastActi
   if (loading) {
     const loadingMsg =
       arena === 'sql'
-        ? 'Ejecutando consulta en MySQL 8 sandbox...'
+        ? `Ejecutando consulta en ${dialectLabel} sandbox...`
         : arena === 'pandas'
           ? 'Ejecutando pipeline vectorizado Pandas + AST Guard...'
           : arena === 'backend'
@@ -369,7 +377,7 @@ export default function ConsoleOutput({ result, loading, arena = 'sql', lastActi
               <div className="rounded-lg bg-rose-950/40 border border-rose-900/60 p-4">
                 <div className="flex items-center gap-2 text-rose-300 text-xs font-bold mb-2">
                   <AlertTriangle className="w-4 h-4 text-rose-400" />
-                  <span>Error de Consulta en MySQL</span>
+                  <span>Error de Consulta en {dialectLabel}</span>
                 </div>
                 <pre className="text-xs font-mono text-rose-200 whitespace-pre-wrap leading-relaxed">
                   {result.error}

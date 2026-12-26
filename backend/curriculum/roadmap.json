@@ -1,0 +1,332 @@
+{
+  "version": "2027.1",
+  "title": "Unified Arena 0-to-All Mastery Roadmap & 2027 Career Execution Plan",
+  "summary": {
+    "totalCodingProblems": 128,
+    "totalQuizQuestions": 80,
+    "totalArenas": 6,
+    "baselineSqlSolved": 11,
+    "targetRoles": [
+      "Junior / Mid Data Engineer (Remote USD $1,500-$3,000+)",
+      "Google Cloud Professional Data Engineer",
+      "Georgia Tech OMSCS Candidate (CGPA 4.00 Track)"
+    ]
+  },
+  "weeklyPlan": {
+    "tigoHoursPerWeek": 38,
+    "uopeopleHoursPerWeek": 13.5,
+    "arenaHoursPerWeek": 13.5,
+    "minSleepHoursPerNight": 7.0,
+    "gymDaysPerWeek": 7,
+    "churchServicesPerWeek": 4,
+    "nutritionTargets": {
+      "kcal": 2145,
+      "proteinGrams": 175,
+      "waterLiters": 3.5,
+      "startWeightLb": 180,
+      "targetWeightLb": 164,
+      "caffeineCutoff": "11:30"
+    }
+  },
+  "phases": [
+    {
+      "id": "phase-1-sql",
+      "order": 1,
+      "arena": "sql",
+      "title": "Phase 1 — SQL Mastery & Relational Algebra",
+      "targetCount": 36,
+      "unit": "problemas",
+      "description": "0 -> 36 ejercicios SQL (3VL, Anti-joins, Window Functions, CTEs recursivas, Gaps & Islands) con paridad MySQL 8 y PostgreSQL 16 (Neon).",
+      "milestones": [
+        {
+          "id": "hr-sql-basic",
+          "phaseId": "phase-1-sql",
+          "arena": "sql",
+          "title": "HackerRank SQL (Basic)",
+          "threshold": 12,
+          "type": "certification",
+          "status": "pending",
+          "evidenceNote": ""
+        },
+        {
+          "id": "hr-sql-intermediate",
+          "phaseId": "phase-1-sql",
+          "arena": "sql",
+          "title": "HackerRank SQL (Intermediate)",
+          "threshold": 24,
+          "type": "certification",
+          "status": "pending",
+          "evidenceNote": ""
+        },
+        {
+          "id": "hr-sql-advanced",
+          "phaseId": "phase-1-sql",
+          "arena": "sql",
+          "title": "HackerRank SQL (Advanced)",
+          "threshold": 36,
+          "type": "certification",
+          "status": "pending",
+          "evidenceNote": ""
+        },
+        {
+          "id": "capstone-1-sql",
+          "phaseId": "phase-1-sql",
+          "arena": "sql",
+          "title": "Capstone 1: 30k-Row Credit Risk PostgreSQL EXPLAIN ANALYZE Dossier",
+          "threshold": 36,
+          "type": "capstone",
+          "status": "pending",
+          "evidenceNote": ""
+        }
+      ]
+    },
+    {
+      "id": "phase-2-pandas",
+      "order": 2,
+      "arena": "pandas",
+      "title": "Phase 2 — Vectorized Python & Pandas",
+      "targetCount": 24,
+      "unit": "problemas",
+      "description": "0 -> 24 ejercicios Pandas 3 / PyArrow sin bucles por fila (AST Guard) con downcasting de memoria y window transforms.",
+      "milestones": [
+        {
+          "id": "hr-python-basic",
+          "phaseId": "phase-2-pandas",
+          "arena": "pandas",
+          "title": "HackerRank Python (Basic)",
+          "threshold": 12,
+          "type": "certification",
+          "status": "pending",
+          "evidenceNote": ""
+        },
+        {
+          "id": "capstone-2-pandas",
+          "phaseId": "phase-2-pandas",
+          "arena": "pandas",
+          "title": "Capstone 2: Zero-Loop PyArrow ETL & Memory Downcasting Benchmark",
+          "threshold": 24,
+          "type": "capstone",
+          "status": "pending",
+          "evidenceNote": ""
+        }
+      ]
+    },
+    {
+      "id": "phase-3-backend",
+      "order": 3,
+      "arena": "backend",
+      "title": "Phase 3 — Backend & REST APIs",
+      "targetCount": 24,
+      "unit": "problemas",
+      "description": "0 -> 24 ejercicios REST Client (paginación por cursor, backoff exponencial, rate limiting) + FastAPI Pydantic v2 ASGI.",
+      "milestones": [
+        {
+          "id": "hr-rest-api",
+          "phaseId": "phase-3-backend",
+          "arena": "backend",
+          "title": "HackerRank REST API (Intermediate)",
+          "threshold": 16,
+          "type": "certification",
+          "status": "pending",
+          "evidenceNote": ""
+        },
+        {
+          "id": "capstone-3-backend",
+          "phaseId": "phase-3-backend",
+          "arena": "backend",
+          "title": "Capstone 3: Resilient Cursor-Paginated Ingestion Client + FastAPI Service",
+          "threshold": 24,
+          "type": "capstone",
+          "status": "pending",
+          "evidenceNote": ""
+        }
+      ]
+    },
+    {
+      "id": "phase-4-dsa",
+      "order": 4,
+      "arena": "dsa",
+      "title": "Phase 4 — DSA & SWE Core",
+      "targetCount": 44,
+      "unit": "problemas",
+      "description": "0 -> 44 ejercicios Blind 75 / FAANG (Arrays, Two Pointers, Sliding Window, Trees, Graphs, Heaps, Tries, Dynamic Programming).",
+      "milestones": [
+        {
+          "id": "hr-ps-basic",
+          "phaseId": "phase-4-dsa",
+          "arena": "dsa",
+          "title": "HackerRank Problem Solving (Basic)",
+          "threshold": 15,
+          "type": "certification",
+          "status": "pending",
+          "evidenceNote": ""
+        },
+        {
+          "id": "hr-ps-intermediate",
+          "phaseId": "phase-4-dsa",
+          "arena": "dsa",
+          "title": "HackerRank Problem Solving (Intermediate)",
+          "threshold": 30,
+          "type": "certification",
+          "status": "pending",
+          "evidenceNote": ""
+        },
+        {
+          "id": "hr-swe",
+          "phaseId": "phase-4-dsa",
+          "arena": "dsa",
+          "title": "HackerRank Software Engineer (SWE)",
+          "threshold": 44,
+          "type": "certification",
+          "status": "pending",
+          "evidenceNote": ""
+        },
+        {
+          "id": "capstone-4-dsa",
+          "phaseId": "phase-4-dsa",
+          "arena": "dsa",
+          "title": "Capstone 4: Timed 45-Min Live Coding Mock Suite",
+          "threshold": 44,
+          "type": "capstone",
+          "status": "pending",
+          "evidenceNote": ""
+        }
+      ]
+    },
+    {
+      "id": "phase-5-sd",
+      "order": 5,
+      "arena": "system-design",
+      "title": "Phase 5 — System Design (DE & SWE)",
+      "targetCount": 40,
+      "unit": "preguntas",
+      "description": "0 -> 40 escenarios de diseño de sistemas distribuidos, almacenamiento, caché, streaming, Lakehouse y confiabilidad.",
+      "milestones": [
+        {
+          "id": "capstone-5-sd",
+          "phaseId": "phase-5-sd",
+          "arena": "system-design",
+          "title": "Capstone 5: Medallion Streaming Platform ADR + Back-of-the-Envelope Capacity Plan",
+          "threshold": 40,
+          "type": "capstone",
+          "status": "pending",
+          "evidenceNote": ""
+        }
+      ]
+    },
+    {
+      "id": "phase-6-gcp-pde",
+      "order": 6,
+      "arena": "gcp-de",
+      "title": "Phase 6 — GCP ADP -> Professional Data Engineer",
+      "targetCount": 40,
+      "unit": "preguntas",
+      "description": "Puente desde GCP Associate Data Practitioner (23e3584a246f4c149f26fea03cebcbbb) hacia Google Cloud Professional Data Engineer (PDE) + dbt Core, Dataproc Serverless y Cloud Composer.",
+      "prerequisiteCert": {
+        "name": "Google Cloud Certified — Associate Data Practitioner",
+        "certId": "23e3584a246f4c149f26fea03cebcbbb",
+        "issued": "2026-10-23"
+      },
+      "milestones": [
+        {
+          "id": "cert-gcp-pde",
+          "phaseId": "phase-6-gcp-pde",
+          "arena": "gcp-de",
+          "title": "Google Cloud Professional Data Engineer (PDE)",
+          "threshold": 40,
+          "type": "certification",
+          "status": "pending",
+          "evidenceNote": ""
+        },
+        {
+          "id": "cert-dbt-core",
+          "phaseId": "phase-6-gcp-pde",
+          "arena": "gcp-de",
+          "title": "dbt Analytics Engineering Certification (post-FERROSTATS dbt Core port)",
+          "threshold": 40,
+          "type": "recommendation",
+          "status": "pending",
+          "evidenceNote": ""
+        },
+        {
+          "id": "cert-databricks-tf",
+          "phaseId": "phase-6-gcp-pde",
+          "arena": "gcp-de",
+          "title": "Opcionales post-PDE: Databricks Data Engineer Associate / Terraform Associate",
+          "threshold": 40,
+          "type": "recommendation",
+          "status": "pending",
+          "evidenceNote": ""
+        },
+        {
+          "id": "capstone-6-ferrostats",
+          "phaseId": "phase-6-gcp-pde",
+          "arena": "gcp-de",
+          "title": "Capstone 6: FERROSTATS v2 (dbt Core + BigQuery + Dataproc Serverless + Composer)",
+          "threshold": 40,
+          "type": "capstone",
+          "status": "pending",
+          "evidenceNote": ""
+        }
+      ]
+    }
+  ],
+  "gapAnalysis": [
+    {
+      "id": "gap-sql-hackerrank",
+      "area": "Gate Técnico SQL / Coding & Certificaciones HackerRank",
+      "severity": "Crítico (Gate #1)",
+      "finding": "Bitácora SQL Arena registra 11/36 reales (test-harness excluido; tracker Sheet/Doc congelados en 10/36 sin dates-1), 0/44 DSA, 0/24 Pandas y 0/24 Backend; bloquea APP-003 BairesDev.",
+      "action": "Completar Phase 1 (36/36 SQL) desbloqueando HackerRank SQL Basic (12), Intermediate (24) y Advanced (36), seguido de Pandas (24), Backend (24) y DSA (44).",
+      "source": "sql_arena_tracker + bitacora sql arena + Career Ops (APP-003)"
+    },
+    {
+      "id": "gap-ferrostats-v2",
+      "area": "Stack Distribuido & Orquestación en Producción (FERROSTATS v2)",
+      "severity": "Alto",
+      "finding": "CVs 01-03 respaldan BigQuery/Dataform SQLX/Cloud Run/IBM DataStage, pero roles Mid DE ($2,000-$3,500 USD) y GCP PDE exigen dbt Core, PySpark (Dataproc Serverless), Pub/Sub + Dataflow y Composer.",
+      "action": "Completar Phase 6 (gcp-de 40+ Qs) y ejecutar Technical Capstone 6: FERROSTATS v2 con dbt Core + Dataproc Serverless + Cloud Composer DAG.",
+      "source": "01_CVs_Produccion_Data_Engineering + Master Profile Doc"
+    },
+    {
+      "id": "gap-system-design",
+      "area": "System Design (SWE + Arquitecturas de Datos)",
+      "severity": "Alto",
+      "finding": "Entrevistas remotas Mid/FAANG evalúan particionamiento, CDC, backpressure, idempotencia, FinOps y cálculos de capacidad back-of-the-envelope.",
+      "action": "Completar los 8 módulos y 40+ escenarios de System Design en unified-arena + Capstone 5 (Medallion Streaming ADR + Capacity Plan).",
+      "source": "Career Ops + Master Profile Doc"
+    },
+    {
+      "id": "gap-efset-writing",
+      "area": "Escritura Técnica en Inglés (EF SET Writing 51/100 B2 -> 70+)",
+      "severity": "Medio-Alto",
+      "finding": "EF SET global 66/100 (C1 Advanced: Listening 75 C2, Speaking 69 C1, Reading 67 C1), pero Writing 51 (B2) es cuello de botella para TOEFL/OMSCS y ADRs remotos.",
+      "action": "Redactar semanalmente Patrón e Insight clave en inglés en unified-arena, ADRs de arquitectura y ensayos UoPeople antes de TOEFL/IELTS.",
+      "source": "Master Profile Doc + EF SET Certificate (66/100)"
+    },
+    {
+      "id": "gap-omscs-cgpa",
+      "area": "Estrategia Académica UoPeople -> Georgia Tech OMSCS",
+      "severity": "Estratégico",
+      "finding": "UoPeople B.S. CS (Admitted | Start: Jan 28, 2027). Acelerar materias durante Tigo on-site (04:00 AM wake-up) o transferir MATH 1280/CS Core arriesga CGPA 4.00 y elegibilidad OMSCS.",
+      "action": "Sin aceleración en Term 3 (2 materias fundamentales), cero transferencias en CS Core/Math, proteger bloques 04:15 AM y Sáb 05:30 AM con >= 7.0h de sueño.",
+      "source": "Master Profile Doc + UoPeople Plan"
+    },
+    {
+      "id": "gap-portfolio-sync",
+      "area": "Sincronización de Portafolio Público & Live Deploy",
+      "severity": "Operativo",
+      "finding": "bapatata688.github.io/resume/ reporta 89 checks CI en ADIA cuando CVs 01-03 verifican 114 checks; faltan Stanford PAI (zyrxol), Tigo (TRN-013) y unified-arena live.",
+      "action": "Desplegar unified-arena en Neon + Render + Vercel y actualizar GitHub Pages (114 checks, zyrxol, TRN-013, link live).",
+      "source": "01-03 CVs + bapatata688.github.io/resume/"
+    },
+    {
+      "id": "gap-finops-fitness",
+      "area": "FinOps Personal, Recomposición Física & Pausa Career Ops Q1",
+      "severity": "Operativo",
+      "finding": "Efectivo líquido $181 ($60 blindados Term 3) + Tigo $270 neto/mes (TRN-013); Fitness Tracker en 180 -> 164 lb (Bench 100kg x 10, 2,145 kcal, corte cafeína 11:30 AM) con alertas de sueño previo.",
+      "action": "Ahorro $69/mes en Tigo, pausa career-ops Q1 (salvo referido interno TELUS GCP $1,750/mes) con reactivación en Mes 4 (abril 2027), Track B/A diario y sueño >= 7.0h.",
+      "source": "Master Profile Doc + Career Ops + Fitness Tracker"
+    }
+  ]
+}

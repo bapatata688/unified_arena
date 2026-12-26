@@ -1,3 +1,5 @@
+import { getDialect } from '../db.js';
+import { getProblemForDialect } from '../curriculum/loader.js';
 import { readAllSubmissions } from '../telemetry/telemetry.js';
 
 const EXPLICIT_SOLUTION_COMMANDS = [
@@ -74,17 +76,20 @@ function getArenaPreSubmissionPrompt(arena) {
   }
 }
 
-export function generateSocraticGuidance({
-  problem,
+export async function generateSocraticGuidance({
+  problem: rawProblem,
   userMessage = '',
   tier = 1,
   session = {},
   telemetryBaseDir,
 }) {
+  const problem =
+    rawProblem?.arena === 'sql'
+      ? getProblemForDialect(rawProblem, getDialect())
+      : rawProblem;
   const confirmed = isExplicitSolutionConfirmation(userMessage, session);
-  const submissions = readAllSubmissions(telemetryBaseDir, problem.arena).filter(
-    (s) => s.problemId === problem.id
-  );
+  const allArenaSubmissions = await readAllSubmissions(telemetryBaseDir, problem.arena);
+  const submissions = allArenaSubmissions.filter((s) => s.problemId === problem.id);
   const latestSubmission = submissions.length > 0 ? submissions[submissions.length - 1] : null;
   const xmlContext = buildXmlEncapsulatedContext({ problem, latestSubmission, userMessage });
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Bot, ChevronDown, ChevronUp, Send } from 'lucide-react';
+import { apiFetch } from '../lib/api.js';
 
 const CONFIRM_PHRASES = [
   'dame la solución completa',
@@ -37,7 +38,7 @@ export default function SocraticTutor({ problemId, arena }) {
 
     setLoading(true);
     try {
-      const res = await fetch('/api/socratic', {
+      const res = await apiFetch('/api/socratic', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -63,7 +64,11 @@ export default function SocraticTutor({ problemId, arena }) {
         ? 'Tutor Socrático (Vectorización & Memoria)'
         : arena === 'backend'
           ? 'Tutor Socrático (REST, ASGI & Pydantic)'
-          : 'Tutor Socrático (Invariantes & Big-O)';
+          : arena === 'system-design'
+            ? 'Tutor Socrático (Arquitectura & Trade-offs)'
+            : arena === 'gcp-de'
+              ? 'Tutor Socrático (GCP Data Engineering)'
+              : 'Tutor Socrático (Invariantes & Big-O)';
 
   return (
     <div className="border-t border-slate-800 bg-slate-900/90 shrink-0">

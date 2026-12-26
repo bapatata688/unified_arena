@@ -31,7 +31,7 @@ export function validateDsaTopics() {
     for (const heading of REQUIRED_SECTIONS) {
       if (!md.includes(heading)) errors.push(`Missing section: "${heading}"`);
     }
-    if (md.length < 2000) errors.push(`Guide depth too short (${md.length} < 2000 chars)`);
+    if (md.length < 5500) errors.push(`Guide depth too short (${md.length} < 5500 chars)`);
     if (!/[┌│─┼└]/.test(md) && !/```(text|ascii)/.test(md)) errors.push('Missing ASCII diagram');
     if (!/```python/.test(md)) errors.push('Missing ```python block');
 

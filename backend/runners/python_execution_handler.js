@@ -7,6 +7,7 @@ import { sandboxMutex } from './sandbox_mutex.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PYTHON_RUNNER_PATH = path.join(__dirname, 'python_runner.py');
+const PYTHON_BIN = process.env.PYTHON_BIN || 'python';
 
 const HEAVY_IMPORT_MODES = new Set(['pandas', 'rest_client', 'fastapi_app']);
 
@@ -40,7 +41,8 @@ export function executePythonSandbox(payload) {
       const runNonce = crypto.randomBytes(16).toString('hex');
       const executionMode = payload.executionMode || 'function';
       const timeLimitMs = Number(payload.timeLimitMs) || 2000;
-      const importGraceMs = HEAVY_IMPORT_MODES.has(executionMode) ? 5000 : 1000;
+      const defaultHeavyGrace = Number(process.env.PYTHON_IMPORT_GRACE_MS) || 5000;
+      const importGraceMs = HEAVY_IMPORT_MODES.has(executionMode) ? defaultHeavyGrace : 1000;
       const spawnTimeoutMs = Number(payload.spawnTimeoutMs) || timeLimitMs + importGraceMs;
       const totalTests = Array.isArray(payload.testCases) ? payload.testCases.length : 0;
 
@@ -51,7 +53,7 @@ export function executePythonSandbox(payload) {
         timeLimitMs,
       };
 
-      const child = spawn('python', ['-u', PYTHON_RUNNER_PATH], {
+      const child = spawn(PYTHON_BIN, ['-u', PYTHON_RUNNER_PATH], {
         stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
         detached: process.platform !== 'win32',

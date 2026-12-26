@@ -8,6 +8,8 @@ import {
   Database,
   Globe,
   Lightbulb,
+  NotebookPen,
+  Save,
   Server,
   Table2,
   Zap,
@@ -16,6 +18,7 @@ import {
   ARENA_MAP,
   TRACK_LABEL_MAP,
   getDifficultyBadgeClass,
+  getSqlDialectLabel,
 } from '../constants/arenas.js';
 
 function isDataFrameObj(val) {
@@ -189,10 +192,23 @@ function HttpStepPreview({ step, idx }) {
   );
 }
 
-export default function ProblemDescription({ problem, isSolved }) {
+export default function ProblemDescription({
+  problem,
+  isSolved,
+  sqlDialect = 'mysql',
+  patternNote = '',
+  insightNote = '',
+  onPatternNoteChange,
+  onInsightNoteChange,
+  onSaveNotesNow,
+  noteSyncState = 'idle',
+  isVisitorReadOnly = false,
+}) {
   const [showDML, setShowDML] = useState(true);
   const [openHints, setOpenHints] = useState(false);
+  const [openNotes, setOpenNotes] = useState(false);
   const [showMockSpec, setShowMockSpec] = useState(true);
+  const dialectLabel = getSqlDialectLabel(sqlDialect);
 
   if (!problem) {
     return (
@@ -327,7 +343,7 @@ export default function ProblemDescription({ problem, isSolved }) {
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2 text-xs font-bold text-indigo-400">
               <Database className="w-3.5 h-3.5" />
-              <span>DDL de Creación y Datos Semilla (MySQL 8 Sandbox)</span>
+              <span>DDL de Creación y Datos Semilla ({dialectLabel} Sandbox)</span>
             </div>
             <button
               type="button"
@@ -517,6 +533,85 @@ export default function ProblemDescription({ problem, isSolved }) {
           })}
         </div>
       )}
+
+      {/* Collapsible Problem Notes (Patrón & Insight clave for Bitácora) */}
+      <div className="border border-slate-800 rounded-lg bg-slate-900/50">
+        <button
+          type="button"
+          onClick={() => setOpenNotes((v) => !v)}
+          className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-medium text-teal-300 hover:bg-slate-800/50 transition cursor-pointer"
+        >
+          <span className="flex items-center gap-2">
+            <NotebookPen className="w-4 h-4" />
+            <span>Notas de Bitácora (Patrón &amp; Insight clave)</span>
+            {(patternNote || insightNote) && (
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-teal-950/70 border border-teal-700/50 text-teal-300">
+                Con notas
+              </span>
+            )}
+          </span>
+          <span className="flex items-center gap-2">
+            {noteSyncState === 'dirty' && (
+              <span className="text-[10px] font-mono text-amber-300">Sin guardar</span>
+            )}
+            {noteSyncState === 'saving' && (
+              <span className="text-[10px] font-mono text-sky-300">Sincronizando...</span>
+            )}
+            {noteSyncState === 'saved' && (
+              <span className="text-[10px] font-mono text-emerald-400">Sincronizado</span>
+            )}
+            {openNotes ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+          </span>
+        </button>
+
+        {openNotes && (
+          <div className="px-3.5 pb-3.5 pt-2.5 border-t border-slate-800 space-y-2.5 text-xs">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                Patrón
+              </label>
+              <input
+                type="text"
+                value={patternNote}
+                onChange={(e) => onPatternNoteChange?.(e.target.value)}
+                placeholder="Ej. Anti-Join con NOT EXISTS / Two Pointers / Window LAG"
+                className="w-full bg-slate-950 border border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-teal-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                Insight clave
+              </label>
+              <textarea
+                rows={2}
+                value={insightNote}
+                onChange={(e) => onInsightNoteChange?.(e.target.value)}
+                placeholder="Ej. NOT IN falla si hay NULLs por lógica trivalente (3VL); usar NOT EXISTS o LEFT JOIN IS NULL."
+                className="w-full bg-slate-950 border border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-teal-500 resize-y"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <span className="text-[10px] text-slate-500">
+                {isVisitorReadOnly
+                  ? 'Guardado en localStorage (desbloquea Owner Key para persistir en Neon DB).'
+                  : 'Auto-sync cada 30s cuando hay cambios o al enviar solución.'}
+              </span>
+              {onSaveNotesNow && (
+                <button
+                  type="button"
+                  onClick={onSaveNotesNow}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-teal-600/20 hover:bg-teal-600/35 text-teal-200 border border-teal-500/40 text-[11px] font-medium cursor-pointer transition"
+                >
+                  <Save className="w-3 h-3" />
+                  <span>Guardar nota</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Progressive Hints */}
       {Array.isArray(problem.hints) && problem.hints.length > 0 && (

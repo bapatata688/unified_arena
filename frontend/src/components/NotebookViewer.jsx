@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { BookMarked, Check, Code2, FileCode, Loader2 } from 'lucide-react';
+import { apiFetch } from '../lib/api.js';
 
 function normalizeCellSource(source) {
   if (Array.isArray(source)) return source.join('');
@@ -20,7 +21,7 @@ export default function NotebookViewer({ onLoadCode }) {
   useEffect(() => {
     let cancelled = false;
     setLoadingList(true);
-    fetch('/api/notebooks')
+    apiFetch('/api/notebooks')
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
@@ -49,7 +50,7 @@ export default function NotebookViewer({ onLoadCode }) {
     if (!selectedSlug) return;
     let cancelled = false;
     setLoadingNotebook(true);
-    fetch(`/api/notebooks/${encodeURIComponent(selectedSlug)}`)
+    apiFetch(`/api/notebooks/${encodeURIComponent(selectedSlug)}`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();

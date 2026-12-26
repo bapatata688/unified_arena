@@ -4,11 +4,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pool from '../backend/db.js';
 import { findProblemById } from '../backend/curriculum/loader.js';
-import { validateAllSqlProblems, validateSqlProblem, validateSqlTopics } from './validators/validate_sql.js';
+import {
+  validateGcpDeArena,
+  validateGcpDeTopics,
+  validateRoadmapAndRoutine,
+  validateSystemDesignArena,
+  validateSystemDesignTopics,
+} from './validators/validate_curriculum_ext.js';
 import { validateAllDsaProblems, validateDsaProblem, validateDsaTopics } from './validators/validate_dsa.js';
+import { validateAllSqlProblems, validateSqlProblem, validateSqlTopics } from './validators/validate_sql.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const PYTHON_BIN = process.env.PYTHON_BIN || 'python';
 
 function parseArgs(argv) {
   const args = argv.slice(2);
@@ -30,7 +38,7 @@ function parseArgs(argv) {
 
 function runPythonValidator(scriptName, extraArgs = []) {
   const scriptPath = path.join(__dirname, 'validators', scriptName);
-  const res = spawnSync('python', [scriptPath, ...extraArgs], {
+  const res = spawnSync(PYTHON_BIN, [scriptPath, ...extraArgs], {
     stdio: 'inherit',
   });
   return res.status === 0;
@@ -55,16 +63,40 @@ async function runArenaValidation(arena, { topicsOnly = false } = {}) {
   if (arena === 'backend') {
     return runPythonValidator('validate_backend.py', topicsOnly ? ['--lint-topics-only'] : []);
   }
-  throw new Error(`Unknown arena '${arena}'. Expected sql | dsa | pandas | backend | all.`);
+  if (arena === 'system-design') {
+    if (topicsOnly) return validateSystemDesignTopics().success;
+    return validateSystemDesignArena({ topicsOnly: false });
+  }
+  if (arena === 'gcp-de') {
+    if (topicsOnly) return validateGcpDeTopics().success;
+    return validateGcpDeArena({ topicsOnly: false });
+  }
+  if (arena === 'roadmap') {
+    if (topicsOnly) return true;
+    return validateRoadmapAndRoutine();
+  }
+  throw new Error(
+    `Unknown arena '${arena}'. Expected sql | dsa | pandas | backend | system-design | gcp-de | roadmap | all.`
+  );
 }
 
 async function main() {
   const { command, arena, positional } = parseArgs(process.argv);
-  const targetArenas = arena === 'all' ? ['sql', 'dsa', 'pandas', 'backend'] : [arena];
+  const allArenasForTopics = ['sql', 'dsa', 'pandas', 'backend', 'system-design', 'gcp-de'];
+  const allTargetsForValidate = [
+    'sql',
+    'dsa',
+    'pandas',
+    'backend',
+    'system-design',
+    'gcp-de',
+    'roadmap',
+  ];
 
   try {
     switch (command) {
       case 'lint-topics': {
+        const targetArenas = arena === 'all' ? allArenasForTopics : [arena];
         let ok = true;
         for (const a of targetArenas) {
           const passed = await runArenaValidation(a, { topicsOnly: true });
@@ -101,6 +133,7 @@ async function main() {
       }
 
       case 'validate-all': {
+        const targetArenas = arena === 'all' ? allTargetsForValidate : [arena];
         console.log('\n================================================================');
         console.log(`UNIFIED ARENA VALIDATION HARNESS (--arena ${arena})`);
         console.log('================================================================\n');
@@ -116,7 +149,7 @@ async function main() {
         console.log('\n================================================================');
         console.log('CONSOLIDATED HARNESS SUMMARY');
         for (const [k, v] of Object.entries(summary)) {
-          console.log(`• ${k.toUpperCase().padEnd(10)}: ${v ? 'APPROVED' : 'FAILED'}`);
+          console.log(`• ${k.toUpperCase().padEnd(15)}: ${v ? 'APPROVED' : 'FAILED'}`);
         }
         console.log('================================================================\n');
         process.exit(allPassed ? 0 : 1);
@@ -125,8 +158,8 @@ async function main() {
       default: {
         console.log(`
 Unified Arena Harness CLI:
-  node harness/cli.js validate-all [--arena sql|dsa|pandas|backend|all]
-  node harness/cli.js lint-topics  [--arena sql|dsa|pandas|backend|all]
+  node harness/cli.js validate-all [--arena sql|dsa|pandas|backend|system-design|gcp-de|roadmap|all]
+  node harness/cli.js lint-topics  [--arena sql|dsa|pandas|backend|system-design|gcp-de|all]
   node harness/cli.js test-problem <problemId>
         `);
         process.exit(0);

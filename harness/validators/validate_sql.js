@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import pool from '../../backend/db.js';
+import pool, { ensureAppSchema, getDialect, getPool } from '../../backend/db.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -49,12 +49,109 @@ export function validateSqlTopics() {
   return { success: passedCount === topics.length, passedCount, totalCount: topics.length };
 }
 
+async function validateSqlProblemPostgres(problem, checkAdversarialEmpty) {
+  const errors = [];
+  const warnings = [];
+  const schemaDDL = problem.schemaDDL_pg ?? problem.schemaDDL;
+  const seedDML = problem.seedDML_pg ?? problem.seedDML;
+  const solutionSQL = problem.solutionSQL_pg ?? problem.solutionSQL;
+
+  const requiredFields = ['id', 'topicId', 'title', 'difficulty', 'description', 'expectedColumns'];
+  for (const field of requiredFields) {
+    if (!problem[field]) errors.push(`Missing field '${field}'`);
+  }
+  if (!schemaDDL) errors.push("Missing field 'schemaDDL' / 'schemaDDL_pg'");
+  if (!seedDML) errors.push("Missing field 'seedDML' / 'seedDML_pg'");
+  if (!solutionSQL) errors.push("Missing field 'solutionSQL' / 'solutionSQL_pg'");
+  if (errors.length > 0) return { id: problem.id, title: problem.title, success: false, errors, warnings };
+
+  await ensureAppSchema();
+  const pgPool = getPool();
+  let client;
+  let txActive = false;
+  let destroyOnRelease = false;
+
+  try {
+    client = await pgPool.connect();
+    await client.query('BEGIN');
+    txActive = true;
+    await client.query('SET LOCAL search_path TO sql_sandbox');
+    await client.query(schemaDDL);
+    await client.query(seedDML);
+
+    const startTime = Date.now();
+    await client.query('SAVEPOINT val_sp');
+    await client.query('SET LOCAL statement_timeout = 5000');
+    const res = await client.query(solutionSQL);
+    await client.query('RELEASE SAVEPOINT val_sp');
+    const executionTimeMs = Date.now() - startTime;
+
+    const finalRes = Array.isArray(res) ? res[res.length - 1] : res;
+    const actualRows = Array.isArray(finalRes?.rows) ? finalRes.rows : [];
+    const actualColumns = Array.isArray(finalRes?.fields)
+      ? finalRes.fields.map((f) => f?.name?.toLowerCase()).filter(Boolean)
+      : [];
+    const expectedCols = (problem.expectedColumns || []).map((c) => c.toLowerCase());
+
+    if (actualColumns.length !== expectedCols.length) {
+      errors.push(`Column count mismatch: expected ${expectedCols.length}, got ${actualColumns.length}`);
+    } else {
+      for (let i = 0; i < expectedCols.length; i++) {
+        if (actualColumns[i] !== expectedCols[i]) {
+          errors.push(`Column mismatch at [${i}]: expected '${expectedCols[i]}', got '${actualColumns[i]}'`);
+        }
+      }
+    }
+
+    if (checkAdversarialEmpty) {
+      await client.query('ROLLBACK');
+      txActive = false;
+      await client.query('BEGIN');
+      txActive = true;
+      await client.query('SET LOCAL search_path TO sql_sandbox');
+      await client.query(schemaDDL);
+      await client.query('SET LOCAL statement_timeout = 5000');
+      await client.query(solutionSQL);
+    }
+
+    return {
+      id: problem.id,
+      title: problem.title,
+      success: errors.length === 0,
+      executionTimeMs,
+      rowCount: actualRows.length,
+      errors,
+      warnings,
+    };
+  } catch (err) {
+    errors.push(err.message);
+    return { id: problem.id, title: problem.title, success: false, errors, warnings };
+  } finally {
+    if (client) {
+      if (txActive) {
+        try {
+          await client.query('ROLLBACK');
+        } catch (_) {
+          destroyOnRelease = true;
+        }
+      }
+      try {
+        client.release(destroyOnRelease);
+      } catch (_) {}
+    }
+  }
+}
+
 export async function validateSqlProblem(problemOrId, { checkAdversarialEmpty = false } = {}) {
   let problem = problemOrId;
   if (typeof problemOrId === 'string') {
     const problems = JSON.parse(fs.readFileSync(PROBLEMS_PATH, 'utf8'));
     problem = problems.find((p) => p.id === problemOrId);
     if (!problem) throw new Error(`SQL problem '${problemOrId}' not found.`);
+  }
+
+  if (getDialect() === 'postgres') {
+    return validateSqlProblemPostgres(problem, checkAdversarialEmpty);
   }
 
   const errors = [];
@@ -115,14 +212,15 @@ export async function validateSqlProblem(problemOrId, { checkAdversarialEmpty = 
 
 export async function validateAllSqlProblems() {
   const problems = JSON.parse(fs.readFileSync(PROBLEMS_PATH, 'utf8'));
+  const dialect = getDialect();
   let passCount = 0;
   for (const prob of problems) {
     const res = await validateSqlProblem(prob);
     if (res.success) {
       passCount++;
-      console.log(`[PASS] [SQL] ${res.id.padEnd(16)} (${res.rowCount} rows, ${res.executionTimeMs}ms)`);
+      console.log(`[PASS] [SQL:${dialect}] ${res.id.padEnd(16)} (${res.rowCount} rows, ${res.executionTimeMs}ms)`);
     } else {
-      console.error(`[FAIL] [SQL] ${res.id}: ${res.errors.join('; ')}`);
+      console.error(`[FAIL] [SQL:${dialect}] ${res.id}: ${res.errors.join('; ')}`);
     }
   }
   return { success: passCount === problems.length, passCount, totalCount: problems.length };

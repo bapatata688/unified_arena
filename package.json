@@ -1,7 +1,7 @@
 {
   "name": "unified-arena",
   "version": "1.0.0",
-  "description": "Unified Data & Software Engineering Arena (SQL, DSA, Pandas, Backend/FastAPI) on a single Express + React + Monaco server",
+  "description": "Unified Data & Software Engineering Arena (SQL, DSA, Pandas, Backend/FastAPI, System Design, GCP DE) on Express + React + Monaco",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,14 +15,19 @@
     "validate:dsa": "node harness/cli.js validate-all --arena dsa",
     "validate:pandas": "node harness/cli.js validate-all --arena pandas",
     "validate:backend": "node harness/cli.js validate-all --arena backend",
-    "test:sql": "node backend/tests/sql/test_all_problems.js && node backend/tests/sql/test_api_security.js && node backend/tests/sql/test_curriculum_edge_cases.js && node backend/tests/sql/test_runner_regression.js && node backend/tests/sql/test_adversarial_m1.js && node backend/tests/sql/test_adversarial_m2_challenger.js && node backend/tests/sql/test_edge_cases.js && node backend/tests/sql/test_stress_challenger.js",
+    "validate:system-design": "node harness/cli.js validate-all --arena system-design",
+    "validate:gcp-de": "node harness/cli.js validate-all --arena gcp-de",
+    "validate:roadmap": "node harness/cli.js validate-all --arena roadmap",
+    "test:sql": "node -e \"import('node:child_process').then(({spawnSync})=>{const pg=Boolean(process.env.DATABASE_URL)||process.env.DB_DIALECT==='postgres';const files=pg?['backend/tests/sql/test_postgres_sql.js','backend/tests/sql/test_api_security.js','backend/tests/test_gate2_challenger_regressions.js']:['backend/tests/sql/test_all_problems.js','backend/tests/sql/test_api_security.js','backend/tests/sql/test_curriculum_edge_cases.js','backend/tests/sql/test_runner_regression.js','backend/tests/sql/test_adversarial_m1.js','backend/tests/sql/test_adversarial_m2_challenger.js','backend/tests/sql/test_edge_cases.js','backend/tests/sql/test_stress_challenger.js'];for(const f of files){const r=spawnSync('node',[f],{stdio:'inherit'});if(r.status!==0)process.exit(r.status||1);}});\"",
+    "test:sql:pg": "node backend/tests/sql/test_postgres_sql.js && node backend/tests/test_gate2_challenger_regressions.js",
     "test:dsa": "python backend/tests/dsa/test_codecs.py && node backend/tests/dsa/test_api_security.js && node backend/tests/dsa/test_telemetry.js && node backend/tests/dsa/test_runner_sandbox.js && node backend/tests/dsa/test_curriculum_challenger.js",
     "test:pandas": "python backend/tests/test_pandas_arena.py",
     "test:backend": "python backend/tests/test_backend_arena.py",
+    "test:roadmap": "node backend/tests/test_roadmap_quiz_persistence.js && python backend/tests/test_routine_schedule.py",
     "test:e2e": "node backend/tests/test_unified_server.js",
     "test:policy": "python backend/tests/test_no_pytest_matplotlib.py",
     "test:challenger": "python backend/tests/test_challenger_probes.py",
-    "test:all": "npm run test:policy && npm run test:sql && npm run test:dsa && npm run test:pandas && npm run test:backend && npm run test:challenger && npm run test:e2e"
+    "test:all": "npm run test:policy && npm run test:sql && npm run test:dsa && npm run test:pandas && npm run test:backend && npm run test:challenger && npm run test:roadmap && npm run test:e2e"
   },
   "author": "Diego Alejandro Escobar Barahona",
   "license": "MIT"

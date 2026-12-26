@@ -3,10 +3,164 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../../server.js';
-import { applyPostGenerationCodeFilter } from '../../socratic/tutor_engine.js';
-import { getTelemetryPaths } from '../../telemetry/telemetry.js';
+import { loadProblems } from '../../curriculum/loader.js';
+import {
+  applyPostGenerationCodeFilter,
+  generateSocraticGuidance,
+} from '../../socratic/tutor_engine.js';
+import {
+  buildBitacoraExport,
+  getDailySessions,
+  getMilestoneStates,
+  getProgressState,
+  getQuizAttempts,
+  recordQuizAttempt,
+  syncProgressState,
+  upsertDailySession,
+  upsertMilestoneState,
+} from '../../telemetry/persistence.js';
+import {
+  getTelemetryPaths,
+  getTelemetrySummary,
+  logSubmission,
+  readAllSubmissions,
+} from '../../telemetry/telemetry.js';
 
-async function runTests() {
+async function runDirectTelemetryAndPersistenceTests() {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'unified-tel-unit-'));
+  try {
+    const catalog = loadProblems();
+
+    // 1. Direct async logSubmission + readAllSubmissions + non-catalog (test-harness) filtering
+    await logSubmission(
+      {
+        arena: 'sql',
+        problemId: 'test-harness',
+        problemTitle: 'Harness Verification Problem',
+        status: 'ACCEPTED',
+        executionTimeMs: 12,
+        query: 'SELECT 1;',
+      },
+      tmpDir
+    );
+    await logSubmission(
+      {
+        arena: 'sql',
+        problemId: 'nulls-1',
+        problemTitle: '1. Bono de Empleados (Employee Bonus)',
+        topicId: 'nulls',
+        difficulty: 'Easy',
+        status: 'ACCEPTED',
+        executionTimeMs: 4,
+        query: 'SELECT e.name, b.bonus FROM Employee e LEFT JOIN Bonus b ON e.empId = b.empId WHERE b.bonus < 1000 OR b.bonus IS NULL;',
+      },
+      tmpDir
+    );
+    await logSubmission(
+      {
+        arena: 'dsa',
+        problemId: 'two-sum',
+        topicId: 'arrays-and-hashing',
+        status: 'ACCEPTED',
+        executionTimeMs: 18,
+        peakMemoryBytes: 1024,
+        passedTests: 3,
+        totalTests: 3,
+        code: 'class Solution:\n    def twoSum(self, nums, target):\n        return [0, 1]',
+      },
+      tmpDir
+    );
+
+    const allSubs = await readAllSubmissions(tmpDir);
+    assert.equal(allSubs.length, 3);
+
+    const summary = await getTelemetrySummary(catalog, tmpDir);
+    assert.equal(summary.solvedCount, 2, 'test-harness must be excluded from solvedCount');
+    assert.equal(summary.solvedProblems.includes('test-harness'), false);
+    assert.equal(summary.byArena.sql.solvedCount, 1);
+    assert.equal(summary.byArena.dsa.solvedCount, 1);
+    assert.ok(summary.byArena['system-design'], 'byArena must include system-design');
+    assert.ok(summary.byArena['gcp-de'], 'byArena must include gcp-de');
+    assert.equal(summary.byArena['system-design'].kind, 'quiz');
+    assert.equal(summary.byArena['gcp-de'].kind, 'quiz');
+
+    // 2. Quiz attempts, daily sessions, roadmap milestones, progress sync, and Bitacora export
+    await recordQuizAttempt(
+      {
+        questionId: 'gcp-pde-bq-q1',
+        arena: 'gcp-de',
+        topicId: 'gcp-pde-bigquery-internals',
+        selectedOptionIds: ['B'],
+        isCorrect: true,
+        notes: 'Partition + cluster',
+      },
+      tmpDir
+    );
+    const quizAttempts = await getQuizAttempts({ arena: 'gcp-de' }, tmpDir);
+    assert.equal(quizAttempts.length, 1);
+    assert.equal(quizAttempts[0].isCorrect, true);
+
+    await upsertDailySession(
+      {
+        sessionDate: '2027-01-04',
+        completedBlocks: ['mon-wake', 'mon-morning-focus'],
+        sessionNotes: 'Completed nulls-1 and BigQuery study',
+        studyMinutes: 90,
+        energyRating: 4,
+      },
+      tmpDir
+    );
+    const sessions = await getDailySessions({}, tmpDir);
+    assert.equal(sessions.length, 1);
+    assert.equal(sessions[0].studyMinutes, 90);
+
+    await upsertMilestoneState(
+      {
+        milestoneId: 'ms-hr-sql-basic',
+        status: 'COMPLETED',
+        evidenceNote: 'Passed HackerRank SQL Basic',
+      },
+      tmpDir
+    );
+    const milestones = await getMilestoneStates(tmpDir);
+    assert.equal(milestones['ms-hr-sql-basic'].status, 'COMPLETED');
+
+    await syncProgressState(
+      {
+        problemId: 'nulls-1',
+        arena: 'sql',
+        topicId: 'nulls',
+        status: 'ACCEPTED',
+        patternNote: 'LEFT JOIN + IS NULL filtering',
+        insightNote: 'Never put right-table filter in WHERE without IS NULL',
+      },
+      tmpDir
+    );
+    const pState = await getProgressState(tmpDir);
+    assert.equal(pState.problems['nulls-1'].patternNote, 'LEFT JOIN + IS NULL filtering');
+
+    const bitacora = await buildBitacoraExport({ format: 'md', baseDir: tmpDir });
+    assert.ok(bitacora.markdown.includes('# Bitácora Unified Arena'));
+    assert.ok(bitacora.markdown.includes('[nulls-1]'));
+    assert.equal(bitacora.markdown.includes('test-harness'), false);
+    assert.ok(bitacora.markdown.includes('LEFT JOIN + IS NULL filtering'));
+
+    // 3. Direct async Socratic guidance
+    const twoSum = catalog.find((p) => p.id === 'two-sum');
+    const soc = await generateSocraticGuidance({
+      problem: twoSum,
+      userMessage: 'Dame una pista',
+      tier: 1,
+      telemetryBaseDir: tmpDir,
+    });
+    assert.equal(soc.mode, 'SOCRATIC_GUIDE');
+    console.log('[PASS] Direct async telemetry, persistence, bitacora & Socratic unit tests passed');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+async function runHttpTests() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'unified-dsa-tel-'));
   const app = createApp({
     rateLimitMax: 100,
@@ -63,7 +217,7 @@ async function runTests() {
     assert.ok(parsedSecond.code.includes('def twoSum'));
     assert.ok(parsedSecond.timestamp);
 
-    // 3. Verify GET /api/telemetry?arena=dsa calculations
+    // 3. Verify GET /api/telemetry?arena=dsa calculations (requires M3 async await in server.js)
     const telRes = await fetch(`${baseUrl}/api/telemetry?arena=dsa`);
     assert.equal(telRes.status, 200);
     const tel = await telRes.json();
@@ -115,7 +269,5 @@ async function runTests() {
   }
 }
 
-runTests().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+await runDirectTelemetryAndPersistenceTests();
+await runHttpTests();

@@ -3,20 +3,38 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ensureAppSchema, getDialect } from './db.js';
 import {
+  ARENA_DEFINITIONS,
   findProblemById,
+  findQuizById,
   findTopicById,
   getArenasCatalog,
   getTracksCatalog,
   loadProblems,
+  loadQuizzes,
+  loadRoadmap,
+  loadRoutine,
   loadTopics,
   reloadCurriculum,
   stripProblemSecrets,
+  stripQuizSecrets,
 } from './curriculum/loader.js';
 import { getNotebook, listNotebooks } from './curriculum/notebooks.js';
 import { executePythonSandbox } from './runners/python_execution_handler.js';
 import { executeQuery } from './runners/sql_runner.js';
 import { generateSocraticGuidance } from './socratic/tutor_engine.js';
+import {
+  buildBitacoraExport,
+  getDailySessions,
+  getMilestoneStates,
+  getProgressState,
+  getQuizAttempts,
+  recordQuizAttempt,
+  syncProgressState,
+  upsertDailySession,
+  upsertMilestoneState,
+} from './telemetry/persistence.js';
 import {
   getTelemetrySummary,
   logSubmission,
@@ -28,8 +46,55 @@ const __dirname = path.dirname(__filename);
 const FRONTEND_DIST_DIR = path.resolve(__dirname, '../frontend/dist');
 const FRONTEND_INDEX_HTML = path.join(FRONTEND_DIST_DIR, 'index.html');
 
-const ALLOWED_ORIGIN_PATTERNS = [/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
+const LOCAL_ORIGIN_PATTERNS = [/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 const MAX_CODE_CHARS = 10_000;
+const VALID_MILESTONE_STATUSES = new Set(['pending', 'in_progress', 'completed']);
+
+function buildCorsOriginMatchers() {
+  const raw = process.env.CORS_ORIGIN || '';
+  const entries = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  return entries.map((entry) => {
+    if (entry.includes('*')) {
+      const escaped = entry
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/\\\*/g, '[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)*');
+      return new RegExp(`^${escaped}$`);
+    }
+    return entry;
+  });
+}
+
+function isOriginAllowed(origin) {
+  if (!origin) return true;
+  if (LOCAL_ORIGIN_PATTERNS.some((re) => re.test(origin))) return true;
+  const configured = buildCorsOriginMatchers();
+  return configured.some((matcher) =>
+    matcher instanceof RegExp ? matcher.test(origin) : matcher === origin
+  );
+}
+
+function isWriteAuthorized(req) {
+  const writeKey = process.env.ARENA_WRITE_KEY;
+  if (!writeKey) return true;
+  return req.get('x-arena-key') === writeKey;
+}
+
+function isValidCalendarDate(dateStr) {
+  if (typeof dateStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    return false;
+  }
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
 
 function createRateLimiter({ maxRequests = 30, windowMs = 10_000 } = {}) {
   const hits = new Map();
@@ -37,6 +102,18 @@ function createRateLimiter({ maxRequests = 30, windowMs = 10_000 } = {}) {
     const ip = req.ip || req.socket?.remoteAddress || '127.0.0.1';
     const now = Date.now();
     const windowStart = now - windowMs;
+
+    if (hits.size > 500) {
+      for (const [key, list] of hits.entries()) {
+        const active = list.filter((ts) => ts > windowStart);
+        if (active.length === 0) {
+          hits.delete(key);
+        } else if (active.length !== list.length) {
+          hits.set(key, active);
+        }
+      }
+    }
+
     const timestamps = (hits.get(ip) || []).filter((ts) => ts > windowStart);
     if (timestamps.length >= maxRequests) {
       return res.status(429).json({
@@ -55,6 +132,8 @@ export function createApp({
   telemetryBaseDir,
 } = {}) {
   const app = express();
+  app.set('trust proxy', 1);
+
   const executionRateLimiter = createRateLimiter({
     maxRequests: rateLimitMax,
     windowMs: rateLimitWindowMs,
@@ -63,7 +142,7 @@ export function createApp({
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || ALLOWED_ORIGIN_PATTERNS.some((re) => re.test(origin))) {
+        if (isOriginAllowed(origin)) {
           return callback(null, true);
         }
         return callback(new Error('Origin not allowed by CORS'));
@@ -97,21 +176,48 @@ export function createApp({
     res.json({
       status: 'ok',
       service: 'unified-arena',
-      arenas: ['sql', 'dsa', 'pandas', 'backend'],
+      arenas: ARENA_DEFINITIONS.map((a) => a.id),
+      sqlDialect: getDialect(),
+      writeProtected: Boolean(process.env.ARENA_WRITE_KEY),
     });
   });
 
   // Catalog & Tracks
   app.get('/api/arenas', (req, res) => {
-    res.json(getArenasCatalog());
+    res.json(getArenasCatalog({ sqlDialect: getDialect() }));
   });
 
-  app.get('/api/tracks', (req, res) => {
-    const records = readAllSubmissions(telemetryBaseDir);
-    const solvedSet = new Set(
-      records.filter((r) => r.status === 'ACCEPTED').map((r) => r.problemId)
-    );
-    res.json(getTracksCatalog(solvedSet));
+  app.get('/api/tracks', async (req, res) => {
+    try {
+      const catalog = loadProblems();
+      const problemIndex = new Map(catalog.map((p) => [p.id, p]));
+      const records = await readAllSubmissions(telemetryBaseDir);
+      const solvedSet = new Set(
+        records
+          .filter((r) => r.status === 'ACCEPTED' && problemIndex.has(r.problemId))
+          .map((r) => r.problemId)
+      );
+
+      const allQuizzes = loadQuizzes();
+      const quizIndex = new Map(allQuizzes.map((q) => [q.id, q]));
+      const quizAttempts = await getQuizAttempts({}, telemetryBaseDir);
+      const latestQuizMap = new Map();
+      for (const att of quizAttempts) {
+        if (quizIndex.has(att.questionId)) {
+          latestQuizMap.set(att.questionId, att);
+        }
+      }
+      const solvedQuizSet = new Set(
+        Array.from(latestQuizMap.entries())
+          .filter(([, att]) => att.isCorrect)
+          .map(([qid]) => qid)
+      );
+
+      res.json(getTracksCatalog(solvedSet, solvedQuizSet));
+    } catch (err) {
+      console.error('Tracks error:', err);
+      res.status(500).json({ error: err.message });
+    }
   });
 
   app.get('/api/topics', (req, res) => {
@@ -139,10 +245,13 @@ export function createApp({
     if (!problem) {
       return res.status(404).json({ error: 'Problem not found' });
     }
-    res.json(stripProblemSecrets(problem));
+    res.json(stripProblemSecrets(problem, getDialect()));
   });
 
   app.post('/api/curriculum/reload', (req, res) => {
+    if (!isWriteAuthorized(req)) {
+      return res.status(401).json({ error: 'Unauthorized: Valid X-Arena-Key header required.' });
+    }
     const counts = reloadCurriculum();
     res.json({
       success: true,
@@ -248,59 +357,75 @@ export function createApp({
     if (!validated) return;
     const { problem, code } = validated;
     const topic = findTopicById(problem.topicId, problem.arena);
+    const authorized = isWriteAuthorized(req);
 
     try {
       const result = await runProblemExecution(problem, code, true);
 
-      if (problem.arena === 'sql') {
-        logSubmission(
-          {
-            arena: 'sql',
-            problemId: problem.id,
-            problemTitle: problem.title,
-            difficulty: problem.difficulty,
-            topicTitle: topic ? topic.title : '',
-            status: result.status,
-            executionTimeMs: result.executionTimeMs,
-            query: code,
-            rowCount: result.output ? result.output.length : 0,
-            diff: result.diff,
-            error: result.error,
-          },
-          telemetryBaseDir
-        );
-      } else {
-        logSubmission(
-          {
-            arena: problem.arena,
-            problemId: problem.id,
-            topicId: problem.topicId,
-            status: result.status,
-            executionTimeMs: result.executionTimeMs,
-            peakMemoryBytes: result.peakMemoryBytes,
-            passedTests: result.passedTests,
-            totalTests: result.totalTests,
-            code,
-            error: result.error,
-          },
-          telemetryBaseDir
-        );
+      if (authorized) {
+        if (problem.arena === 'sql') {
+          await logSubmission(
+            {
+              arena: 'sql',
+              problemId: problem.id,
+              problemTitle: problem.title,
+              topicId: problem.topicId,
+              difficulty: problem.difficulty,
+              topicTitle: topic ? topic.title : '',
+              status: result.status,
+              executionTimeMs: result.executionTimeMs,
+              query: code,
+              rowCount: result.output ? result.output.length : 0,
+              diff: result.diff,
+              error: result.error,
+            },
+            telemetryBaseDir
+          );
+        } else {
+          await logSubmission(
+            {
+              arena: problem.arena,
+              problemId: problem.id,
+              problemTitle: problem.title,
+              topicId: problem.topicId,
+              difficulty: problem.difficulty,
+              status: result.status,
+              executionTimeMs: result.executionTimeMs,
+              peakMemoryBytes: result.peakMemoryBytes,
+              passedTests: result.passedTests,
+              totalTests: result.totalTests,
+              code,
+              error: result.error,
+            },
+            telemetryBaseDir
+          );
+        }
       }
 
-      res.json(result);
+      res.json({
+        ...result,
+        persisted: authorized,
+        accessMode: authorized ? 'owner' : 'visitor',
+      });
     } catch (err) {
       console.error('Submit error:', err);
       res.status(500).json({ error: err.message });
     }
   });
 
-  app.get('/api/telemetry', (req, res) => {
-    const { arena, track } = req.query || {};
-    const catalog = loadProblems();
-    res.json(getTelemetrySummary(catalog, telemetryBaseDir, { arena, track }));
+  app.get('/api/telemetry', async (req, res) => {
+    try {
+      const { arena, track } = req.query || {};
+      const catalog = loadProblems();
+      const summary = await getTelemetrySummary(catalog, telemetryBaseDir, { arena, track });
+      res.json(summary);
+    } catch (err) {
+      console.error('Telemetry error:', err);
+      res.status(500).json({ error: err.message });
+    }
   });
 
-  app.post('/api/socratic', executionRateLimiter, (req, res) => {
+  app.post('/api/socratic', executionRateLimiter, async (req, res) => {
     const { problemId, message = '', tier = 1, session = {} } = req.body || {};
     if (typeof problemId !== 'string' || !problemId.trim()) {
       return res.status(400).json({ error: 'Bad Request: problemId must be a non-empty string.' });
@@ -309,14 +434,422 @@ export function createApp({
     if (!problem) {
       return res.status(404).json({ error: `Problem '${problemId}' not found.` });
     }
-    const guidance = generateSocraticGuidance({
-      problem,
-      userMessage: message,
-      tier,
-      session,
-      telemetryBaseDir,
-    });
-    res.json(guidance);
+    try {
+      const guidance = await generateSocraticGuidance({
+        problem,
+        userMessage: message,
+        tier,
+        session,
+        telemetryBaseDir,
+      });
+      res.json(guidance);
+    } catch (err) {
+      console.error('Socratic error:', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Quiz Endpoints (System Design & GCP Data Engineer)
+  app.get('/api/quizzes', async (req, res) => {
+    try {
+      const { arena, topicId, difficulty, track } = req.query || {};
+      const quizzes = loadQuizzes({ arena, topicId, difficulty, track });
+      const attempts = await getQuizAttempts({ arena, topicId }, telemetryBaseDir);
+      const latestByQuestion = new Map();
+      for (const att of attempts) {
+        latestByQuestion.set(att.questionId, att);
+      }
+
+      const enriched = quizzes.map((q) => {
+        const safe = stripQuizSecrets(q);
+        const att = latestByQuestion.get(q.id);
+        return {
+          ...safe,
+          attempted: Boolean(att),
+          lastCorrect: att ? Boolean(att.isCorrect) : null,
+          lastSelectedOptionIds: att ? att.selectedOptionIds : [],
+        };
+      });
+
+      res.json(enriched);
+    } catch (err) {
+      console.error('Get quizzes error:', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/quiz/submit', async (req, res) => {
+    const body = req.body || {};
+    const { questionId, selectedOptionIds, notes } = body;
+
+    if (typeof questionId !== 'string' || !questionId.trim()) {
+      return res.status(400).json({ error: 'Bad Request: questionId must be a non-empty string.' });
+    }
+    if (
+      !Array.isArray(selectedOptionIds) ||
+      selectedOptionIds.length === 0 ||
+      selectedOptionIds.some((id) => typeof id !== 'string' || !id.trim())
+    ) {
+      return res.status(400).json({
+        error: 'Bad Request: selectedOptionIds must be a non-empty array of option IDs.',
+      });
+    }
+
+    const quiz = findQuizById(questionId.trim());
+    if (!quiz) {
+      return res.status(404).json({ error: `Quiz question '${questionId}' not found.` });
+    }
+
+    const normalizedSelected = Array.from(new Set(selectedOptionIds.map((id) => id.trim())));
+    const correctSet = new Set((quiz.correctOptionIds || []).map(String));
+    const selectedSet = new Set(normalizedSelected);
+    const isCorrect =
+      selectedSet.size === correctSet.size &&
+      Array.from(selectedSet).every((id) => correctSet.has(id));
+
+    const authorized = isWriteAuthorized(req);
+
+    try {
+      if (authorized) {
+        await recordQuizAttempt(
+          {
+            questionId: quiz.id,
+            arena: quiz.arena,
+            topicId: quiz.topicId || '',
+            selectedOptionIds: normalizedSelected,
+            isCorrect,
+            notes: typeof notes === 'string' ? notes : '',
+          },
+          telemetryBaseDir
+        );
+      }
+
+      const arenaQuizzes = loadQuizzes({ arena: quiz.arena });
+      const arenaQuizIds = new Set(arenaQuizzes.map((q) => q.id));
+      const arenaAttempts = await getQuizAttempts({ arena: quiz.arena }, telemetryBaseDir);
+      const latestMap = new Map();
+      for (const att of arenaAttempts) {
+        if (arenaQuizIds.has(att.questionId)) {
+          latestMap.set(att.questionId, att);
+        }
+      }
+      if (!authorized) {
+        latestMap.set(quiz.id, { questionId: quiz.id, isCorrect });
+      }
+
+      const total = arenaQuizzes.length;
+      const answered = latestMap.size;
+      const correct = Array.from(latestMap.values()).filter((a) => a.isCorrect).length;
+      const accuracyPct = answered > 0 ? Number(((correct / answered) * 100).toFixed(1)) : 0;
+
+      res.json({
+        questionId: quiz.id,
+        arena: quiz.arena,
+        isCorrect,
+        correctOptionIds: quiz.correctOptionIds,
+        explanation: quiz.explanation || '',
+        persisted: authorized,
+        accessMode: authorized ? 'owner' : 'visitor',
+        scoreSummary: {
+          correct,
+          total,
+          answered,
+          accuracyPct,
+        },
+      });
+    } catch (err) {
+      console.error('Submit quiz error:', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Roadmap, Routine 2027, Daily Sessions, Progress Sync & Bitácora Export
+  app.get('/api/roadmap', async (req, res) => {
+    try {
+      const roadmap = loadRoadmap();
+      if (!roadmap) {
+        return res.status(404).json({ error: 'Roadmap configuration not found.' });
+      }
+      const [milestoneStates, telemetry] = await Promise.all([
+        getMilestoneStates(telemetryBaseDir),
+        getTelemetrySummary(loadProblems(), telemetryBaseDir),
+      ]);
+
+      const phases = Array.isArray(roadmap.phases)
+        ? roadmap.phases.map((phase) => {
+            const stat = telemetry.byArena?.[phase.arena];
+            const completedCount = stat
+              ? stat.kind === 'quiz'
+                ? stat.correctCount ?? 0
+                : stat.solvedCount ?? 0
+              : 0;
+
+            const milestones = Array.isArray(phase.milestones)
+              ? phase.milestones.map((m) => {
+                  const persisted = milestoneStates[m.id];
+                  return {
+                    ...m,
+                    status: persisted?.status
+                      ? String(persisted.status).toLowerCase()
+                      : m.status || 'pending',
+                    evidenceNote:
+                      persisted?.evidenceNote !== undefined
+                        ? persisted.evidenceNote
+                        : m.evidenceNote || '',
+                    completedAt: persisted?.completedAt || null,
+                  };
+                })
+              : [];
+
+            return {
+              ...phase,
+              completedCount,
+              milestones,
+            };
+          })
+        : [];
+
+      res.json({
+        ...roadmap,
+        phases,
+        milestonesState: milestoneStates,
+      });
+    } catch (err) {
+      console.error('Roadmap error:', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/roadmap/milestone', async (req, res) => {
+    if (!isWriteAuthorized(req)) {
+      return res.status(401).json({ error: 'Unauthorized: Valid X-Arena-Key header required.' });
+    }
+    const { milestoneId, status, evidenceNote } = req.body || {};
+    if (typeof milestoneId !== 'string' || !milestoneId.trim()) {
+      return res.status(400).json({ error: 'Bad Request: milestoneId must be a non-empty string.' });
+    }
+    const normStatus = String(status || '').trim().toLowerCase();
+    if (!VALID_MILESTONE_STATUSES.has(normStatus)) {
+      return res.status(400).json({
+        error: "Bad Request: status must be one of 'pending', 'in_progress', or 'completed'.",
+      });
+    }
+
+    try {
+      const record = await upsertMilestoneState(
+        {
+          milestoneId: milestoneId.trim(),
+          status: normStatus,
+          evidenceNote: typeof evidenceNote === 'string' ? evidenceNote : '',
+        },
+        telemetryBaseDir
+      );
+      res.json({
+        ok: true,
+        persisted: true,
+        milestone: {
+          ...record,
+          status: String(record.status).toLowerCase(),
+        },
+      });
+    } catch (err) {
+      console.error('Milestone update error:', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/routine', (req, res) => {
+    const routine = loadRoutine();
+    if (!routine) {
+      return res.status(404).json({ error: 'Routine configuration not found.' });
+    }
+    res.json(routine);
+  });
+
+  app.get('/api/sessions', async (req, res) => {
+    try {
+      const { from, to, limit } = req.query || {};
+      const sessions = await getDailySessions({ from, to, limit }, telemetryBaseDir);
+      res.json({ sessions });
+    } catch (err) {
+      console.error('Get sessions error:', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/sessions', async (req, res) => {
+    if (!isWriteAuthorized(req)) {
+      return res.status(401).json({ error: 'Unauthorized: Valid X-Arena-Key header required.' });
+    }
+    const { sessionDate, completedBlocks, sessionNotes, studyMinutes, energyRating } =
+      req.body || {};
+    const trimmedDate = typeof sessionDate === 'string' ? sessionDate.trim() : '';
+    if (!isValidCalendarDate(trimmedDate)) {
+      return res.status(400).json({
+        error: 'Bad Request: sessionDate must be a valid YYYY-MM-DD calendar date.',
+      });
+    }
+
+    let parsedStudyMinutes = 0;
+    if (studyMinutes !== undefined && studyMinutes !== null && studyMinutes !== '') {
+      if (typeof studyMinutes === 'boolean' || String(studyMinutes).trim() === '') {
+        return res.status(400).json({
+          error: 'Bad Request: studyMinutes must be an integer between 0 and 1440.',
+        });
+      }
+      const sm = Number(studyMinutes);
+      if (!Number.isInteger(sm) || sm < 0 || sm > 1440) {
+        return res.status(400).json({
+          error: 'Bad Request: studyMinutes must be an integer between 0 and 1440.',
+        });
+      }
+      parsedStudyMinutes = sm;
+    }
+
+    let parsedEnergyRating = null;
+    if (energyRating !== undefined && energyRating !== null && energyRating !== '') {
+      if (typeof energyRating === 'boolean' || String(energyRating).trim() === '') {
+        return res.status(400).json({
+          error: 'Bad Request: energyRating must be an integer between 1 and 5.',
+        });
+      }
+      const er = Number(energyRating);
+      if (!Number.isInteger(er) || er < 1 || er > 5) {
+        return res.status(400).json({
+          error: 'Bad Request: energyRating must be an integer between 1 and 5.',
+        });
+      }
+      parsedEnergyRating = er;
+    }
+
+    try {
+      const session = await upsertDailySession(
+        {
+          sessionDate: trimmedDate,
+          completedBlocks: Array.isArray(completedBlocks) ? completedBlocks : [],
+          sessionNotes: typeof sessionNotes === 'string' ? sessionNotes : '',
+          studyMinutes: parsedStudyMinutes,
+          energyRating: parsedEnergyRating,
+        },
+        telemetryBaseDir
+      );
+      res.json({ ok: true, persisted: true, session });
+    } catch (err) {
+      console.error('Upsert session error:', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/progress/state', async (req, res) => {
+    try {
+      const state = await getProgressState(telemetryBaseDir);
+      const normalizedMilestones = {};
+      for (const [id, m] of Object.entries(state.milestones || {})) {
+        normalizedMilestones[id] = {
+          ...m,
+          status: m?.status ? String(m.status).toLowerCase() : 'pending',
+        };
+      }
+      res.json({
+        ...state,
+        milestones: normalizedMilestones,
+        writeProtected: Boolean(process.env.ARENA_WRITE_KEY),
+        accessMode: isWriteAuthorized(req) ? 'owner' : 'visitor',
+      });
+    } catch (err) {
+      console.error('Get progress state error:', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/progress/sync', async (req, res) => {
+    if (!isWriteAuthorized(req)) {
+      return res.status(401).json({ error: 'Unauthorized: Valid X-Arena-Key header required.' });
+    }
+    const body = req.body;
+    const items = Array.isArray(body)
+      ? body
+      : Array.isArray(body?.problems)
+        ? body.problems
+        : typeof body?.problemId === 'string'
+          ? [body]
+          : null;
+
+    if (!items || items.length === 0) {
+      return res.status(400).json({
+        error: 'Bad Request: Provide problemId or non-empty problems array to sync.',
+      });
+    }
+
+    for (const item of items) {
+      if (!item || typeof item.problemId !== 'string' || !item.problemId.trim()) {
+        return res.status(400).json({
+          error: 'Bad Request: Each synced problem entry must include a non-empty problemId string.',
+        });
+      }
+      if (item.attempts !== undefined) {
+        if (
+          item.attempts === null ||
+          typeof item.attempts === 'boolean' ||
+          typeof item.attempts === 'object' ||
+          String(item.attempts).trim() === ''
+        ) {
+          return res.status(400).json({
+            error: 'Bad Request: attempts must be a non-negative integer.',
+          });
+        }
+        const att = Number(item.attempts);
+        if (!Number.isInteger(att) || att < 0) {
+          return res.status(400).json({
+            error: 'Bad Request: attempts must be a non-negative integer.',
+          });
+        }
+      }
+      if (item.bestTimeMs !== undefined && item.bestTimeMs !== null) {
+        if (
+          typeof item.bestTimeMs === 'boolean' ||
+          typeof item.bestTimeMs === 'object' ||
+          String(item.bestTimeMs).trim() === ''
+        ) {
+          return res.status(400).json({
+            error: 'Bad Request: bestTimeMs must be a non-negative finite number.',
+          });
+        }
+        const btm = Number(item.bestTimeMs);
+        if (!Number.isFinite(btm) || btm < 0) {
+          return res.status(400).json({
+            error: 'Bad Request: bestTimeMs must be a non-negative finite number.',
+          });
+        }
+      }
+    }
+
+    try {
+      const syncRes = await syncProgressState(body, telemetryBaseDir);
+      res.json({
+        ok: true,
+        persisted: true,
+        ...syncRes,
+      });
+    } catch (err) {
+      console.error('Sync progress error:', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/export/bitacora', async (req, res) => {
+    try {
+      const format = req.query?.format === 'json' ? 'json' : 'md';
+      const out = await buildBitacoraExport({ format, baseDir: telemetryBaseDir });
+      if (format === 'json') {
+        return res.json(out.data);
+      }
+      res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+      return res.send(out.markdown);
+    } catch (err) {
+      console.error('Export bitacora error:', err);
+      res.status(500).json({ error: err.message });
+    }
   });
 
   // Single-server static SPA serving when frontend/dist exists
@@ -348,6 +881,11 @@ const isMain =
 if (isMain) {
   const PORT = Number(process.env.PORT) || 5000;
   const HOST = process.env.HOST || '127.0.0.1';
+  if (getDialect() === 'postgres') {
+    await ensureAppSchema().catch((err) => {
+      console.error('[Startup Schema Warning]', err.message);
+    });
+  }
   const app = createApp();
   app.listen(PORT, HOST, () => {
     console.log(`[Unified Arena] Listening on http://${HOST}:${PORT}`);

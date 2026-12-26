@@ -1,0 +1,415 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pool from '../db.js';
+import { createApp } from '../server.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const CURRICULUM_DIR = path.resolve(__dirname, '../curriculum');
+
+function loadJsonIfExists(filename) {
+  const p = path.join(CURRICULUM_DIR, filename);
+  if (!fs.existsSync(p)) return [];
+  return JSON.parse(fs.readFileSync(p, 'utf8'));
+}
+
+async function runTests() {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'unified-roadmap-quiz-'));
+  const prevWriteKey = process.env.ARENA_WRITE_KEY;
+  const prevCorsOrigin = process.env.CORS_ORIGIN;
+
+  // Seed 11 real SQL solves + 1 test-harness entry in tmpDir before starting app
+  const sqlSeedIds = [
+    'nulls-1',
+    'nulls-2',
+    'nulls-3',
+    'exists-1',
+    'exists-2',
+    'rounding-1',
+    'rounding-2',
+    'joins-1',
+    'joins-2',
+    'joins-3',
+    'dates-1',
+  ];
+  const logsDir = path.join(tmpDir, 'logs');
+  fs.mkdirSync(logsDir, { recursive: true });
+  const seededLines = [
+    ...sqlSeedIds.map((id, idx) =>
+      JSON.stringify({
+        timestamp: `2026-12-12 10:0${idx}:00`,
+        arena: 'sql',
+        problemId: id,
+        problemTitle: id,
+        status: 'ACCEPTED',
+        executionTimeMs: 12 + idx,
+        query: 'SELECT 1;',
+        rowCount: 1,
+      })
+    ),
+    JSON.stringify({
+      timestamp: '2026-12-12 11:00:00',
+      arena: 'sql',
+      problemId: 'test-harness',
+      problemTitle: 'QA Harness Probe',
+      status: 'ACCEPTED',
+      executionTimeMs: 5,
+      query: 'SELECT 1;',
+      rowCount: 1,
+    }),
+  ];
+  fs.writeFileSync(path.join(logsDir, 'sql_submissions.jsonl'), seededLines.join('\n') + '\n', 'utf8');
+
+  const OWNER_KEY = 'owner-secret-key-2027';
+  process.env.ARENA_WRITE_KEY = OWNER_KEY;
+  process.env.CORS_ORIGIN = 'https://*.vercel.app,https://unified-arena.example.com';
+
+  const app = createApp({
+    rateLimitMax: 100,
+    rateLimitWindowMs: 10_000,
+    telemetryBaseDir: tmpDir,
+  });
+
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  const port = server.address().port;
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // 1. CORS wildcard & health check
+    const corsVercel = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'https://unified-arena-preview.vercel.app' },
+    });
+    assert.equal(corsVercel.status, 200, 'Configured wildcard Vercel origin must be allowed');
+    const healthJson = await corsVercel.json();
+    assert.equal(healthJson.writeProtected, true);
+
+    const corsEvil = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'https://evil-vercel.app.attacker.com' },
+    });
+    assert.equal(corsEvil.status, 403, 'Non-matching origin must be rejected with 403');
+    console.log('[PASS] CORS_ORIGIN wildcard & writeProtected health flag verified');
+
+    // 2. test-harness exclusion (11/36 baseline)
+    const telInit = await (await fetch(`${baseUrl}/api/telemetry`)).json();
+    assert.equal(telInit.byArena.sql.solvedCount, 11, 'Expected exact 11/36 SQL solved (test-harness excluded)');
+    assert.equal(telInit.solvedProblems.includes('test-harness'), false, 'test-harness must be excluded');
+    console.log('[PASS] test-harness exclusion verified (11/36 SQL baseline)');
+
+    // 3. ARENA_WRITE_KEY 401 enforcement & visitor mode isolation
+    const stateVisitor = await (await fetch(`${baseUrl}/api/progress/state`)).json();
+    assert.equal(stateVisitor.writeProtected, true);
+    assert.equal(stateVisitor.accessMode, 'visitor');
+
+    const stateOwner = await (
+      await fetch(`${baseUrl}/api/progress/state`, {
+        headers: { 'X-Arena-Key': OWNER_KEY },
+      })
+    ).json();
+    assert.equal(stateOwner.accessMode, 'owner');
+
+    const reload401 = await fetch(`${baseUrl}/api/curriculum/reload`, { method: 'POST' });
+    assert.equal(reload401.status, 401);
+
+    const milestone401 = await fetch(`${baseUrl}/api/roadmap/milestone`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ milestoneId: 'hr-sql-basic', status: 'completed' }),
+    });
+    assert.equal(milestone401.status, 401);
+
+    const session401 = await fetch(`${baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionDate: '2027-01-04', studyMinutes: 90 }),
+    });
+    assert.equal(session401.status, 401);
+
+    const sync401 = await fetch(`${baseUrl}/api/progress/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ problemId: 'nulls-1', patternNote: 'x' }),
+    });
+    assert.equal(sync401.status, 401);
+
+    // Visitor POST /api/submit executes but does NOT persist
+    const dsaProblems = loadJsonIfExists('dsa_problems.json');
+    const twoSum = dsaProblems.find((p) => p.id === 'two-sum') || dsaProblems[0];
+    const visitorSubmitRes = await fetch(`${baseUrl}/api/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ problemId: twoSum.id, code: twoSum.referenceSolution }),
+    });
+    assert.equal(visitorSubmitRes.status, 200);
+    const visitorSubmitJson = await visitorSubmitRes.json();
+    assert.equal(visitorSubmitJson.status, 'ACCEPTED');
+    assert.equal(visitorSubmitJson.persisted, false);
+    assert.equal(visitorSubmitJson.accessMode, 'visitor');
+
+    const telAfterVisitor = await (await fetch(`${baseUrl}/api/telemetry`)).json();
+    assert.equal(telAfterVisitor.byArena.dsa.solvedCount, 0, 'Visitor submit must NOT persist to DSA telemetry');
+    console.log('[PASS] ARENA_WRITE_KEY 401 enforcement & visitor-mode execution isolation verified');
+
+    // 4. Owner unlock via X-Arena-Key on /api/submit
+    const ownerSubmitRes = await fetch(`${baseUrl}/api/submit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Arena-Key': OWNER_KEY,
+      },
+      body: JSON.stringify({ problemId: twoSum.id, code: twoSum.referenceSolution }),
+    });
+    assert.equal(ownerSubmitRes.status, 200);
+    const ownerSubmitJson = await ownerSubmitRes.json();
+    assert.equal(ownerSubmitJson.status, 'ACCEPTED');
+    assert.equal(ownerSubmitJson.persisted, true);
+    assert.equal(ownerSubmitJson.accessMode, 'owner');
+
+    const telAfterOwner = await (await fetch(`${baseUrl}/api/telemetry`)).json();
+    assert.equal(telAfterOwner.byArena.dsa.solvedCount, 1);
+    console.log('[PASS] Owner unlock via X-Arena-Key persisted coding submission');
+
+    // 5. Quizzes: secret stripping, filtering, single_choice & multi_select grading, visitor vs owner persistence
+    const sdQuizzesRaw = loadJsonIfExists('sd_quizzes.json');
+    const gcpQuizzesRaw = loadJsonIfExists('gcp_de_quizzes.json');
+    const allQuizzesRaw = [...sdQuizzesRaw, ...gcpQuizzesRaw];
+    assert.ok(sdQuizzesRaw.length >= 40, `Expected >= 40 sd_quizzes, got ${sdQuizzesRaw.length}`);
+    assert.ok(gcpQuizzesRaw.length >= 40, `Expected >= 40 gcp_de_quizzes, got ${gcpQuizzesRaw.length}`);
+
+    const sdQuizzesApi = await (await fetch(`${baseUrl}/api/quizzes?arena=system-design`)).json();
+    assert.equal(sdQuizzesApi.length, sdQuizzesRaw.length);
+    for (const q of sdQuizzesApi) {
+      assert.equal('correctOptionIds' in q, false, `${q.id} leaked correctOptionIds`);
+      assert.equal('explanation' in q, false, `${q.id} leaked explanation`);
+      assert.equal(q.attempted, false);
+    }
+
+    const hardGcpApi = await (
+      await fetch(`${baseUrl}/api/quizzes?arena=gcp-de&difficulty=Hard`)
+    ).json();
+    assert.ok(hardGcpApi.length > 0, 'Expected Hard GCP DE quiz questions');
+    for (const q of hardGcpApi) {
+      assert.equal(q.difficulty, 'Hard');
+      assert.equal(q.arena, 'gcp-de');
+    }
+
+    // Invalid quiz submission -> 400 / 404
+    const quiz400 = await fetch(`${baseUrl}/api/quiz/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ questionId: sdQuizzesRaw[0].id, selectedOptionIds: [] }),
+    });
+    assert.equal(quiz400.status, 400);
+
+    const quiz404 = await fetch(`${baseUrl}/api/quiz/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ questionId: 'non-existent-quiz-id', selectedOptionIds: ['A'] }),
+    });
+    assert.equal(quiz404.status, 404);
+
+    // Find a single_choice and a multi_select question
+    const singleQ = allQuizzesRaw.find((q) => q.type === 'single_choice') || allQuizzesRaw[0];
+    const multiQ = allQuizzesRaw.find((q) => q.type === 'multi_select' && q.correctOptionIds.length >= 2);
+    assert.ok(singleQ, 'Expected at least 1 single_choice quiz question');
+    assert.ok(multiQ, 'Expected at least 1 multi_select quiz question with >= 2 correct options');
+
+    const wrongSingleOpt = singleQ.options.find((o) => !singleQ.correctOptionIds.includes(o.id)).id;
+
+    // Visitor submit (wrong answer) -> graded but persisted: false
+    const visitorQuizRes = await (
+      await fetch(`${baseUrl}/api/quiz/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          questionId: singleQ.id,
+          selectedOptionIds: [wrongSingleOpt],
+        }),
+      })
+    ).json();
+    assert.equal(visitorQuizRes.isCorrect, false);
+    assert.deepEqual(visitorQuizRes.correctOptionIds, singleQ.correctOptionIds);
+    assert.ok(visitorQuizRes.explanation.length > 0);
+    assert.equal(visitorQuizRes.persisted, false);
+    assert.equal(visitorQuizRes.accessMode, 'visitor');
+
+    // Confirm visitor attempt did NOT persist
+    const afterVisitorQ = (
+      await (await fetch(`${baseUrl}/api/quizzes?arena=${singleQ.arena}`)).json()
+    ).find((q) => q.id === singleQ.id);
+    assert.equal(afterVisitorQ.attempted, false);
+
+    // Owner submit single_choice (correct)
+    const ownerSingleRes = await (
+      await fetch(`${baseUrl}/api/quiz/submit`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Arena-Key': OWNER_KEY,
+        },
+        body: JSON.stringify({
+          questionId: singleQ.id,
+          selectedOptionIds: singleQ.correctOptionIds,
+          notes: 'Reviewed partition cap',
+        }),
+      })
+    ).json();
+    assert.equal(ownerSingleRes.isCorrect, true);
+    assert.equal(ownerSingleRes.persisted, true);
+    assert.equal(ownerSingleRes.scoreSummary.correct, 1);
+
+    // Owner submit multi_select: partial selection must fail; exact set (reversed order) must pass
+    const partialRes = await (
+      await fetch(`${baseUrl}/api/quiz/submit`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Arena-Key': OWNER_KEY,
+        },
+        body: JSON.stringify({
+          questionId: multiQ.id,
+          selectedOptionIds: [multiQ.correctOptionIds[0]],
+        }),
+      })
+    ).json();
+    assert.equal(partialRes.isCorrect, false, 'Partial multi_select must be graded false');
+
+    const exactMultiRes = await (
+      await fetch(`${baseUrl}/api/quiz/submit`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Arena-Key': OWNER_KEY,
+        },
+        body: JSON.stringify({
+          questionId: multiQ.id,
+          selectedOptionIds: [...multiQ.correctOptionIds].reverse(),
+        }),
+      })
+    ).json();
+    assert.equal(exactMultiRes.isCorrect, true, 'Exact set match (any order) must pass');
+    assert.equal(exactMultiRes.persisted, true);
+
+    const persistedMultiQ = (
+      await (await fetch(`${baseUrl}/api/quizzes?arena=${multiQ.arena}`)).json()
+    ).find((q) => q.id === multiQ.id);
+    assert.equal(persistedMultiQ.attempted, true);
+    assert.equal(persistedMultiQ.lastCorrect, true);
+    console.log('[PASS] Quiz grading (single_choice + multi_select), secret stripping & persistence verified');
+
+    // 6. Roadmap & Milestone persistence
+    const msUpdateRes = await fetch(`${baseUrl}/api/roadmap/milestone`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Arena-Key': OWNER_KEY,
+      },
+      body: JSON.stringify({
+        milestoneId: 'hr-sql-basic',
+        status: 'completed',
+        evidenceNote: 'https://www.hackerrank.com/certificates/sample-basic',
+      }),
+    });
+    assert.equal(msUpdateRes.status, 200);
+    const msUpdateJson = await msUpdateRes.json();
+    assert.equal(msUpdateJson.ok, true);
+    assert.equal(msUpdateJson.milestone.status, 'completed');
+
+    const roadmapAfter = await (await fetch(`${baseUrl}/api/roadmap`)).json();
+    const sqlPhase = roadmapAfter.phases.find((p) => p.arena === 'sql');
+    assert.equal(sqlPhase.completedCount, 11);
+    const hrBasicMs = sqlPhase.milestones.find((m) => m.id === 'hr-sql-basic');
+    assert.equal(hrBasicMs.status, 'completed');
+    assert.equal(hrBasicMs.evidenceNote, 'https://www.hackerrank.com/certificates/sample-basic');
+    console.log('[PASS] GET /api/roadmap & POST /api/roadmap/milestone persistence verified');
+
+    // 7. Daily Sessions & Progress Sync (Patrón & Insight notes)
+    const sessRes = await fetch(`${baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Arena-Key': OWNER_KEY,
+      },
+      body: JSON.stringify({
+        sessionDate: '2027-01-05',
+        completedBlocks: ['tue-uopeople-am', 'tue-arena-lunch'],
+        studyMinutes: 110,
+        energyRating: 5,
+        sessionNotes: 'Completed Window Functions + UoPeople reading',
+      }),
+    });
+    assert.equal(sessRes.status, 200);
+
+    const sessionsGet = await (await fetch(`${baseUrl}/api/sessions`)).json();
+    assert.equal(sessionsGet.sessions.length, 1);
+    assert.equal(sessionsGet.sessions[0].sessionDate, '2027-01-05');
+    assert.equal(sessionsGet.sessions[0].studyMinutes, 110);
+
+    const syncRes = await fetch(`${baseUrl}/api/progress/sync`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Arena-Key': OWNER_KEY,
+      },
+      body: JSON.stringify({
+        problemId: 'nulls-1',
+        arena: 'sql',
+        topicId: 'nulls',
+        status: 'ACCEPTED',
+        lastCode: 'SELECT e.name, b.bonus FROM Employee e LEFT JOIN Bonus b ON e.empId = b.empId WHERE b.bonus < 1000 OR b.bonus IS NULL;',
+        patternNote: 'LEFT JOIN + IS NULL (3VL)',
+        insightNote: 'Preserve unmatched employees because NULL < 1000 evaluates to UNKNOWN.',
+      }),
+    });
+    assert.equal(syncRes.status, 200);
+    const syncJson = await syncRes.json();
+    assert.equal(syncJson.ok, true);
+    assert.equal(syncJson.persisted, true);
+
+    const stateAfterSync = await (await fetch(`${baseUrl}/api/progress/state`)).json();
+    assert.equal(stateAfterSync.problems['nulls-1'].patternNote, 'LEFT JOIN + IS NULL (3VL)');
+    assert.equal(stateAfterSync.milestones['hr-sql-basic'].status, 'completed');
+    console.log('[PASS] /api/sessions & /api/progress/sync persistence verified');
+
+    // 8. Bitácora Export (Markdown & JSON)
+    const mdRes = await fetch(`${baseUrl}/api/export/bitacora?format=md`);
+    assert.equal(mdRes.status, 200);
+    const mdText = await mdRes.text();
+    assert.ok(mdText.includes('LEFT JOIN + IS NULL (3VL)'));
+    assert.ok(mdText.includes('Preserve unmatched employees'));
+    assert.ok(mdText.includes('2027-01-05'));
+    assert.equal(mdText.includes('test-harness'), false, 'Bitácora export must exclude test-harness');
+
+    const jsonRes = await fetch(`${baseUrl}/api/export/bitacora?format=json`);
+    assert.equal(jsonRes.status, 200);
+    const jsonData = await jsonRes.json();
+    assert.equal(jsonData.summary.totalCodingSolved, 12); // 11 SQL + 1 DSA
+    assert.equal(jsonData.byArena.sql.solved, 11);
+    assert.equal(jsonData.byArena.dsa.solved, 1);
+    assert.equal(
+      jsonData.solvedEntries.some((e) => e.problemId === 'test-harness'),
+      false
+    );
+    console.log('[PASS] /api/export/bitacora?format=md|json verified');
+
+    console.log('\nALL ROADMAP, QUIZ, WRITE-GATE & PERSISTENCE TESTS PASSED!');
+  } finally {
+    if (prevWriteKey === undefined) delete process.env.ARENA_WRITE_KEY;
+    else process.env.ARENA_WRITE_KEY = prevWriteKey;
+    if (prevCorsOrigin === undefined) delete process.env.CORS_ORIGIN;
+    else process.env.CORS_ORIGIN = prevCorsOrigin;
+
+    await new Promise((resolve) => server.close(resolve));
+    await pool.end();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

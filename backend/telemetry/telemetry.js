@@ -1,25 +1,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { CERT_TRACKS, loadProblems } from '../curriculum/loader.js';
+import { CERT_TRACKS, loadProblems, loadQuizzes } from '../curriculum/loader.js';
+import {
+  fetchSubmissionsPg,
+  getQuizAttempts,
+  recordSubmission,
+  resolveTelemetryBaseDir,
+  shouldUsePostgres,
+} from './persistence.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const REPO_ROOT = path.resolve(__dirname, '../..');
-const ARENAS = ['sql', 'dsa', 'pandas', 'backend'];
+export { resolveTelemetryBaseDir };
 
-export function resolveTelemetryBaseDir(baseDir) {
-  return (
-    baseDir ||
-    process.env.UNIFIED_TELEMETRY_DIR ||
-    process.env.SQL_TELEMETRY_DIR ||
-    REPO_ROOT
-  );
-}
+const CODING_ARENAS = ['sql', 'dsa', 'pandas', 'backend'];
+const QUIZ_ARENAS = ['system-design', 'gcp-de'];
+const ALL_ARENAS = [...CODING_ARENAS, ...QUIZ_ARENAS];
 
 export function getTelemetryPaths(baseDir, arena = 'dsa') {
   const resolvedBase = resolveTelemetryBaseDir(baseDir);
-  const safeArena = ARENAS.includes(arena) ? arena : 'dsa';
+  const safeArena = ALL_ARENAS.includes(arena) ? arena : 'dsa';
   return {
     progressTxtPath: path.join(resolvedBase, `${safeArena}_progress.txt`),
     submissionsJsonlPath: path.join(resolvedBase, 'logs', `${safeArena}_submissions.jsonl`),
@@ -27,72 +25,81 @@ export function getTelemetryPaths(baseDir, arena = 'dsa') {
 }
 
 function inferArena(record) {
-  if (record.arena && ARENAS.includes(record.arena)) return record.arena;
+  if (record.arena && ALL_ARENAS.includes(record.arena)) return record.arena;
   if (typeof record.query === 'string' && !record.code) return 'sql';
   return 'dsa';
 }
 
-export function logSubmission(record, baseDir) {
+export async function logSubmission(record, baseDir) {
   const arena = inferArena(record);
-  const { progressTxtPath, submissionsJsonlPath } = getTelemetryPaths(baseDir, arena);
-  fs.mkdirSync(path.dirname(submissionsJsonlPath), { recursive: true });
-  fs.mkdirSync(path.dirname(progressTxtPath), { recursive: true });
 
   if (arena === 'sql') {
-    const timestamp = record.timestamp || new Date().toISOString().replace('T', ' ').substring(0, 19);
+    const timestamp =
+      record.timestamp || new Date().toISOString().replace('T', ' ').substring(0, 19);
     const statusLabel = record.status || 'ERROR';
     const sqlText = String(record.query || record.code || '').trim();
-
-    let txtBlock = `\n================================================================================\n`;
-    txtBlock += `FECHA: ${timestamp}\n`;
-    txtBlock += `PROBLEMA: [${record.problemId}] ${record.problemTitle || ''} (${record.difficulty || ''}) - ${record.topicTitle || ''}\n`;
-    txtBlock += `ESTADO: ${statusLabel}\n`;
-    txtBlock += `DURACIÓN: ${record.executionTimeMs ?? 0} ms\n`;
-    txtBlock += `--------------------------------------------------------------------------------\n`;
-    txtBlock += `CONSULTA EJECUTADA:\n${sqlText}\n`;
-    txtBlock += `--------------------------------------------------------------------------------\n`;
-
-    if (statusLabel === 'ACCEPTED') {
-      txtBlock += `RESULTADO: Coincidencia exacta con la solución esperada (${record.rowCount ?? 0} filas devueltas).\n`;
-    } else if (statusLabel === 'WRONG_ANSWER') {
-      txtBlock += `DIFF / ANÁLISIS DE FALLO:\n`;
-      if (record.diff) {
-        if (record.diff.columnOrderMismatch) {
-          txtBlock += `• Discrepancia en orden de columnas: [${record.diff.actualColumns.join(', ')}] (esperado: [${record.diff.expectedColumns.join(', ')}])\n`;
-        }
-        if (record.diff.columnMismatch) {
-          txtBlock += `• Columnas obtenidas: [${record.diff.actualColumns.join(', ')}]\n`;
-          txtBlock += `• Columnas esperadas: [${record.diff.expectedColumns.join(', ')}]\n`;
-        }
-        if (record.diff.rowCountMismatch) {
-          txtBlock += `• Filas obtenidas: ${record.diff.actualRowCount} | Filas esperadas: ${record.diff.expectedRowCount}\n`;
-        }
-        if (Array.isArray(record.diff.sampleMismatches) && record.diff.sampleMismatches.length > 0) {
-          txtBlock += `• Discrepancias de datos:\n`;
-          record.diff.sampleMismatches.forEach((m, idx) => {
-            txtBlock += `  [Fila ${idx + 1}] Esperado: ${JSON.stringify(m.expected)} | Obtenido: ${JSON.stringify(m.actual)}\n`;
-          });
-        }
-      }
-    } else {
-      txtBlock += `ERROR DE EJECUCIÓN:\n${record.error || 'Unknown error'}\n`;
-    }
-    txtBlock += `================================================================================\n`;
-
-    fs.appendFileSync(progressTxtPath, txtBlock, 'utf8');
 
     const jsonRecord = {
       timestamp,
       arena: 'sql',
       problemId: record.problemId,
       problemTitle: record.problemTitle || '',
+      topicId: record.topicId || '',
+      difficulty: record.difficulty || '',
       status: statusLabel,
       executionTimeMs: record.executionTimeMs ?? 0,
       query: record.query || record.code || '',
+      rowCount: record.rowCount ?? 0,
       error: record.error || null,
       diff: record.diff || null,
     };
-    fs.appendFileSync(submissionsJsonlPath, JSON.stringify(jsonRecord) + '\n', 'utf8');
+
+    if (!shouldUsePostgres(baseDir)) {
+      const { progressTxtPath, submissionsJsonlPath } = getTelemetryPaths(baseDir, arena);
+      fs.mkdirSync(path.dirname(submissionsJsonlPath), { recursive: true });
+      fs.mkdirSync(path.dirname(progressTxtPath), { recursive: true });
+
+      let txtBlock = `\n================================================================================\n`;
+      txtBlock += `FECHA: ${timestamp}\n`;
+      txtBlock += `PROBLEMA: [${record.problemId}] ${record.problemTitle || ''} (${record.difficulty || ''}) - ${record.topicTitle || ''}\n`;
+      txtBlock += `ESTADO: ${statusLabel}\n`;
+      txtBlock += `DURACIÓN: ${record.executionTimeMs ?? 0} ms\n`;
+      txtBlock += `--------------------------------------------------------------------------------\n`;
+      txtBlock += `CONSULTA EJECUTADA:\n${sqlText}\n`;
+      txtBlock += `--------------------------------------------------------------------------------\n`;
+
+      if (statusLabel === 'ACCEPTED') {
+        txtBlock += `RESULTADO: Coincidencia exacta con la solución esperada (${record.rowCount ?? 0} filas devueltas).\n`;
+      } else if (statusLabel === 'WRONG_ANSWER') {
+        txtBlock += `DIFF / ANÁLISIS DE FALLO:\n`;
+        if (record.diff) {
+          if (record.diff.columnOrderMismatch) {
+            txtBlock += `• Discrepancia en orden de columnas: [${record.diff.actualColumns.join(', ')}] (esperado: [${record.diff.expectedColumns.join(', ')}])\n`;
+          }
+          if (record.diff.columnMismatch) {
+            txtBlock += `• Columnas obtenidas: [${record.diff.actualColumns.join(', ')}]\n`;
+            txtBlock += `• Columnas esperadas: [${record.diff.expectedColumns.join(', ')}]\n`;
+          }
+          if (record.diff.rowCountMismatch) {
+            txtBlock += `• Filas obtenidas: ${record.diff.actualRowCount} | Filas esperadas: ${record.diff.expectedRowCount}\n`;
+          }
+          if (Array.isArray(record.diff.sampleMismatches) && record.diff.sampleMismatches.length > 0) {
+            txtBlock += `• Discrepancias de datos:\n`;
+            record.diff.sampleMismatches.forEach((m, idx) => {
+              txtBlock += `  [Fila ${idx + 1}] Esperado: ${JSON.stringify(m.expected)} | Obtenido: ${JSON.stringify(m.actual)}\n`;
+            });
+          }
+        }
+      } else {
+        txtBlock += `ERROR DE EJECUCIÓN:\n${record.error || 'Unknown error'}\n`;
+      }
+      txtBlock += `================================================================================\n`;
+
+      fs.appendFileSync(progressTxtPath, txtBlock, 'utf8');
+      fs.appendFileSync(submissionsJsonlPath, JSON.stringify(jsonRecord) + '\n', 'utf8');
+    }
+
+    await recordSubmission(jsonRecord, baseDir);
     return jsonRecord;
   }
 
@@ -112,23 +119,37 @@ export function logSubmission(record, baseDir) {
     error: record.error || null,
   };
 
-  fs.appendFileSync(submissionsJsonlPath, JSON.stringify(entry) + '\n', 'utf8');
+  if (!shouldUsePostgres(baseDir)) {
+    const { progressTxtPath, submissionsJsonlPath } = getTelemetryPaths(baseDir, arena);
+    fs.mkdirSync(path.dirname(submissionsJsonlPath), { recursive: true });
+    fs.mkdirSync(path.dirname(progressTxtPath), { recursive: true });
 
-  const block = [
-    `[${timestamp}] [${arena.toUpperCase()}] ${entry.problemId} (${entry.topicId}) -> ${entry.status}`,
-    `  Tests: ${entry.passedTests}/${entry.totalTests} | Time: ${entry.executionTimeMs}ms | PeakMem: ${entry.peakMemoryBytes}B`,
-    entry.error ? `  Error: ${String(entry.error).split('\n')[0]}` : null,
-    '---',
-  ]
-    .filter(Boolean)
-    .join('\n');
+    fs.appendFileSync(submissionsJsonlPath, JSON.stringify(entry) + '\n', 'utf8');
 
-  fs.appendFileSync(progressTxtPath, block + '\n', 'utf8');
+    const block = [
+      `[${timestamp}] [${arena.toUpperCase()}] ${entry.problemId} (${entry.topicId}) -> ${entry.status}`,
+      `  Tests: ${entry.passedTests}/${entry.totalTests} | Time: ${entry.executionTimeMs}ms | PeakMem: ${entry.peakMemoryBytes}B`,
+      entry.error ? `  Error: ${String(entry.error).split('\n')[0]}` : null,
+      '---',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    fs.appendFileSync(progressTxtPath, block + '\n', 'utf8');
+  }
+
+  await recordSubmission(entry, baseDir);
   return entry;
 }
 
-export function readAllSubmissions(baseDir, arena) {
-  const targetArenas = arena && ARENAS.includes(arena) ? [arena] : ARENAS;
+export async function readAllSubmissions(baseDir, arena) {
+  if (shouldUsePostgres(baseDir)) {
+    const rows = await fetchSubmissionsPg(arena);
+    rows.sort((a, b) => String(a.timestamp || '').localeCompare(String(b.timestamp || '')));
+    return rows;
+  }
+
+  const targetArenas = arena && CODING_ARENAS.includes(arena) ? [arena] : CODING_ARENAS;
   const records = [];
 
   for (const a of targetArenas) {
@@ -155,7 +176,7 @@ export function readAllSubmissions(baseDir, arena) {
   return records;
 }
 
-export function getTelemetrySummary(catalogArg, baseDirArg, options = {}) {
+export async function getTelemetrySummary(catalogArg, baseDirArg, options = {}) {
   let catalog = catalogArg;
   let baseDir = baseDirArg;
   if (typeof catalogArg === 'string') {
@@ -178,15 +199,26 @@ export function getTelemetrySummary(catalogArg, baseDirArg, options = {}) {
     );
   }
 
-  let records = readAllSubmissions(baseDir, arena);
+  const allowedIds = new Set(filteredCatalog.map((p) => p.id));
+
+  const allRawRecords = await readAllSubmissions(baseDir);
+  const allCatalogRecords = allRawRecords.filter((r) => problemIndex.has(r.problemId));
+
+  let records = arena
+    ? allCatalogRecords.filter((r) => (r.arena || problemIndex.get(r.problemId)?.arena) === arena)
+    : allCatalogRecords;
+
   if (track) {
-    const allowedIds = new Set(filteredCatalog.map((p) => p.id));
+    records = records.filter((r) => allowedIds.has(r.problemId));
+  } else if (arena) {
     records = records.filter((r) => allowedIds.has(r.problemId));
   }
 
   const totalSubmissions = records.length;
   const acceptedRecords = records.filter((r) => r.status === 'ACCEPTED');
-  const solvedProblemSet = new Set(acceptedRecords.map((r) => r.problemId));
+  const solvedProblemSet = new Set(
+    acceptedRecords.map((r) => r.problemId).filter((id) => allowedIds.has(id))
+  );
   const solvedProblems = Array.from(solvedProblemSet);
   const solvedCount = solvedProblems.length;
 
@@ -224,22 +256,60 @@ export function getTelemetrySummary(catalogArg, baseDirArg, options = {}) {
   }
 
   // Per-arena summary across full catalog + full logs
-  const allRecords = readAllSubmissions(baseDir);
   const allSolvedSet = new Set(
-    allRecords.filter((r) => r.status === 'ACCEPTED').map((r) => r.problemId)
+    allCatalogRecords
+      .filter((r) => r.status === 'ACCEPTED' && problemIndex.has(r.problemId))
+      .map((r) => r.problemId)
   );
 
   const byArena = {};
-  for (const a of ARENAS) {
+  for (const a of CODING_ARENAS) {
     const aProblems = catalog.filter((p) => p.arena === a);
     const aSolved = aProblems.filter((p) => allSolvedSet.has(p.id)).length;
-    const aSubmissions = allRecords.filter((r) => (r.arena || problemIndex.get(r.problemId)?.arena) === a);
+    const aSubmissions = allCatalogRecords.filter(
+      (r) => (r.arena || problemIndex.get(r.problemId)?.arena) === a
+    );
     byArena[a] = {
+      kind: 'code',
       totalProblems: aProblems.length,
       solvedCount: aSolved,
-      completionPct: aProblems.length > 0 ? Number(((aSolved / aProblems.length) * 100).toFixed(1)) : 0,
+      completionPct:
+        aProblems.length > 0 ? Number(((aSolved / aProblems.length) * 100).toFixed(1)) : 0,
       totalSubmissions: aSubmissions.length,
       acceptedCount: aSubmissions.filter((r) => r.status === 'ACCEPTED').length,
+    };
+  }
+
+  const allQuizzes = typeof loadQuizzes === 'function' ? loadQuizzes() : [];
+  const allQuizAttempts = await getQuizAttempts({}, baseDir);
+  const latestQuizById = new Map();
+  for (const att of allQuizAttempts) {
+    latestQuizById.set(att.questionId, att);
+  }
+  const solvedQuizIds = new Set(
+    Array.from(latestQuizById.entries())
+      .filter(([, att]) => att.isCorrect)
+      .map(([qid]) => qid)
+  );
+
+  for (const qa of QUIZ_ARENAS) {
+    const qaQuestions = allQuizzes.filter((q) => q.arena === qa);
+    const qaQuestionIds = new Set(qaQuestions.map((q) => q.id));
+    const qaAttempts = allQuizAttempts.filter((att) => att.arena === qa && qaQuestionIds.has(att.questionId));
+    const latestForArena = new Map();
+    for (const att of qaAttempts) {
+      latestForArena.set(att.questionId, att);
+    }
+    const answeredCount = latestForArena.size;
+    const correctCount = Array.from(latestForArena.values()).filter((a) => a.isCorrect).length;
+    byArena[qa] = {
+      kind: 'quiz',
+      totalQuestions: qaQuestions.length,
+      answeredCount,
+      correctCount,
+      completionPct:
+        qaQuestions.length > 0 ? Number(((correctCount / qaQuestions.length) * 100).toFixed(1)) : 0,
+      totalAttempts: qaAttempts.length,
     };
   }
 
@@ -248,13 +318,21 @@ export function getTelemetrySummary(catalogArg, baseDirArg, options = {}) {
     const tProblems = catalog.filter(
       (p) => Array.isArray(p.certTracks) && p.certTracks.includes(t.id)
     );
-    const tSolved = tProblems.filter((p) => allSolvedSet.has(p.id)).length;
+    const tQuizzes = allQuizzes.filter(
+      (q) => Array.isArray(q.certTracks) && q.certTracks.includes(t.id)
+    );
+    const tSolvedProblems = tProblems.filter((p) => allSolvedSet.has(p.id)).length;
+    const tSolvedQuizzes = tQuizzes.filter((q) => solvedQuizIds.has(q.id)).length;
+    const tTotal = tProblems.length + tQuizzes.length;
+    const tSolved = tSolvedProblems + tSolvedQuizzes;
     byTrack[t.id] = {
       id: t.id,
       name: t.name,
       totalProblems: tProblems.length,
+      totalQuizzes: tQuizzes.length,
+      totalCount: tTotal,
       solvedCount: tSolved,
-      completionPct: tProblems.length > 0 ? Number(((tSolved / tProblems.length) * 100).toFixed(1)) : 0,
+      completionPct: tTotal > 0 ? Number(((tSolved / tTotal) * 100).toFixed(1)) : 0,
     };
   }
 

@@ -1,0 +1,1070 @@
+{
+  "version": "2027.1",
+  "timezone": "America/El_Salvador",
+  "rules": {
+    "weekdayWakeUp": "04:00",
+    "salvadorDelMundoArrival": "06:00",
+    "caffeineCutoff": "11:30",
+    "minSleepHours": 7.0,
+    "nutritionTargets": {
+      "kcal": 2145,
+      "proteinGrams": 175,
+      "waterLiters": 3.5,
+      "startWeightLb": 180,
+      "targetWeightLb": 164
+    },
+    "jobSearchActivationMonth": 4
+  },
+  "quarterlyPhases": [
+    {
+      "id": "q1-foundation",
+      "months": "Jan–Mar 2027",
+      "focus": "Tigo onboarding (TRN-013), UoPeople Term 3 CGPA 4.00 (no acceleration), SQL/Pandas/Backend/DSA Arena",
+      "careerOpsActive": false,
+      "exception": "TELUS GCP internal referral only"
+    },
+    {
+      "id": "q2-launch",
+      "months": "Apr–Jun 2027",
+      "focus": "Month 4 automated career-ops reactivation, HackerRank certs, System Design & GCP PDE prep, FERROSTATS v2",
+      "careerOpsActive": true
+    }
+  ],
+  "days": {
+    "mon": [
+      {
+        "id": "mon-sleep-am",
+        "start": "00:00",
+        "end": "04:00",
+        "category": "sleep",
+        "title": "Sueño reparador (bloque AM)",
+        "notes": "Continuación descanso nocturno (total 7.0h/día).",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-wake",
+        "start": "04:00",
+        "end": "04:15",
+        "category": "routine",
+        "title": "Despertar 04:00 AM + 500 ml agua + higiene",
+        "notes": "Luz inmediata, cero snooze.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-uopeople-am",
+        "start": "04:15",
+        "end": "05:00",
+        "category": "uopeople",
+        "title": "UoPeople Deep Focus (45m)",
+        "notes": "Lecturas y ejercicios CS Core / MATH 1280 sin aceleración.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-breakfast",
+        "start": "05:00",
+        "end": "05:15",
+        "category": "meal",
+        "title": "Desayuno alto en proteína + empaque",
+        "notes": "Parte del objetivo 2,145 kcal / 175g proteína.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-transit-sdm",
+        "start": "05:15",
+        "end": "06:00",
+        "category": "transit",
+        "title": "Tránsito Soyapango -> Plaza Salvador del Mundo",
+        "notes": "Llegada puntual 06:00 AM a Plaza Salvador del Mundo.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-transit-bus",
+        "start": "06:00",
+        "end": "07:45",
+        "category": "transit",
+        "title": "Bus corporativo Tigo + flashcards offline SQL/GCP PDE",
+        "notes": "Repaso ligero sin fatiga visual excesiva.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-office-setup",
+        "start": "07:45",
+        "end": "08:00",
+        "category": "routine",
+        "title": "Ingreso a oficinas Tigo y setup",
+        "notes": "Preparación de estación de trabajo.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-tigo-am",
+        "start": "08:00",
+        "end": "12:00",
+        "category": "tigo",
+        "title": "Tigo On-site — Bloque 1 (corte cafeína 11:30 AM)",
+        "notes": "Prepaid Commercial Analytics Intern (TRN-013).",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-lunch",
+        "start": "12:00",
+        "end": "12:45",
+        "category": "lunch",
+        "title": "Almuerzo controlado en macros",
+        "notes": "Hidratación hacia meta de 3.5L agua.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-arena-lunch",
+        "start": "12:45",
+        "end": "13:50",
+        "category": "arena",
+        "title": "Unified Arena en laptop (65m)",
+        "notes": "SQL / Pandas / DSA / Backend drills durante ventana de almuerzo.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-lunch-buffer",
+        "start": "13:50",
+        "end": "14:00",
+        "category": "rest",
+        "title": "Buffer retorno a estación Tigo",
+        "notes": "Transición limpia antes del bloque PM.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-tigo-pm",
+        "start": "14:00",
+        "end": "17:00",
+        "category": "tigo",
+        "title": "Tigo On-site — Bloque 2",
+        "notes": "Análisis comercial prepago y entregables.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-transit-home",
+        "start": "17:00",
+        "end": "18:00",
+        "category": "transit",
+        "title": "Regreso corporativo a Soyapango",
+        "notes": "Descompresión post-jornada.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-gym",
+        "start": "18:00",
+        "end": "19:00",
+        "category": "gym",
+        "title": "Track B Gym (Rampa 225 lb)",
+        "notes": "Entrenamiento de fuerza e hipertrofia (meta 180 -> 164 lb).",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-dinner",
+        "start": "19:00",
+        "end": "19:45",
+        "category": "meal",
+        "title": "Cena post-entreno + ducha",
+        "notes": "Cierre diario de 175g proteína.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-uopeople-pm",
+        "start": "19:45",
+        "end": "20:45",
+        "category": "uopeople",
+        "title": "UoPeople / Bitácora diaria en inglés (60m)",
+        "notes": "Tareas UoPeople y registro de Patrón/Insight en inglés.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-prep",
+        "start": "20:45",
+        "end": "21:00",
+        "category": "routine",
+        "title": "Prep día martes y cero pantallas",
+        "notes": "Ropa, mochila y comida listos.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "mon-sleep-pm",
+        "start": "21:00",
+        "end": "24:00",
+        "category": "sleep",
+        "title": "Sueño reparador (bloque PM)",
+        "notes": "Dormir puntualmente 21:00 para cumplir 7.0h.",
+        "phaseTag": "all"
+      }
+    ],
+    "tue": [
+      {
+        "id": "tue-sleep-am",
+        "start": "00:00",
+        "end": "04:00",
+        "category": "sleep",
+        "title": "Sueño reparador (bloque AM)",
+        "notes": "Continuación descanso nocturno (total 7.0h/día).",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-wake",
+        "start": "04:00",
+        "end": "04:15",
+        "category": "routine",
+        "title": "Despertar 04:00 AM + 500 ml agua + higiene",
+        "notes": "Luz inmediata, cero snooze.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-uopeople-am",
+        "start": "04:15",
+        "end": "05:00",
+        "category": "uopeople",
+        "title": "UoPeople Deep Focus (45m)",
+        "notes": "Foros, lecturas y prácticas semanales.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-breakfast",
+        "start": "05:00",
+        "end": "05:15",
+        "category": "meal",
+        "title": "Desayuno alto en proteína + empaque",
+        "notes": "2,145 kcal / 175g proteína.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-transit-sdm",
+        "start": "05:15",
+        "end": "06:00",
+        "category": "transit",
+        "title": "Tránsito Soyapango -> Plaza Salvador del Mundo",
+        "notes": "Llegada puntual 06:00 AM a Plaza Salvador del Mundo.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-transit-bus",
+        "start": "06:00",
+        "end": "07:45",
+        "category": "transit",
+        "title": "Bus corporativo Tigo + flashcards offline SQL/GCP PDE",
+        "notes": "Repaso de patrones System Design y GCP.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-office-setup",
+        "start": "07:45",
+        "end": "08:00",
+        "category": "routine",
+        "title": "Ingreso a oficinas Tigo y setup",
+        "notes": "Preparación de estación de trabajo.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-tigo-am",
+        "start": "08:00",
+        "end": "12:00",
+        "category": "tigo",
+        "title": "Tigo On-site — Bloque 1 (corte cafeína 11:30 AM)",
+        "notes": "Prepaid Commercial Analytics Intern (TRN-013).",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-lunch",
+        "start": "12:00",
+        "end": "12:45",
+        "category": "lunch",
+        "title": "Almuerzo controlado en macros",
+        "notes": "Comida completa con vegetales y proteína.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-arena-lunch",
+        "start": "12:45",
+        "end": "13:50",
+        "category": "arena",
+        "title": "Unified Arena en laptop (65m)",
+        "notes": "Resolución cronometrada en Unified Arena.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-lunch-buffer",
+        "start": "13:50",
+        "end": "14:00",
+        "category": "rest",
+        "title": "Buffer retorno a estación Tigo",
+        "notes": "Transición limpia antes del bloque PM.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-tigo-pm",
+        "start": "14:00",
+        "end": "17:00",
+        "category": "tigo",
+        "title": "Tigo On-site — Bloque 2",
+        "notes": "Operación diaria Tigo.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-transit-home",
+        "start": "17:00",
+        "end": "18:00",
+        "category": "transit",
+        "title": "Regreso corporativo a Soyapango",
+        "notes": "Camino directo al entrenamiento.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-gym",
+        "start": "18:00",
+        "end": "19:00",
+        "category": "gym",
+        "title": "Track B Gym (Rampa 225 lb)",
+        "notes": "Sesión Track B pesas + chin-ups.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-dinner",
+        "start": "19:00",
+        "end": "19:45",
+        "category": "meal",
+        "title": "Cena post-entreno + ducha",
+        "notes": "Cierre de macros del martes.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-uopeople-pm",
+        "start": "19:45",
+        "end": "20:45",
+        "category": "uopeople",
+        "title": "UoPeople / Bitácora diaria en inglés (60m)",
+        "notes": "Avance de asignaciones semanales.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-prep",
+        "start": "20:45",
+        "end": "21:00",
+        "category": "routine",
+        "title": "Prep día miércoles y cero pantallas",
+        "notes": "Dejar listo bolso y ropa de culto.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "tue-sleep-pm",
+        "start": "21:00",
+        "end": "24:00",
+        "category": "sleep",
+        "title": "Sueño reparador (bloque PM)",
+        "notes": "7.0h totales garantizadas.",
+        "phaseTag": "all"
+      }
+    ],
+    "wed": [
+      {
+        "id": "wed-sleep-am",
+        "start": "00:00",
+        "end": "04:00",
+        "category": "sleep",
+        "title": "Sueño reparador (bloque AM)",
+        "notes": "Continuación descanso nocturno (total 7.0h/día).",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-wake",
+        "start": "04:00",
+        "end": "04:15",
+        "category": "routine",
+        "title": "Despertar 04:00 AM + 500 ml agua + higiene",
+        "notes": "Luz inmediata, cero snooze.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-uopeople-am",
+        "start": "04:15",
+        "end": "05:00",
+        "category": "uopeople",
+        "title": "UoPeople Deep Focus (45m)",
+        "notes": "Avance temprano de entregables.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-breakfast",
+        "start": "05:00",
+        "end": "05:15",
+        "category": "meal",
+        "title": "Desayuno alto en proteína + empaque",
+        "notes": "2,145 kcal / 175g proteína.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-transit-sdm",
+        "start": "05:15",
+        "end": "06:00",
+        "category": "transit",
+        "title": "Tránsito Soyapango -> Plaza Salvador del Mundo",
+        "notes": "Llegada puntual 06:00 AM a Plaza Salvador del Mundo.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-transit-bus",
+        "start": "06:00",
+        "end": "07:45",
+        "category": "transit",
+        "title": "Bus corporativo Tigo + flashcards offline SQL/GCP PDE",
+        "notes": "Repaso de consultas y arquitectura.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-office-setup",
+        "start": "07:45",
+        "end": "08:00",
+        "category": "routine",
+        "title": "Ingreso a oficinas Tigo y setup",
+        "notes": "Preparación de estación de trabajo.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-tigo-am",
+        "start": "08:00",
+        "end": "12:00",
+        "category": "tigo",
+        "title": "Tigo On-site — Bloque 1 (corte cafeína 11:30 AM)",
+        "notes": "Prepaid Commercial Analytics Intern (TRN-013).",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-lunch",
+        "start": "12:00",
+        "end": "12:45",
+        "category": "lunch",
+        "title": "Almuerzo controlado en macros",
+        "notes": "Almuerzo dentro de ventana 12:00-14:00.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-arena-lunch",
+        "start": "12:45",
+        "end": "13:50",
+        "category": "arena",
+        "title": "Unified Arena en laptop (65m)",
+        "notes": "Práctica de código o quizzes.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-lunch-buffer",
+        "start": "13:50",
+        "end": "14:00",
+        "category": "rest",
+        "title": "Buffer retorno a estación Tigo",
+        "notes": "Transición antes del bloque PM.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-tigo-pm",
+        "start": "14:00",
+        "end": "17:00",
+        "category": "tigo",
+        "title": "Tigo On-site — Bloque 2",
+        "notes": "Cierre de pendientes presenciales.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-transit-home",
+        "start": "17:00",
+        "end": "18:00",
+        "category": "transit",
+        "title": "Regreso corporativo a Soyapango",
+        "notes": "Retorno antes del entreno en casa.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-gym",
+        "start": "18:00",
+        "end": "18:30",
+        "category": "gym",
+        "title": "Track A Casa (mancuernas 25 lb + calistenia)",
+        "notes": "Sesión eficiente en casa (30m) para llegar puntual a culto 19:00.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-church-prep",
+        "start": "18:30",
+        "end": "19:00",
+        "category": "transit",
+        "title": "Ducha, cena ligera pre-culto y tránsito a iglesia",
+        "notes": "Traslado sin prisas a la congregación.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-church",
+        "start": "19:00",
+        "end": "20:15",
+        "category": "church",
+        "title": "Iglesia / Culto (Miércoles 19:00–20:15)",
+        "notes": "Servicio de mitad de semana inamovible.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-church-return",
+        "start": "20:15",
+        "end": "20:30",
+        "category": "transit",
+        "title": "Regreso de iglesia a casa",
+        "notes": "Tránsito de retorno.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-dinner-prep",
+        "start": "20:30",
+        "end": "21:00",
+        "category": "meal",
+        "title": "Cena post-culto + prep día jueves",
+        "notes": "Cierre nutricional y preparación del día remoto.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "wed-sleep-pm",
+        "start": "21:00",
+        "end": "24:00",
+        "category": "sleep",
+        "title": "Sueño reparador (bloque PM)",
+        "notes": "7.0h totales garantizadas.",
+        "phaseTag": "all"
+      }
+    ],
+    "thu": [
+      {
+        "id": "thu-sleep-am",
+        "start": "00:00",
+        "end": "04:00",
+        "category": "sleep",
+        "title": "Sueño reparador (bloque AM)",
+        "notes": "Continuación descanso nocturno (7.5h totales).",
+        "phaseTag": "all"
+      },
+      {
+        "id": "thu-wake",
+        "start": "04:00",
+        "end": "04:15",
+        "category": "routine",
+        "title": "Despertar 04:00 AM + 500 ml agua",
+        "notes": "Día remoto sin traslado matutino.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "thu-uopeople-am",
+        "start": "04:15",
+        "end": "06:00",
+        "category": "uopeople",
+        "title": "UoPeople Deep Work (105m)",
+        "notes": "Bloque profundo para Programming Assignments / MATH 1280.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "thu-gym",
+        "start": "06:00",
+        "end": "07:00",
+        "category": "gym",
+        "title": "Track B Gym matutino",
+        "notes": "Entreno pesado aprovechando día remoto en Tigo.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "thu-breakfast-setup",
+        "start": "07:00",
+        "end": "08:00",
+        "category": "meal",
+        "title": "Desayuno post-entreno, ducha y setup escritorio",
+        "notes": "Conexión puntual 08:00 AM.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "thu-tigo-am",
+        "start": "08:00",
+        "end": "12:00",
+        "category": "tigo",
+        "title": "Tigo Remoto — Bloque 1 (corte cafeína 11:30 AM)",
+        "notes": "Trabajo remoto Tigo El Salvador (TRN-013).",
+        "phaseTag": "all"
+      },
+      {
+        "id": "thu-lunch",
+        "start": "12:00",
+        "end": "12:45",
+        "category": "lunch",
+        "title": "Almuerzo controlado en macros",
+        "notes": "Almuerzo en casa dentro de 12:00-14:00.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "thu-arena-lunch",
+        "start": "12:45",
+        "end": "13:55",
+        "category": "arena",
+        "title": "Unified Arena (70m)",
+        "notes": "SQL / DSA / Pandas / Backend en entorno local.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "thu-lunch-buffer",
+        "start": "13:55",
+        "end": "14:00",
+        "category": "rest",
+        "title": "Buffer reconexión Tigo",
+        "notes": "Reinicio puntual 14:00.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "thu-tigo-pm",
+        "start": "14:00",
+        "end": "17:00",
+        "category": "tigo",
+        "title": "Tigo Remoto — Bloque 2",
+        "notes": "Trabajo remoto Tigo El Salvador.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "thu-arena-pm",
+        "start": "17:00",
+        "end": "18:30",
+        "category": "arena",
+        "title": "Unified Arena / System Design / GCP PDE (90m)",
+        "notes": "En Q2 (Mes 4+): incluye bloque career-ops y aplicaciones.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "thu-dinner",
+        "start": "18:30",
+        "end": "19:15",
+        "category": "meal",
+        "title": "Cena y descanso breve",
+        "notes": "Cierre de 2,145 kcal / 175g proteína.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "thu-uopeople-pm",
+        "start": "19:15",
+        "end": "20:30",
+        "category": "uopeople",
+        "title": "Repaso UoPeople y preparación viernes (75m)",
+        "notes": "Revisión de quizzes y ensayos en inglés.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "thu-sleep-pm",
+        "start": "20:30",
+        "end": "24:00",
+        "category": "sleep",
+        "title": "Sueño reparador (bloque PM)",
+        "notes": "Dormir 20:30 para acumular 7.5h.",
+        "phaseTag": "all"
+      }
+    ],
+    "fri": [
+      {
+        "id": "fri-sleep-am",
+        "start": "00:00",
+        "end": "04:00",
+        "category": "sleep",
+        "title": "Sueño reparador (bloque AM)",
+        "notes": "Continuación descanso nocturno (7.0h totales).",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-wake",
+        "start": "04:00",
+        "end": "04:15",
+        "category": "routine",
+        "title": "Despertar 04:00 AM + 500 ml agua",
+        "notes": "Luz inmediata, cero snooze.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-uopeople-am",
+        "start": "04:15",
+        "end": "04:50",
+        "category": "uopeople",
+        "title": "Repaso ligero UoPeople / flashcards (35m)",
+        "notes": "Micro-sesión enfocada antes del desayuno.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-breakfast",
+        "start": "04:50",
+        "end": "05:15",
+        "category": "meal",
+        "title": "Desayuno sólido + empaque",
+        "notes": "Viernes Tigo es jornada continua sin almuerzo: priorizar saciedad matutina.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-transit-sdm",
+        "start": "05:15",
+        "end": "06:00",
+        "category": "transit",
+        "title": "Tránsito Soyapango -> Plaza Salvador del Mundo",
+        "notes": "Llegada puntual 06:00 AM a Plaza Salvador del Mundo.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-transit-bus",
+        "start": "06:00",
+        "end": "08:00",
+        "category": "transit",
+        "title": "Bus corporativo Tigo + lectura técnica offline",
+        "notes": "Lectura de guías Staff System Design / GCP PDE.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-tigo-continuous",
+        "start": "08:00",
+        "end": "14:00",
+        "category": "tigo",
+        "title": "Tigo On-site Continuo (08:00–14:00, SIN almuerzo; corte cafeína 11:30)",
+        "notes": "Jornada continua oficial hasta las 14:00 sin bloque de almuerzo.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-transit-home",
+        "start": "14:00",
+        "end": "15:00",
+        "category": "transit",
+        "title": "Regreso a Soyapango",
+        "notes": "Salida directa al finalizar jornada continua.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-meal-postwork",
+        "start": "15:00",
+        "end": "15:30",
+        "category": "meal",
+        "title": "Primera comida completa post-jornada",
+        "notes": "Reposición de proteína y carbohidratos pre-gym.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-gym",
+        "start": "15:30",
+        "end": "16:45",
+        "category": "gym",
+        "title": "Track B Gym (75m)",
+        "notes": "Sesión pesada de viernes.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-arena-pm",
+        "start": "16:45",
+        "end": "18:15",
+        "category": "arena",
+        "title": "Unified Arena / UoPeople Deep Block (90m)",
+        "notes": "Consolidación semanal de ejercicios y notas.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-church-prep",
+        "start": "18:15",
+        "end": "19:00",
+        "category": "transit",
+        "title": "Comida post-gym, ducha y tránsito a iglesia",
+        "notes": "Llegada puntual al culto.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-church",
+        "start": "19:00",
+        "end": "20:15",
+        "category": "church",
+        "title": "Iglesia / Culto (Viernes 19:00–20:15)",
+        "notes": "Servicio de viernes inamovible.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-church-return",
+        "start": "20:15",
+        "end": "20:30",
+        "category": "transit",
+        "title": "Regreso de iglesia a casa",
+        "notes": "Retorno nocturno.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-rest-prep",
+        "start": "20:30",
+        "end": "21:00",
+        "category": "rest",
+        "title": "Descompresión y prep del sábado",
+        "notes": "Cierre tranquilo sin pantallas intensas.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "fri-sleep-pm",
+        "start": "21:00",
+        "end": "24:00",
+        "category": "sleep",
+        "title": "Sueño reparador (bloque PM)",
+        "notes": "7.0h hasta despertar 05:00 AM sábado.",
+        "phaseTag": "all"
+      }
+    ],
+    "sat": [
+      {
+        "id": "sat-sleep-am",
+        "start": "00:00",
+        "end": "05:00",
+        "category": "sleep",
+        "title": "Sueño reparador (bloque AM)",
+        "notes": "Recuperación semanal (8.0h totales).",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sat-wake",
+        "start": "05:00",
+        "end": "05:30",
+        "category": "routine",
+        "title": "Despertar, hidratación y desayuno",
+        "notes": "Inicio ordenado del sábado.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sat-uopeople",
+        "start": "05:30",
+        "end": "08:30",
+        "category": "uopeople",
+        "title": "UoPeople Deep Work (180m)",
+        "notes": "Exámenes, quizzes, peer reviews y ensayos en inglés (meta CGPA 4.00).",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sat-arena",
+        "start": "08:30",
+        "end": "11:15",
+        "category": "arena",
+        "title": "Unified Arena Capstone / System Design / GCP PDE (165m)",
+        "notes": "Corte cafeína 11:30 AM. Construcción de Capstones 1–6 y FERROSTATS v2.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sat-gym",
+        "start": "11:15",
+        "end": "12:45",
+        "category": "gym",
+        "title": "Track B Gym (sesión pesada de fin de semana)",
+        "notes": "Progresión Bench Press / Chin-ups.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sat-meal",
+        "start": "12:45",
+        "end": "14:00",
+        "category": "meal",
+        "title": "Almuerzo post-entreno y descanso",
+        "notes": "Comida principal del sábado.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sat-career-personal",
+        "start": "14:00",
+        "end": "17:30",
+        "category": "career",
+        "title": "Familia / Portafolio / Mes 4: Career-Ops y aplicaciones",
+        "notes": "Q1: mantenimiento GitHub Pages & proyectos; Q2 Mes 4+: pipeline remoto USD.",
+        "phaseTag": "q2-launch"
+      },
+      {
+        "id": "sat-church-transit",
+        "start": "17:30",
+        "end": "18:00",
+        "category": "transit",
+        "title": "Preparación y tránsito a iglesia",
+        "notes": "Salida puntual.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sat-church",
+        "start": "18:00",
+        "end": "19:15",
+        "category": "church",
+        "title": "Iglesia / Culto (Sábado 18:00–19:15)",
+        "notes": "Servicio sabatino inamovible.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sat-dinner-rest",
+        "start": "19:15",
+        "end": "21:00",
+        "category": "meal",
+        "title": "Regreso, cena y descanso familiar",
+        "notes": "Cierre de macros y descanso nocturno.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sat-sleep-pm",
+        "start": "21:00",
+        "end": "24:00",
+        "category": "sleep",
+        "title": "Sueño reparador (bloque PM)",
+        "notes": "8.0h acumuladas.",
+        "phaseTag": "all"
+      }
+    ],
+    "sun": [
+      {
+        "id": "sun-sleep-am",
+        "start": "00:00",
+        "end": "05:30",
+        "category": "sleep",
+        "title": "Sueño reparador (bloque AM)",
+        "notes": "Despertar 05:30 AM domingo.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sun-wake",
+        "start": "05:30",
+        "end": "06:00",
+        "category": "routine",
+        "title": "Despertar, hidratación y desayuno",
+        "notes": "Inicio tranquilo del domingo.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sun-uopeople-review",
+        "start": "06:00",
+        "end": "08:15",
+        "category": "uopeople",
+        "title": "Revisión Semanal, Export Bitácora y Plan UoPeople (135m)",
+        "notes": "Exportar Bitácora .md desde Unified Arena y planificar semana UoPeople.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sun-church-transit",
+        "start": "08:15",
+        "end": "09:00",
+        "category": "transit",
+        "title": "Preparación y tránsito a iglesia",
+        "notes": "Llegada puntual antes de las 09:00 AM.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sun-church",
+        "start": "09:00",
+        "end": "11:00",
+        "category": "church",
+        "title": "Iglesia / Culto (Domingo 09:00–11:00)",
+        "notes": "Servicio dominical inamovible.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sun-family-lunch",
+        "start": "11:00",
+        "end": "12:30",
+        "category": "meal",
+        "title": "Almuerzo familiar y regreso (corte cafeína 11:30 AM)",
+        "notes": "Compartir familiar y reposición nutricional.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sun-gym-recovery",
+        "start": "12:30",
+        "end": "13:30",
+        "category": "gym",
+        "title": "Recuperación Activa / Movilidad / Track A Casa",
+        "notes": "Movilidad articular, core y descarga.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sun-arena-pm",
+        "start": "13:30",
+        "end": "15:30",
+        "category": "arena",
+        "title": "Unified Arena / GCP PDE (120m)",
+        "notes": "Quizzes de arquitectura y preparación GCP Professional Data Engineer.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sun-meal-prep",
+        "start": "15:30",
+        "end": "16:30",
+        "category": "routine",
+        "title": "Meal Prep Lun–Mié (60m)",
+        "notes": "Empacar proteínas y comidas para los días presenciales Tigo.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sun-family-rest",
+        "start": "16:30",
+        "end": "20:30",
+        "category": "rest",
+        "title": "Familia, descanso y devocional",
+        "notes": "Desconexión mental previa al lunes 04:00 AM.",
+        "phaseTag": "all"
+      },
+      {
+        "id": "sun-sleep-pm",
+        "start": "20:30",
+        "end": "24:00",
+        "category": "sleep",
+        "title": "Sueño reparador temprano (bloque PM)",
+        "notes": "7.5h de sueño antes del arranque lunes 04:00 AM.",
+        "phaseTag": "all"
+      }
+    ]
+  },
+  "gapAnalysis": [
+    {
+      "id": "gap-sql-hackerrank",
+      "area": "Gate Técnico SQL / Coding & Certificaciones HackerRank",
+      "severity": "Crítico (Gate #1)",
+      "finding": "Bitácora SQL Arena registra 11/36 reales (test-harness excluido; tracker congelado en 10/36 sin dates-1), 0/44 DSA, 0/24 Pandas y 0/24 Backend; bloquea APP-003 BairesDev.",
+      "action": "Completar Phase 1 (36/36 SQL) desbloqueando HackerRank SQL Basic/Intermediate/Advanced + Pandas (24), Backend (24) y DSA (44).",
+      "source": "sql_arena_tracker + bitacora sql arena + Career Ops (APP-003)"
+    },
+    {
+      "id": "gap-ferrostats-v2",
+      "area": "Stack Distribuido & Orquestación en Producción (FERROSTATS v2)",
+      "severity": "Alto",
+      "finding": "CVs 01-03 respaldan BigQuery/Dataform SQLX/Cloud Run/IBM DataStage, pero roles Mid DE y GCP PDE exigen dbt Core, PySpark (Dataproc Serverless), Pub/Sub + Dataflow y Composer.",
+      "action": "Ejecutar Capstone 6 (FERROSTATS v2) tras completar Phase 6 (gcp-de 40+ Qs): dbt Core + Dataproc Serverless + Composer.",
+      "source": "01_CVs_Produccion_Data_Engineering + Master Profile Doc"
+    },
+    {
+      "id": "gap-system-design",
+      "area": "System Design (SWE + Arquitecturas de Datos)",
+      "severity": "Alto",
+      "finding": "Entrevistas Mid/FAANG evalúan particionamiento, CDC, backpressure, idempotencia y capacidad back-of-the-envelope.",
+      "action": "Completar 8 módulos y 40+ preguntas de System Design en unified-arena + Capstone 5 (Medallion Streaming ADR).",
+      "source": "Career Ops + Master Profile Doc"
+    },
+    {
+      "id": "gap-efset-writing",
+      "area": "Escritura Técnica en Inglés (EF SET Writing 51/100 B2 -> 70+)",
+      "severity": "Medio-Alto",
+      "finding": "EF SET global 66/100 C1 Advanced (Listening 75 C2, Speaking 69 C1, Reading 67 C1), pero Writing 51 B2 limita ADRs y TOEFL/OMSCS.",
+      "action": "Redactar semanalmente Patrón e Insight clave en inglés en unified-arena, ADRs y ensayos UoPeople.",
+      "source": "Master Profile Doc + EF SET Certificate (66/100)"
+    },
+    {
+      "id": "gap-omscs-cgpa",
+      "area": "Estrategia Académica UoPeople -> Georgia Tech OMSCS",
+      "severity": "Estratégico",
+      "finding": "UoPeople B.S. CS (Admitted | Start: Jan 28, 2027). Acelerar materias o transferir MATH 1280/CS Core arriesga CGPA 4.00 para OMSCS.",
+      "action": "Sin aceleración en Term 3 (2 materias base), cero transferencias en CS Core/Math y >= 7.0h de sueño diario.",
+      "source": "Master Profile Doc + UoPeople Plan"
+    },
+    {
+      "id": "gap-portfolio-sync",
+      "area": "Sincronización de Portafolio Público & Live Deploy",
+      "severity": "Operativo",
+      "finding": "bapatata688.github.io/resume/ reporta 89 checks CI en ADIA vs 114 reales; faltan Stanford PAI (zyrxol), Tigo (TRN-013) y unified-arena live.",
+      "action": "Desplegar unified-arena en Neon + Render + Vercel y actualizar GitHub Pages.",
+      "source": "01-03 CVs + bapatata688.github.io/resume/"
+    },
+    {
+      "id": "gap-finops-fitness",
+      "area": "FinOps Personal, Recomposición Física & Pausa Career Ops Q1",
+      "severity": "Operativo",
+      "finding": "Efectivo líquido $181 ($60 blindados Term 3) + Tigo $270 neto/mes (TRN-013); Fitness Tracker 180 -> 164 lb (Bench 100kg x 10, 2,145 kcal, corte cafeína 11:30 AM).",
+      "action": "Ahorro $69/mes en Tigo, pausa career-ops Q1 (salvo referido TELUS GCP) con reactivación Mes 4, Track B/A diario y sueño >= 7.0h.",
+      "source": "Master Profile Doc + Career Ops + Fitness Tracker"
+    }
+  ]
+}

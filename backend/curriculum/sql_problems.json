@@ -37,6 +37,11 @@
     "arena": "sql",
     "certTracks": [
       "sql-intermediate-advanced"
+    ],
+    "description_pg": "\nReporta todos los empleados con su salario total (salary + bonus). Si el empleado no tiene bono, el bono debe considerarse como 0 (usa COALESCE(b.bonus, 0) en PostgreSQL).\nRenombra la columna calculada como `total_payout`.\n\n### Tabla: `Employee`\n| Column Name | Type |\n| :--- | :--- |\n| empId | int |\n| name | varchar |\n| supervisor | int |\n| salary | int |\n\n### Tabla: `Bonus`\n| Column Name | Type |\n| :--- | :--- |\n| empId | int |\n| bonus | int |\n\n### Formato de Salida\n| name | total_payout |\n| :--- | :--- |\n| John | 1000 |\n| Dan | 2500 |\n| Brad | 4000 |\n| Thomas | 6000 |\n",
+    "solutionSQL_pg": "\nSELECT e.name, e.salary + COALESCE(b.bonus, 0) AS total_payout\nFROM Employee e\nLEFT JOIN Bonus b ON e.empId = b.empId;\n",
+    "hints_pg": [
+      "En PostgreSQL estándar usa COALESCE(b.bonus, 0) en lugar de IFNULL(b.bonus, 0)."
     ]
   },
   {
@@ -76,6 +81,11 @@
     "arena": "sql",
     "certTracks": [
       "sql-intermediate-advanced"
+    ],
+    "schemaDDL_pg": "\nDROP TABLE IF EXISTS Activity;\nCREATE TABLE Activity (machine_id INT, process_id INT, activity_type VARCHAR(10), timestamp DOUBLE PRECISION);\n",
+    "solutionSQL_pg": "\nSELECT \n    a1.machine_id,\n    ROUND(AVG(a2.timestamp - a1.timestamp)::numeric, 3) AS processing_time\nFROM Activity a1\nJOIN Activity a2 \n  ON a1.machine_id = a2.machine_id \n AND a1.process_id = a2.process_id \n AND a1.activity_type = 'start' \n AND a2.activity_type = 'end'\nGROUP BY a1.machine_id;\n",
+    "hints_pg": [
+      "En PostgreSQL ROUND(x, 3) requiere numeric: castea AVG(...)::numeric antes de redondear."
     ]
   },
   {
@@ -96,6 +106,10 @@
     "arena": "sql",
     "certTracks": [
       "sql-intermediate-advanced"
+    ],
+    "solutionSQL_pg": "\nSELECT \n    s.user_id,\n    ROUND(COALESCE(AVG(CASE WHEN c.action = 'confirmed' THEN 1.0 ELSE 0.0 END), 0), 2) AS confirmation_rate\nFROM Signups s\nLEFT JOIN Confirmations c ON s.user_id = c.user_id\nGROUP BY s.user_id;\n",
+    "hints_pg": [
+      "En PostgreSQL AVG() no acepta booleanos directos; usa AVG(CASE WHEN c.action = 'confirmed' THEN 1.0 ELSE 0.0 END) con COALESCE(..., 0)."
     ]
   },
   {
@@ -138,7 +152,8 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
-    ]
+    ],
+    "solutionSQL_pg": "\nSELECT \n    c.name AS customer_name,\n    COALESCE(SUM(o.quantity * p.price), 0) AS total_spent\nFROM Customers c\nLEFT JOIN Orders o ON c.id = o.customer_id\nLEFT JOIN Products p ON o.product_id = p.id\nGROUP BY c.id, c.name\nORDER BY total_spent DESC;\n"
   },
   {
     "id": "joins-3",
@@ -161,7 +176,8 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
-    ]
+    ],
+    "solutionSQL_pg": "\nSELECT \n    mgr.employee_id,\n    mgr.name,\n    COUNT(emp.employee_id) AS reports_count,\n    ROUND(AVG(emp.age)) AS average_age\nFROM Employees emp\nJOIN Employees mgr ON emp.reports_to = mgr.employee_id\nGROUP BY mgr.employee_id, mgr.name\nORDER BY mgr.employee_id;\n"
   },
   {
     "id": "dates-1",
@@ -180,6 +196,11 @@
     "arena": "sql",
     "certTracks": [
       "sql-intermediate-advanced"
+    ],
+    "starterCode_pg": "SELECT w1.id\nFROM Weather w1\nJOIN Weather w2 ON (w1.recordDate - w2.recordDate) = 1\nWHERE ...;\n",
+    "solutionSQL_pg": "\nSELECT w1.id\nFROM Weather w1\nJOIN Weather w2 ON (w1.recordDate - w2.recordDate) = 1\nWHERE w1.temperature > w2.temperature;\n",
+    "hints_pg": [
+      "En PostgreSQL la resta de dos DATE (w1.recordDate - w2.recordDate) devuelve directamente la diferencia en días enteros."
     ]
   },
   {
@@ -200,7 +221,9 @@
     "arena": "sql",
     "certTracks": [
       "sql-intermediate-advanced"
-    ]
+    ],
+    "starterCode_pg": "SELECT activity_date AS day, COUNT(DISTINCT user_id) AS active_users\nFROM UserActivity\nWHERE activity_date BETWEEN ... AND ...\nGROUP BY activity_date;\n",
+    "solutionSQL_pg": "\nSELECT \n    activity_date AS day, \n    COUNT(DISTINCT user_id) AS active_users\nFROM UserActivity\nWHERE activity_date BETWEEN (DATE '2019-07-27' - INTERVAL '29 days')::date AND DATE '2019-07-27'\nGROUP BY activity_date;\n"
   },
   {
     "id": "dedup-1",
@@ -282,6 +305,11 @@
     "arena": "sql",
     "certTracks": [
       "sql-intermediate-advanced"
+    ],
+    "description_pg": "\nEncuentra los IDs de los tweets inválidos. Un tweet es inválido si el número de caracteres utilizados en el contenido del tweet es **estrictamente mayor a 15**.\n*Atención al Staff Engineer (PostgreSQL):* Asegúrate de contar caracteres lógicos (CHAR_LENGTH(content) o LENGTH(content) en PG) y no bytes físicos (OCTET_LENGTH(content), equivalente a LENGTH() en MySQL), para soportar caracteres multibyte y emojis.\n\n### Tabla: `Tweets`\n| tweet_id | content |\n| :--- | :--- |\n| 1 | Vote for Biden |\n| 2 | Let us make America great again! |\n| 3 | ñandú ñoño café |\n| 4 | 🎉🎉🎉🎉🎉🎉🎉🎉 |\n",
+    "schemaDDL_pg": "\nDROP TABLE IF EXISTS Tweets;\nCREATE TABLE Tweets (tweet_id INT PRIMARY KEY, content VARCHAR(100));\n",
+    "hints_pg": [
+      "En PostgreSQL CHAR_LENGTH(content) mide caracteres lógicos, mientras que OCTET_LENGTH(content) mide bytes UTF-8."
     ]
   },
   {
@@ -471,7 +499,9 @@
     "arena": "sql",
     "certTracks": [
       "sql-intermediate-advanced"
-    ]
+    ],
+    "starterCode_pg": "WITH RECURSIVE days AS (\n    SELECT DATE '2023-01-01' AS day\n    UNION ALL\n    SELECT ...\n)\nSELECT d.day, COUNT(o.id) AS orders_count\nFROM days d\nLEFT JOIN Orders o ON ...\nGROUP BY d.day\nORDER BY d.day;\n",
+    "solutionSQL_pg": "\nWITH RECURSIVE days AS (\n    SELECT DATE '2023-01-01' AS day\n    UNION ALL\n    SELECT (day + INTERVAL '1 day')::date FROM days WHERE day < DATE '2023-01-07'\n)\nSELECT d.day, COUNT(o.id) AS orders_count\nFROM days d\nLEFT JOIN Orders o ON o.order_date = d.day\nGROUP BY d.day\nORDER BY d.day;\n"
   },
   {
     "id": "pivot-1",
@@ -540,7 +570,8 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
-    ]
+    ],
+    "solutionSQL_pg": "\nSELECT day, amount,\n       ROUND((AVG(amount) OVER (ORDER BY day ROWS BETWEEN 2 PRECEDING AND CURRENT ROW))::numeric, 2) AS moving_avg\nFROM DailySales\nORDER BY day;\n"
   },
   {
     "id": "window-5",
@@ -583,7 +614,9 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
-    ]
+    ],
+    "starterCode_pg": "WITH numbered AS (\n    SELECT user_id, login_date,\n           ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY login_date) AS rn\n    FROM Logins\n),\ngrouped AS (\n    SELECT user_id, login_date,\n           (login_date - (rn * INTERVAL '1 day'))::date AS grp\n    FROM numbered\n)\nSELECT user_id, MIN(login_date) AS start_date, MAX(login_date) AS end_date, COUNT(*) AS days\nFROM grouped\nGROUP BY user_id, grp\nORDER BY user_id, start_date;\n",
+    "solutionSQL_pg": "\nWITH numbered AS (\n    SELECT user_id, login_date,\n           ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY login_date) AS rn\n    FROM Logins\n),\ngrouped AS (\n    SELECT user_id, login_date,\n           (login_date - (rn * INTERVAL '1 day'))::date AS grp\n    FROM numbered\n)\nSELECT user_id, MIN(login_date) AS start_date, MAX(login_date) AS end_date, COUNT(*) AS days\nFROM grouped\nGROUP BY user_id, grp\nORDER BY user_id, start_date;\n"
   },
   {
     "id": "dates-3",
@@ -602,7 +635,8 @@
     "arena": "sql",
     "certTracks": [
       "sql-intermediate-advanced"
-    ]
+    ],
+    "solutionSQL_pg": "\nWITH first_login AS (\n    SELECT player_id, MIN(event_date) AS first_date\n    FROM Activity\n    GROUP BY player_id\n)\nSELECT ROUND(\n    COUNT(DISTINCT a.player_id)::numeric / (SELECT COUNT(DISTINCT player_id) FROM Activity), 2\n) AS fraction\nFROM first_login f\nJOIN Activity a\n  ON a.player_id = f.player_id\n AND a.event_date = (f.first_date + INTERVAL '1 day')::date;\n"
   },
   {
     "id": "dates-4",
@@ -626,7 +660,9 @@
     "arena": "sql",
     "certTracks": [
       "sql-intermediate-advanced"
-    ]
+    ],
+    "starterCode_pg": "SELECT TO_CHAR(trans_date, 'YYYY-MM') AS month,\n       country,\n       COUNT(*) AS trans_count\n       -- approved_count, trans_total_amount, approved_total_amount\nFROM Transactions\nGROUP BY month, country\nORDER BY month, country;\n",
+    "solutionSQL_pg": "\nSELECT TO_CHAR(trans_date, 'YYYY-MM') AS month,\n       country,\n       COUNT(*) AS trans_count,\n       SUM(CASE WHEN state = 'approved' THEN 1 ELSE 0 END) AS approved_count,\n       SUM(amount) AS trans_total_amount,\n       SUM(CASE WHEN state = 'approved' THEN amount ELSE 0 END) AS approved_total_amount\nFROM Transactions\nGROUP BY TO_CHAR(trans_date, 'YYYY-MM'), country\nORDER BY month, country;\n"
   },
   {
     "id": "dedup-3",
@@ -648,7 +684,8 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
-    ]
+    ],
+    "schemaDDL_pg": "\nDROP TABLE IF EXISTS Profiles;\nCREATE TABLE Profiles (id INT PRIMARY KEY, user_id INT, email VARCHAR(100), updated_at TIMESTAMP);\n"
   },
   {
     "id": "window-6",

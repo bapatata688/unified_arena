@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: unified-arena-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DB_DIALECT
+        value: postgres
+      - key: PYTHON_BIN
+        value: /opt/venv/bin/python
+      - key: PYTHON_IMPORT_GRACE_MS
+        value: "10000"
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: ARENA_WRITE_KEY
+        generateValue: true
