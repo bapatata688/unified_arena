@@ -385,28 +385,40 @@ function getSafeBacktickFence(code) {
 }
 
 export async function upsertDailySession(
-  { sessionDate, completedBlocks = [], sessionNotes = '', studyMinutes = 0, energyRating = null },
+  {
+    sessionDate,
+    completedBlocks = [],
+    sessionNotes = '',
+    studyMinutes = 0,
+    exercisesCompleted = 0,
+    energyRating = null,
+  },
   baseDir
 ) {
   const dateStr = validateIsoDate(sessionDate);
   const blocks = Array.isArray(completedBlocks) ? completedBlocks.map(String) : [];
   const mins = coerceIntParam(studyMinutes, 'studyMinutes', { defaultValue: 0, min: 0 });
+  const exercises = coerceIntParam(exercisesCompleted, 'exercisesCompleted', {
+    defaultValue: 0,
+    min: 0,
+  });
   const energy = coerceIntParam(energyRating, 'energyRating', { defaultValue: null, min: 0 });
 
   if (shouldUsePostgres(baseDir)) {
     await ensureAppSchema();
     const res = await query(
       `INSERT INTO public.arena_daily_sessions (
-        session_date, completed_blocks, session_notes, study_minutes, energy_rating, updated_at
-      ) VALUES ($1::date, $2::jsonb, $3, $4, $5, NOW())
+        session_date, completed_blocks, session_notes, study_minutes, exercises_completed, energy_rating, updated_at
+      ) VALUES ($1::date, $2::jsonb, $3, $4, $5, $6, NOW())
       ON CONFLICT (session_date) DO UPDATE SET
         completed_blocks = EXCLUDED.completed_blocks,
         session_notes = EXCLUDED.session_notes,
         study_minutes = EXCLUDED.study_minutes,
+        exercises_completed = EXCLUDED.exercises_completed,
         energy_rating = EXCLUDED.energy_rating,
         updated_at = NOW()
-      RETURNING session_date, completed_blocks, session_notes, study_minutes, energy_rating, updated_at`,
-      [dateStr, JSON.stringify(blocks), String(sessionNotes || ''), mins, energy]
+      RETURNING session_date, completed_blocks, session_notes, study_minutes, exercises_completed, energy_rating, updated_at`,
+      [dateStr, JSON.stringify(blocks), String(sessionNotes || ''), mins, exercises, energy]
     );
     const r = res.rows[0];
     return {
@@ -414,6 +426,7 @@ export async function upsertDailySession(
       completedBlocks: Array.isArray(r.completed_blocks) ? r.completed_blocks : [],
       sessionNotes: r.session_notes || '',
       studyMinutes: Number(r.study_minutes ?? 0),
+      exercisesCompleted: Number(r.exercises_completed ?? 0),
       energyRating: r.energy_rating === null ? null : Number(r.energy_rating),
       updatedAt: String(r.updated_at),
     };
@@ -425,6 +438,7 @@ export async function upsertDailySession(
     completedBlocks: blocks,
     sessionNotes: String(sessionNotes || ''),
     studyMinutes: mins,
+    exercisesCompleted: exercises,
     energyRating: energy,
     updatedAt: new Date().toISOString(),
   };
@@ -450,7 +464,7 @@ export async function getDailySessions({ from, to, limit } = {}, baseDir) {
     const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const limitSql = limit ? `LIMIT ${Math.max(1, Number(limit) || 30)}` : '';
     const res = await query(
-      `SELECT session_date, completed_blocks, session_notes, study_minutes, energy_rating, updated_at
+      `SELECT session_date, completed_blocks, session_notes, study_minutes, exercises_completed, energy_rating, updated_at
        FROM public.arena_daily_sessions ${whereSql}
        ORDER BY session_date DESC ${limitSql}`,
       params
@@ -460,6 +474,7 @@ export async function getDailySessions({ from, to, limit } = {}, baseDir) {
       completedBlocks: Array.isArray(r.completed_blocks) ? r.completed_blocks : [],
       sessionNotes: r.session_notes || '',
       studyMinutes: Number(r.study_minutes ?? 0),
+      exercisesCompleted: Number(r.exercises_completed ?? 0),
       energyRating: r.energy_rating === null ? null : Number(r.energy_rating),
       updatedAt: String(r.updated_at),
     }));
@@ -471,6 +486,10 @@ export async function getDailySessions({ from, to, limit } = {}, baseDir) {
         if (to && s.sessionDate > String(to).slice(0, 10)) return false;
         return true;
       })
+      .map((s) => ({
+        ...s,
+        exercisesCompleted: Number(s.exercisesCompleted ?? 0),
+      }))
       .sort((a, b) => b.sessionDate.localeCompare(a.sessionDate));
     if (limit) list = list.slice(0, Math.max(1, Number(limit) || 30));
   }

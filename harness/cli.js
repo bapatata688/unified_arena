@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import pool from '../backend/db.js';
 import { findProblemById } from '../backend/curriculum/loader.js';
 import {
+  validateDataEngArena,
+  validateDataEngTopics,
   validateGcpDeArena,
   validateGcpDeTopics,
   validateRoadmapAndRoutine,
@@ -67,6 +69,10 @@ async function runArenaValidation(arena, { topicsOnly = false } = {}) {
     if (topicsOnly) return validateSystemDesignTopics().success;
     return validateSystemDesignArena({ topicsOnly: false });
   }
+  if (arena === 'data-eng') {
+    if (topicsOnly) return validateDataEngTopics().success;
+    return validateDataEngArena({ topicsOnly: false });
+  }
   if (arena === 'gcp-de') {
     if (topicsOnly) return validateGcpDeTopics().success;
     return validateGcpDeArena({ topicsOnly: false });
@@ -76,19 +82,20 @@ async function runArenaValidation(arena, { topicsOnly = false } = {}) {
     return validateRoadmapAndRoutine();
   }
   throw new Error(
-    `Unknown arena '${arena}'. Expected sql | dsa | pandas | backend | system-design | gcp-de | roadmap | all.`
+    `Unknown arena '${arena}'. Expected sql | dsa | pandas | backend | system-design | data-eng | gcp-de | roadmap | all.`
   );
 }
 
 async function main() {
   const { command, arena, positional } = parseArgs(process.argv);
-  const allArenasForTopics = ['sql', 'dsa', 'pandas', 'backend', 'system-design', 'gcp-de'];
+  const allArenasForTopics = ['sql', 'dsa', 'pandas', 'backend', 'system-design', 'data-eng', 'gcp-de'];
   const allTargetsForValidate = [
     'sql',
     'dsa',
     'pandas',
     'backend',
     'system-design',
+    'data-eng',
     'gcp-de',
     'roadmap',
   ];
@@ -158,8 +165,8 @@ async function main() {
       default: {
         console.log(`
 Unified Arena Harness CLI:
-  node harness/cli.js validate-all [--arena sql|dsa|pandas|backend|system-design|gcp-de|roadmap|all]
-  node harness/cli.js lint-topics  [--arena sql|dsa|pandas|backend|system-design|gcp-de|all]
+  node harness/cli.js validate-all [--arena sql|dsa|pandas|backend|system-design|data-eng|gcp-de|roadmap|all]
+  node harness/cli.js lint-topics  [--arena sql|dsa|pandas|backend|system-design|data-eng|gcp-de|all]
   node harness/cli.js test-problem <problemId>
         `);
         process.exit(0);

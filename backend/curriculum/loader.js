@@ -52,6 +52,15 @@ export const ARENA_DEFINITIONS = [
     quizzesFile: 'sd_quizzes.json',
   },
   {
+    id: 'data-eng',
+    kind: 'quiz',
+    title: 'Data Engineering Core Arena',
+    subtitle: 'dbt Core · PySpark · Apache Airflow · Cloud-Agnostic Lakehouse & Orchestration',
+    language: 'markdown',
+    topicsFile: 'de_topics.json',
+    quizzesFile: 'de_quizzes.json',
+  },
+  {
     id: 'gcp-de',
     kind: 'quiz',
     title: 'GCP Data Engineer Arena',
@@ -92,6 +101,11 @@ export const CERT_TRACKS = [
     id: 'system-design-faang',
     name: 'System Design (DE & SWE)',
     description: 'Scalability math, storage engines, caching, streaming, Lakehouse architectures, and FAANG trade-offs.',
+  },
+  {
+    id: 'data-eng-modern',
+    name: 'Modern Data Engineering (dbt · PySpark · Airflow)',
+    description: 'Cloud-agnostic lakehouse engineering: dbt Core modeling & Slim CI, PySpark Catalyst/skew tuning, and Apache Airflow orchestration.',
   },
   {
     id: 'gcp-pde',

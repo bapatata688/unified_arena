@@ -327,7 +327,7 @@ async function runTests() {
     assert.equal(hrBasicMs.evidenceNote, 'https://www.hackerrank.com/certificates/sample-basic');
     console.log('[PASS] GET /api/roadmap & POST /api/roadmap/milestone persistence verified');
 
-    // 7. Daily Sessions & Progress Sync (Patrón & Insight notes)
+    // 7. Daily Sessions & Progress Sync (Patrón & Insight notes + exercisesCompleted create/edit)
     const sessRes = await fetch(`${baseUrl}/api/sessions`, {
       method: 'POST',
       headers: {
@@ -338,6 +338,7 @@ async function runTests() {
         sessionDate: '2027-01-05',
         completedBlocks: ['tue-uopeople-am', 'tue-arena-lunch'],
         studyMinutes: 110,
+        exercisesCompleted: 4,
         energyRating: 5,
         sessionNotes: 'Completed Window Functions + UoPeople reading',
       }),
@@ -348,6 +349,30 @@ async function runTests() {
     assert.equal(sessionsGet.sessions.length, 1);
     assert.equal(sessionsGet.sessions[0].sessionDate, '2027-01-05');
     assert.equal(sessionsGet.sessions[0].studyMinutes, 110);
+    assert.equal(sessionsGet.sessions[0].exercisesCompleted, 4);
+
+    // Edit/update existing session on same date
+    const sessEditRes = await fetch(`${baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Arena-Key': OWNER_KEY,
+      },
+      body: JSON.stringify({
+        sessionDate: '2027-01-05',
+        completedBlocks: ['tue-uopeople-am', 'tue-arena-lunch', 'tue-study-pm'],
+        studyMinutes: 135,
+        exercisesCompleted: 6,
+        energyRating: 4,
+        sessionNotes: 'Updated: Completed 6 Window Function exercises',
+      }),
+    });
+    assert.equal(sessEditRes.status, 200);
+    const sessionsAfterEdit = await (await fetch(`${baseUrl}/api/sessions`)).json();
+    assert.equal(sessionsAfterEdit.sessions.length, 1);
+    assert.equal(sessionsAfterEdit.sessions[0].studyMinutes, 135);
+    assert.equal(sessionsAfterEdit.sessions[0].exercisesCompleted, 6);
+    assert.equal(sessionsAfterEdit.sessions[0].energyRating, 4);
 
     const syncRes = await fetch(`${baseUrl}/api/progress/sync`, {
       method: 'POST',

@@ -72,9 +72,11 @@ export default function SocraticTutor({ problemId, arena }) {
           ? 'Tutor Socrático (REST, ASGI & Pydantic)'
           : arena === 'system-design'
             ? 'Tutor Socrático (Arquitectura & Trade-offs)'
-            : arena === 'gcp-de'
-              ? 'Tutor Socrático (GCP Data Engineering)'
-              : 'Tutor Socrático (Invariantes & Big-O)';
+            : arena === 'data-eng'
+              ? 'Tutor Socrático (dbt · PySpark · Airflow)'
+              : arena === 'gcp-de'
+                ? 'Tutor Socrático (GCP Data Engineering)'
+                : 'Tutor Socrático (Invariantes & Big-O)';
 
   return (
     <div className="border-t border-slate-800 bg-slate-900/95 shrink-0">

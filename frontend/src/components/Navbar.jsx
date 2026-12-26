@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   Table2,
   Unlock,
+  Workflow,
   XCircle,
 } from 'lucide-react';
 import {
@@ -38,6 +39,7 @@ const ARENA_ICONS = {
   pandas: Table2,
   backend: Server,
   'system-design': Network,
+  'data-eng': Workflow,
   'gcp-de': Cloud,
 };
 

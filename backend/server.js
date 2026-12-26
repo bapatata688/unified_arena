@@ -600,7 +600,9 @@ export function createApp({
         ? roadmap.phases.map((phase) => {
             const stat = telemetry.byArena?.[phase.arena];
             const isQuizArena =
-              phase.arena === 'system-design' || phase.arena === 'gcp-de';
+              phase.arena === 'system-design' ||
+              phase.arena === 'data-eng' ||
+              phase.arena === 'gcp-de';
             const completedCount = stat
               ? stat.kind === 'quiz'
                 ? stat.correctCount ?? 0
@@ -742,7 +744,7 @@ export function createApp({
     if (!isWriteAuthorized(req)) {
       return res.status(401).json({ error: 'Unauthorized: Valid X-Arena-Key header required.' });
     }
-    const { sessionDate, completedBlocks, sessionNotes, studyMinutes, energyRating } =
+    const { sessionDate, completedBlocks, sessionNotes, studyMinutes, exercisesCompleted, energyRating } =
       req.body || {};
     const trimmedDate = typeof sessionDate === 'string' ? sessionDate.trim() : '';
     if (!isValidCalendarDate(trimmedDate)) {
@@ -783,6 +785,22 @@ export function createApp({
       parsedEnergyRating = er;
     }
 
+    let parsedExercisesCompleted = 0;
+    if (exercisesCompleted !== undefined && exercisesCompleted !== null && exercisesCompleted !== '') {
+      if (typeof exercisesCompleted === 'boolean' || String(exercisesCompleted).trim() === '') {
+        return res.status(400).json({
+          error: 'Bad Request: exercisesCompleted must be an integer between 0 and 500.',
+        });
+      }
+      const ec = Number(exercisesCompleted);
+      if (!Number.isInteger(ec) || ec < 0 || ec > 500) {
+        return res.status(400).json({
+          error: 'Bad Request: exercisesCompleted must be an integer between 0 and 500.',
+        });
+      }
+      parsedExercisesCompleted = ec;
+    }
+
     try {
       const session = await upsertDailySession(
         {
@@ -790,6 +808,7 @@ export function createApp({
           completedBlocks: Array.isArray(completedBlocks) ? completedBlocks : [],
           sessionNotes: typeof sessionNotes === 'string' ? sessionNotes : '',
           studyMinutes: parsedStudyMinutes,
+          exercisesCompleted: parsedExercisesCompleted,
           energyRating: parsedEnergyRating,
         },
         telemetryBaseDir

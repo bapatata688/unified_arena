@@ -2917,13 +2917,453 @@
       ]
     },
     {
-      "id": "phase-6-gcp-pde",
+      "id": "phase-6-data-eng",
       "order": 6,
+      "arena": "data-eng",
+      "title": "Phase 6 — Modern Data Engineering (dbt · PySpark · Airflow)",
+      "targetCount": 30,
+      "unit": "preguntas",
+      "description": "Stack independiente de la nube para cerrar brechas de mercado Mid DE ($2,000-$3,500+ USD): dbt Core, PySpark (Catalyst/Skew/Parquet) y Apache Airflow.",
+      "milestones": [
+        {
+          "id": "cert-dbt-core",
+          "phaseId": "phase-6-data-eng",
+          "arena": "data-eng",
+          "title": "dbt Analytics Engineering Certification (post-PulseLake dbt Core)",
+          "threshold": 30,
+          "type": "certification",
+          "status": "pending",
+          "evidenceNote": ""
+        },
+        {
+          "id": "capstone-6-pulselake",
+          "phaseId": "phase-6-data-eng",
+          "arena": "data-eng",
+          "title": "Capstone 6: PulseLake — Standalone Cloud-Agnostic Lakehouse (dbt Core + PySpark + Airflow + Parquet/DuckDB + CI)",
+          "threshold": 30,
+          "type": "capstone",
+          "status": "pending",
+          "evidenceNote": ""
+        }
+      ],
+      "modules": [
+        {
+          "order": 1,
+          "topicId": "de-dbt-modeling-incremental",
+          "title": "dbt Core: Arquitectura Staging -> Marts, Modelos Incrementales y Snapshots SCD2",
+          "summary": "Estructura proyectos Medallion con dbt Core, elige estrategias incrementales idempotentes con lookback window y modela histórico SCD2 con Snapshots.",
+          "prerequisites": [],
+          "tier": 0,
+          "youtubeVideos": [
+            {
+              "title": "How to Build Incremental Models | dbt tutorial",
+              "url": "https://www.youtube.com/watch?v=-9RzZRkHay4",
+              "channel": "Kahan Data Solutions",
+              "lang": "en",
+              "summary": "Tutorial práctico sobre cómo construir modelos incrementales en dbt usando materialized='incremental' e is_incremental()."
+            },
+            {
+              "title": "dbt Snapshots in Snowflake | SCD Type 2 Explained with Real-Time Example",
+              "url": "https://www.youtube.com/watch?v=D1H4B0xe2LM",
+              "channel": "Data Engineering Simplified",
+              "lang": "en",
+              "summary": "Explicación paso a paso de dbt Snapshots y SCD Tipo 2 con un ejemplo práctico de cambios históricos."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "de-dbt-mod-q1",
+              "kind": "quiz",
+              "title": "1. Which dbt Core layering rule fixes this architectural problem?",
+              "difficulty": "Easy",
+              "summary": "Aísla source() en staging 1:1 y obliga a marts a consumir únicamente ref()."
+            },
+            {
+              "order": 2,
+              "id": "de-dbt-mod-q2",
+              "kind": "quiz",
+              "title": "2. Which change makes `fct_orders` resilient to late-arriving data and safe on reruns?",
+              "difficulty": "Medium",
+              "summary": "Corrige pérdida de eventos tardíos con lookback window, unique_key y estrategia merge."
+            },
+            {
+              "order": 3,
+              "id": "de-dbt-mod-q3",
+              "kind": "quiz",
+              "title": "3. What is the most likely root cause and best fix?",
+              "difficulty": "Hard",
+              "summary": "Evita full scan en destino durante MERGE usando insert_overwrite o incremental_predicates."
+            },
+            {
+              "order": 4,
+              "id": "de-dbt-mod-q4",
+              "kind": "quiz",
+              "title": "4. How should you configure a dbt Snapshot for full SCD Type 2 fidelity?",
+              "difficulty": "Medium",
+              "summary": "Configura Snapshots SCD Tipo 2 con strategy='check' e invalidate_hard_deletes."
+            },
+            {
+              "order": 5,
+              "id": "de-dbt-mod-q5",
+              "kind": "quiz",
+              "title": "5. Why did this happen and what config prevents silent schema drift?",
+              "difficulty": "Medium",
+              "summary": "Resuelve drift silencioso cambiando on_schema_change de 'ignore' a 'append_new_columns' o 'fail'."
+            }
+          ]
+        },
+        {
+          "order": 2,
+          "topicId": "de-pyspark-catalyst-internals",
+          "title": "PySpark Internals: Catalyst Optimizer, Tungsten, Particiones y Shuffle Mechanics",
+          "summary": "Comprende Driver/Executors, Catalyst, Tungsten codegen, transformaciones Narrow vs Wide, el costo del shuffle y cuándo usar repartition vs coalesce.",
+          "prerequisites": [],
+          "tier": 0,
+          "youtubeVideos": [
+            {
+              "title": "Spark Catalyst optimizer explained: read a physical plan step by step (and Tungsten too)",
+              "url": "https://www.youtube.com/watch?v=2eem6YJouEk",
+              "channel": "KindQuery",
+              "lang": "en",
+              "summary": "Recorrido detallado del optimizador Catalyst y Tungsten leyendo un plan físico de Spark paso a paso."
+            },
+            {
+              "title": "Shuffle Partition Spark Optimization: 10x Faster!",
+              "url": "https://www.youtube.com/watch?v=q1LtBU_ca20",
+              "channel": "Afaque Ahmad",
+              "lang": "en",
+              "summary": "Optimización de particiones de shuffle en Spark para reducir spill a disco y acelerar jobs."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "de-spark-cat-q1",
+              "kind": "quiz",
+              "title": "1. Which optimization step inside Catalyst ensures Spark reads only 2 columns and skips older Parquet row groups?",
+              "difficulty": "Easy",
+              "summary": "Aprovecha Predicate Pushdown y Column Pruning en el optimizador lógico Catalyst."
+            },
+            {
+              "order": 2,
+              "id": "de-spark-cat-q2",
+              "kind": "quiz",
+              "title": "2. Which method reduces output files from 200 to 1 (or 2) right before `.write` with minimal or zero network shuffle?",
+              "difficulty": "Medium",
+              "summary": "Mitiga small files usando coalesce() sin shuffle antes de escribir resúmenes Parquet."
+            },
+            {
+              "order": 3,
+              "id": "de-spark-cat-q3",
+              "kind": "quiz",
+              "title": "3. Why is the standard Python UDF so much slower than built-in `pyspark.sql.functions`?",
+              "difficulty": "Medium",
+              "summary": "Compara built-ins de Tungsten Codegen frente a la serialización pickle de Python UDFs."
+            },
+            {
+              "order": 4,
+              "id": "de-spark-cat-q4",
+              "kind": "quiz",
+              "title": "4. What caused the crash and what is the proper fix?",
+              "difficulty": "Hard",
+              "summary": "Evita Driver OOM eliminando .collect() / .toPandas() sobre datasets distribuidos masivos."
+            },
+            {
+              "order": 5,
+              "id": "de-spark-cat-q5",
+              "kind": "quiz",
+              "title": "5. Which statements accurately distinguish Narrow vs Wide transformations and Stage boundaries?",
+              "difficulty": "Medium",
+              "summary": "Distingue transformaciones Narrow vs Wide, límites de Stage y el rol de Exchange."
+            }
+          ]
+        },
+        {
+          "order": 3,
+          "topicId": "de-dbt-testing-ci-governance",
+          "title": "dbt Core en Producción: Testing, Data Contracts, Exposures, Macros Jinja y Slim CI",
+          "summary": "Implementa dbt build, Unit Tests, Data Contracts enforced, Exposures, macros Jinja seguras y Slim CI con state:modified+ y --defer.",
+          "prerequisites": [
+            "de-dbt-modeling-incremental"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "How to Use Jinja w/ dbt Macros (3 Examples)",
+              "url": "https://www.youtube.com/watch?v=dXSQHvyOh58",
+              "channel": "Kahan Data Solutions",
+              "lang": "en",
+              "summary": "Tres ejemplos prácticos de macros en dbt con Jinja para reutilizar lógica SQL de forma limpia."
+            },
+            {
+              "title": "dbt Slim CI/CD Tutorial with Orchestra | state:modified+, --defer & dbt clone",
+              "url": "https://www.youtube.com/watch?v=wO1D402BOz0",
+              "channel": "Orchestra",
+              "lang": "en",
+              "summary": "Tutorial de Slim CI/CD en dbt usando state:modified+, --defer y dbt clone para acelerar Pull Requests."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "de-dbt-ci-q1",
+              "kind": "quiz",
+              "title": "1. Which command stops bad data from propagating downstream during execution?",
+              "difficulty": "Easy",
+              "summary": "Usa dbt build para intercalar ejecución y tests y frenar propagación de datos corruptos."
+            },
+            {
+              "order": 2,
+              "id": "de-dbt-ci-q2",
+              "kind": "quiz",
+              "title": "2. Which dbt pattern cuts CI runtime and warehouse cost by ~90% without duplicating production tables?",
+              "difficulty": "Medium",
+              "summary": "Reduce ~90% de costo y tiempo en PRs con Slim CI (state:modified+ --defer --favor-state)."
+            },
+            {
+              "order": 3,
+              "id": "de-dbt-ci-q3",
+              "kind": "quiz",
+              "title": "3. Which dbt Core governance feature catches exact column name and data type drift at build time before publishing?",
+              "difficulty": "Medium",
+              "summary": "Protege nombres y tipos exactos de columnas en build-time con Data Contracts enforced."
+            },
+            {
+              "order": 4,
+              "id": "de-dbt-ci-q4",
+              "kind": "quiz",
+              "title": "4. Why does the macro crash during parsing and how do you fix it?",
+              "difficulty": "Hard",
+              "summary": "Protege macros con run_query() usando {% if execute %} para evitar errores en fase de parseo."
+            },
+            {
+              "order": 5,
+              "id": "de-dbt-ci-q5",
+              "kind": "quiz",
+              "title": "5. Select ALL dbt Core features that directly solve these two needs.",
+              "difficulty": "Medium",
+              "summary": "Combina dbt Unit Tests para lógica borde y Exposures para impacto downstream en BI."
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "topicId": "de-pyspark-joins-skew-lakehouse",
+          "title": "PySpark a Escala: Broadcast vs Sort-Merge Joins, Data Skew, Salting y Parquet/Iceberg",
+          "summary": "Domina estrategias de join, detección y solución de Data Skew (salting, AQE), particionado sano en Parquet y formatos ACID como Iceberg/Delta.",
+          "prerequisites": [
+            "de-pyspark-catalyst-internals"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "Spark Sort Merge Join: Efficient Data Joining : Spark SQL interview questions",
+              "url": "https://www.youtube.com/watch?v=5d9JuBX7kVA",
+              "channel": "Data Savvy",
+              "lang": "en",
+              "summary": "Cómo funciona Sort-Merge Join en Spark y preguntas clave de entrevistas de Spark SQL."
+            },
+            {
+              "title": "24 Fix Skewness and Spillage with Salting in Spark | Salting Technique | How to identify Skewness",
+              "url": "https://www.youtube.com/watch?v=2oaTQl1YzCw",
+              "channel": "Ease With Data",
+              "lang": "en",
+              "summary": "Identificación de data skew y spill en Spark y cómo resolverlos mediante la técnica de salting."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "de-spark-join-q1",
+              "kind": "quiz",
+              "title": "1. Which join strategy avoids shuffling the 600 GB fact table?",
+              "difficulty": "Easy",
+              "summary": "Selecciona Broadcast Hash Join para evitar shuffle sobre tablas de hechos gigantes."
+            },
+            {
+              "order": 2,
+              "id": "de-spark-join-q2",
+              "kind": "quiz",
+              "title": "2. What is happening and what is the canonical fix if a single hot key (`NULL` or `guest_id`) dominates?",
+              "difficulty": "Hard",
+              "summary": "Diagnostica Data Skew al 99% y lo corrige aislando NULLs, AQE skewJoin o salting."
+            },
+            {
+              "order": 3,
+              "id": "de-spark-join-q3",
+              "kind": "quiz",
+              "title": "3. Which Spark configuration prevents wiping unrelated partitions?",
+              "difficulty": "Hard",
+              "summary": "Evita borrar historia completa configurando partitionOverwriteMode='dynamic'."
+            },
+            {
+              "order": 4,
+              "id": "de-spark-join-q4",
+              "kind": "quiz",
+              "title": "4. Why will this design fail in production and what should replace it?",
+              "difficulty": "Medium",
+              "summary": "Rechaza partitionBy() de alta cardinalidad en Parquet y opta por fechas o Iceberg bucketing."
+            },
+            {
+              "order": 5,
+              "id": "de-spark-join-q5",
+              "kind": "quiz",
+              "title": "5. How do you refactor this join back into scalable equi-joins?",
+              "difficulty": "Medium",
+              "summary": "Reescribe joins con condición OR para evitar BroadcastNestedLoopJoin O(N×M)."
+            }
+          ]
+        },
+        {
+          "order": 5,
+          "topicId": "de-airflow-dags-idempotency",
+          "title": "Apache Airflow: Diseño de DAGs, Idempotencia ({{ ds }}), Backfills y TaskFlow API",
+          "summary": "Orquesta pipelines idempotentes con TaskFlow API, logical dates (ds), catchup=False, backfills seguros, XCom liviano y selección de Executor.",
+          "prerequisites": [
+            "de-dbt-modeling-incremental",
+            "de-pyspark-catalyst-internals"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "Apache Airflow Taskflow API | Airflow Decorators | Examples",
+              "url": "https://www.youtube.com/watch?v=3faD6qpH7-Y",
+              "channel": "SleekData",
+              "lang": "en",
+              "summary": "Ejemplos de la TaskFlow API en Apache Airflow usando decoradores @dag y @task."
+            },
+            {
+              "title": "Catchup and Backfill in Apache Airflow | Apache Airflow | Part 6",
+              "url": "https://www.youtube.com/watch?v=W7ahAfS-sKM",
+              "channel": "Big Tech Talk",
+              "lang": "en",
+              "summary": "Explicación práctica de catchup y ejecución controlada de backfills en Apache Airflow."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "de-af-dag-q1",
+              "kind": "quiz",
+              "title": "1. What goes wrong when you backfill `2027-01-04` two weeks later on `2027-01-18`?",
+              "difficulty": "Easy",
+              "summary": "Reemplaza datetime.now() por ds / data_interval_start para backfills idempotentes."
+            },
+            {
+              "order": 2,
+              "id": "de-af-dag-q2",
+              "kind": "quiz",
+              "title": "2. Why did this single DAG destabilize the entire Scheduler?",
+              "difficulty": "Medium",
+              "summary": "Mueve Variable.get() y llamadas HTTP fuera del nivel raíz para no saturar el Scheduler."
+            },
+            {
+              "order": 3,
+              "id": "de-af-dag-q3",
+              "kind": "quiz",
+              "title": "3. Why is this an anti-pattern and what is the production solution?",
+              "difficulty": "Medium",
+              "summary": "Persiste DataFrames en Parquet y devuelve solo la URI en XCom para proteger la Metadata DB."
+            },
+            {
+              "order": 4,
+              "id": "de-af-dag-q4",
+              "kind": "quiz",
+              "title": "4. What is the recommended production configuration for historical backfills?",
+              "difficulty": "Medium",
+              "summary": "Configura catchup=False en producción y ejecuta backfills controlados por CLI."
+            },
+            {
+              "order": 5,
+              "id": "de-af-dag-q5",
+              "kind": "quiz",
+              "title": "5. Choose the strongest architectural match for `KubernetesExecutor`.",
+              "difficulty": "Easy",
+              "summary": "Elige KubernetesExecutor para aislamiento por pod, imágenes dedicadas y escala a cero."
+            }
+          ]
+        },
+        {
+          "order": 6,
+          "topicId": "de-airflow-production-ops",
+          "title": "Airflow en Producción: Deferrable Sensors, Dynamic Task Mapping, Testing y Observabilidad",
+          "summary": "Escala Airflow evitando worker starvation (deferrable/Triggerer), acota fan-out en Dynamic Task Mapping y valida DAGs con DagBag en CI.",
+          "prerequisites": [
+            "de-airflow-dags-idempotency",
+            "de-dbt-testing-ci-governance",
+            "de-pyspark-joins-skew-lakehouse"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "Airflow Tutorial - Deferrable Operators & Triggers | example | Why to use | Reduce Cost",
+              "url": "https://www.youtube.com/watch?v=jBvmfqbthJ0",
+              "channel": "SleekData",
+              "lang": "en",
+              "summary": "Uso de operadores deferrables y triggers en Airflow para liberar workers y reducir costos."
+            },
+            {
+              "title": "Airflow Dynamic Task Mapping on Multiple Parameters",
+              "url": "https://www.youtube.com/watch?v=_HbHXPQdYXs",
+              "channel": "Astronomer",
+              "lang": "en",
+              "summary": "Dynamic Task Mapping en Airflow sobre múltiples parámetros usando .partial() y .expand()."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "de-af-ops-q1",
+              "kind": "quiz",
+              "title": "1. Which configuration frees the worker slots completely while waiting for external files?",
+              "difficulty": "Medium",
+              "summary": "Libera worker slots ante esperas largas usando deferrable=True (Triggerer asyncio)."
+            },
+            {
+              "order": 2,
+              "id": "de-af-ops-q2",
+              "kind": "quiz",
+              "title": "2. What component is missing from your deployment?",
+              "difficulty": "Hard",
+              "summary": "Diagnostica tareas atascadas en estado deferred cuando falta el servicio airflow triggerer."
+            },
+            {
+              "order": 3,
+              "id": "de-af-ops-q3",
+              "kind": "quiz",
+              "title": "3. How should you redesign the mapped step for production resilience?",
+              "difficulty": "Hard",
+              "summary": "Evita explosión de fan-out en Dynamic Task Mapping usando chunks y max_active_tis_per_dag."
+            },
+            {
+              "order": 4,
+              "id": "de-af-ops-q4",
+              "kind": "quiz",
+              "title": "4. Which Airflow primitive enforces a shared concurrency cap across all 8 DAGs without rewriting their schedules?",
+              "difficulty": "Medium",
+              "summary": "Limita conexiones concurrentes hacia DBs legacy usando Airflow Pools compartidos."
+            },
+            {
+              "order": 5,
+              "id": "de-af-ops-q5",
+              "kind": "quiz",
+              "title": "5. Select ALL best practices you should implement.",
+              "difficulty": "Medium",
+              "summary": "Implementa CI con DagBag, Data-Aware Scheduling (Datasets) y timeouts/alertas."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase-7-gcp-pde",
+      "order": 7,
       "arena": "gcp-de",
-      "title": "Phase 6 — GCP ADP -> Professional Data Engineer",
+      "title": "Phase 7 — GCP ADP -> Professional Data Engineer",
       "targetCount": 40,
       "unit": "preguntas",
-      "description": "Puente desde GCP Associate Data Practitioner (23e3584a246f4c149f26fea03cebcbbb) hacia Google Cloud Professional Data Engineer (PDE) + dbt Core, Dataproc Serverless y Cloud Composer.",
+      "description": "Puente especializado desde GCP Associate Data Practitioner (23e3584a246f4c149f26fea03cebcbbb) hacia Google Cloud Professional Data Engineer (Pub/Sub, BigQuery, Dataflow, Dataproc, Dataform, IAM y Vertex AI).",
       "prerequisiteCert": {
         "name": "Google Cloud Certified — Associate Data Practitioner",
         "certId": "23e3584a246f4c149f26fea03cebcbbb",
@@ -2932,7 +3372,7 @@
       "milestones": [
         {
           "id": "cert-gcp-pde",
-          "phaseId": "phase-6-gcp-pde",
+          "phaseId": "phase-7-gcp-pde",
           "arena": "gcp-de",
           "title": "Google Cloud Professional Data Engineer (PDE)",
           "threshold": 40,
@@ -2941,18 +3381,8 @@
           "evidenceNote": ""
         },
         {
-          "id": "cert-dbt-core",
-          "phaseId": "phase-6-gcp-pde",
-          "arena": "gcp-de",
-          "title": "dbt Analytics Engineering Certification (post-FERROSTATS dbt Core port)",
-          "threshold": 40,
-          "type": "recommendation",
-          "status": "pending",
-          "evidenceNote": ""
-        },
-        {
           "id": "cert-databricks-tf",
-          "phaseId": "phase-6-gcp-pde",
+          "phaseId": "phase-7-gcp-pde",
           "arena": "gcp-de",
           "title": "Opcionales post-PDE: Databricks Data Engineer Associate / Terraform Associate",
           "threshold": 40,
@@ -2961,10 +3391,10 @@
           "evidenceNote": ""
         },
         {
-          "id": "capstone-6-ferrostats",
-          "phaseId": "phase-6-gcp-pde",
+          "id": "capstone-7-gcp-pde",
+          "phaseId": "phase-7-gcp-pde",
           "arena": "gcp-de",
-          "title": "Capstone 6: FERROSTATS v2 (dbt Core + BigQuery + Dataproc Serverless + Composer)",
+          "title": "Capstone 7: GCP PDE Architecture & FinOps Lab (BigQuery Partitioning/Slots + Pub/Sub + Dataflow Beam + Dataplex)",
           "threshold": 40,
           "type": "capstone",
           "status": "pending",
@@ -3529,11 +3959,11 @@
       "source": "sql_arena_tracker + bitacora sql arena + Career Ops (APP-003)"
     },
     {
-      "id": "gap-ferrostats-v2",
-      "area": "Stack Distribuido & Orquestación en Producción (FERROSTATS v2)",
+      "id": "gap-pulselake",
+      "area": "Stack Distribuido & Orquestación Independiente (PulseLake)",
       "severity": "Alto",
-      "finding": "CVs 01-03 respaldan BigQuery/Dataform SQLX/Cloud Run/IBM DataStage, pero roles Mid DE ($2,000-$3,500 USD) y GCP PDE exigen dbt Core, PySpark (Dataproc Serverless), Pub/Sub + Dataflow y Composer.",
-      "action": "Completar Phase 6 (gcp-de 40+ Qs) y ejecutar Technical Capstone 6: FERROSTATS v2 con dbt Core + Dataproc Serverless + Cloud Composer DAG.",
+      "finding": "CVs 01-03 respaldan BigQuery/Dataform SQLX/Cloud Run/IBM DataStage, pero roles Mid DE ($2,000-$3,500 USD) exigen dbt Core, PySpark y Apache Airflow en un pipeline propio verificable.",
+      "action": "Completar Phase 6 (data-eng 30 Qs) y construir el proyecto aparte PulseLake (dbt Core + PySpark + Apache Airflow + Parquet/DuckDB + CI) manteniendo FERROSTATS v1 intacto, seguido de Phase 7 (GCP PDE).",
       "source": "01_CVs_Produccion_Data_Engineering + Master Profile Doc"
     },
     {

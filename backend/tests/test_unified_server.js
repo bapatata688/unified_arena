@@ -72,6 +72,7 @@ async function runTests() {
           'pandas',
           'backend',
           'system-design',
+          'data-eng',
           'gcp-de',
         ]);
         assert.ok(hJson.sqlDialect === 'mysql' || hJson.sqlDialect === 'postgres');
@@ -81,11 +82,11 @@ async function runTests() {
     }
     console.log('[PASS] GET /api/health verified & unthrottled across 35 requests');
 
-    // 3. GET /api/arenas (6 arenas: 4 coding + 2 quiz)
+    // 3. GET /api/arenas (7 arenas: 4 coding + 3 quiz)
     const arenasRes = await fetch(`${baseUrl}/api/arenas`);
     assert.equal(arenasRes.status, 200);
     const arenas = await arenasRes.json();
-    assert.equal(arenas.length, 6);
+    assert.equal(arenas.length, 7);
     const arenaById = Object.fromEntries(arenas.map((a) => [a.id, a]));
     assert.equal(arenaById.sql.kind, 'code');
     assert.equal(arenaById.sql.topicCount, 12);
@@ -103,12 +104,15 @@ async function runTests() {
     assert.equal(arenaById['system-design'].kind, 'quiz');
     assert.equal(arenaById['system-design'].topicCount, 8);
     assert.ok(arenaById['system-design'].quizCount >= 40, 'system-design must have >= 40 quizzes');
+    assert.equal(arenaById['data-eng'].kind, 'quiz');
+    assert.equal(arenaById['data-eng'].topicCount, 6);
+    assert.ok(arenaById['data-eng'].quizCount >= 30, 'data-eng must have >= 30 quizzes');
     assert.equal(arenaById['gcp-de'].kind, 'quiz');
     assert.equal(arenaById['gcp-de'].topicCount, 8);
     assert.ok(arenaById['gcp-de'].quizCount >= 40, 'gcp-de must have >= 40 quizzes');
-    console.log('[PASS] GET /api/arenas verified (6 arenas: 4 code + 2 quiz)');
+    console.log('[PASS] GET /api/arenas verified (7 arenas: 4 code + 3 quiz)');
 
-    // 4. GET /api/tracks (7 canonical tracks)
+    // 4. GET /api/tracks (8 canonical tracks)
     const expectedTracks = [
       'sql-intermediate-advanced',
       'problem-solving',
@@ -116,12 +120,13 @@ async function runTests() {
       'python-basic',
       'swe',
       'system-design-faang',
+      'data-eng-modern',
       'gcp-pde',
     ];
     const tracksRes = await fetch(`${baseUrl}/api/tracks`);
     assert.equal(tracksRes.status, 200);
     const tracks = await tracksRes.json();
-    assert.equal(tracks.length, 7);
+    assert.equal(tracks.length, 8);
     for (const tid of expectedTracks) {
       const t = tracks.find((x) => x.id === tid);
       assert.ok(t, `Missing track ${tid}`);
@@ -135,12 +140,12 @@ async function runTests() {
     const allTopics = await (await fetch(`${baseUrl}/api/topics`)).json();
     const allProblems = await (await fetch(`${baseUrl}/api/problems`)).json();
     const allQuizzes = await (await fetch(`${baseUrl}/api/quizzes`)).json();
-    assert.equal(allTopics.length, 56);
+    assert.equal(allTopics.length, 62);
     assert.equal(allProblems.length, 128);
-    assert.ok(allQuizzes.length >= 80);
+    assert.ok(allQuizzes.length >= 110);
 
     for (const t of allTopics) {
-      assert.ok(['sql', 'dsa', 'pandas', 'backend', 'system-design', 'gcp-de'].includes(t.arena));
+      assert.ok(['sql', 'dsa', 'pandas', 'backend', 'system-design', 'data-eng', 'gcp-de'].includes(t.arena));
       assert.ok(Array.isArray(t.certTracks));
       assert.ok(typeof (t.guideMarkdown || t.guide) === 'string' && (t.guideMarkdown || t.guide).length > 0);
     }
@@ -316,6 +321,7 @@ async function runTests() {
         telAll.byArena.pandas &&
         telAll.byArena.backend &&
         telAll.byArena['system-design'] &&
+        telAll.byArena['data-eng'] &&
         telAll.byArena['gcp-de']
     );
     assert.ok(telAll.byTrack && telAll.byTrack.swe && telAll.byTrack['gcp-pde']);
@@ -338,7 +344,7 @@ async function runTests() {
     const roadmapRes = await fetch(`${baseUrl}/api/roadmap`);
     assert.equal(roadmapRes.status, 200);
     const roadmapJson = await roadmapRes.json();
-    assert.equal(roadmapJson.phases.length, 6);
+    assert.equal(roadmapJson.phases.length, 7);
     assert.ok(Array.isArray(roadmapJson.gapAnalysis) && roadmapJson.gapAnalysis.length >= 6);
 
     const routineRes = await fetch(`${baseUrl}/api/routine`);

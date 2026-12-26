@@ -75,9 +75,13 @@ CREATE TABLE IF NOT EXISTS public.arena_daily_sessions (
   completed_blocks JSONB NOT NULL DEFAULT '[]'::jsonb,
   session_notes TEXT NOT NULL DEFAULT '',
   study_minutes INTEGER NOT NULL DEFAULT 0,
+  exercises_completed INTEGER NOT NULL DEFAULT 0,
   energy_rating INTEGER,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.arena_daily_sessions
+  ADD COLUMN IF NOT EXISTS exercises_completed INTEGER NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS public.arena_roadmap_milestones (
   milestone_id TEXT PRIMARY KEY,

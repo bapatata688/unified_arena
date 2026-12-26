@@ -52,6 +52,14 @@ const ARENA_SPECS = [
     expectedItems: 40,
   },
   {
+    arena: 'data-eng',
+    topicsFile: 'de_topics.json',
+    itemsFile: 'de_quizzes.json',
+    kind: 'quiz',
+    expectedModules: 6,
+    expectedItems: 30,
+  },
+  {
     arena: 'gcp-de',
     topicsFile: 'gcp_de_topics.json',
     itemsFile: 'gcp_de_quizzes.json',
@@ -242,7 +250,7 @@ function validateCurriculumAndRoadmapStructure() {
   const roadmap = loadJson('roadmap.json');
   assert.ok(roadmap && typeof roadmap === 'object', 'roadmap.json must be an object');
   assert.ok(Array.isArray(roadmap.phases), 'roadmap.json must contain phases[]');
-  assert.equal(roadmap.phases.length, 6, `Expected 6 phases, got ${roadmap.phases.length}`);
+  assert.equal(roadmap.phases.length, 7, `Expected 7 phases, got ${roadmap.phases.length}`);
 
   let totalModules = 0;
   let totalItems = 0;
@@ -365,8 +373,8 @@ function validateCurriculumAndRoadmapStructure() {
     totalItems += seenItemIds.size;
   }
 
-  assert.equal(totalModules, 56, `Expected 56 total modules across 6 arenas, got ${totalModules}`);
-  assert.equal(totalItems, 208, `Expected 208 total items across 6 arenas, got ${totalItems}`);
+  assert.equal(totalModules, 62, `Expected 62 total modules across 7 arenas, got ${totalModules}`);
+  assert.equal(totalItems, 238, `Expected 238 total items across 7 arenas, got ${totalItems}`);
   console.log(
     `[PASS] Curriculum & Roadmap DAG verified: ${totalModules} modules, ${totalItems} items, ${videoChecks.length} YouTube entries`
   );
@@ -478,7 +486,7 @@ async function verifyRoadmapApiEndpoint(sourceItemById) {
     const res = await fetch(`${baseUrl}/api/roadmap`);
     assert.equal(res.status, 200, 'GET /api/roadmap must return HTTP 200');
     const body = await res.json();
-    assert.ok(Array.isArray(body.phases) && body.phases.length === 6, 'GET /api/roadmap must return 6 phases');
+    assert.ok(Array.isArray(body.phases) && body.phases.length === 7, 'GET /api/roadmap must return 7 phases');
 
     let apiModuleCount = 0;
     let apiItemCount = 0;
@@ -499,8 +507,8 @@ async function verifyRoadmapApiEndpoint(sourceItemById) {
       }
     }
 
-    assert.equal(apiModuleCount, 56, `GET /api/roadmap expected 56 modules, got ${apiModuleCount}`);
-    assert.equal(apiItemCount, 208, `GET /api/roadmap expected 208 items, got ${apiItemCount}`);
+    assert.equal(apiModuleCount, 62, `GET /api/roadmap expected 62 modules, got ${apiModuleCount}`);
+    assert.equal(apiItemCount, 238, `GET /api/roadmap expected 238 items, got ${apiItemCount}`);
 
     const sqlPhase = body.phases.find((p) => p.arena === 'sql');
     assert.equal(sqlPhase.completedCount, 2, 'SQL phase completedCount must be 2 (test-harness excluded)');

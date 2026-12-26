@@ -169,6 +169,7 @@ def test_routine_2027_json_constraints():
     weekly_arena_min = 0
     has_explicit_uopeople_cat = False
     has_explicit_arena_cat = False
+    gym_days_actual = set()
 
     for day_key in DAYS_ORDER:
         blocks = days[day_key]
@@ -178,9 +179,13 @@ def test_routine_2027_json_constraints():
         sleep_min = sum(dur for _, _, dur, b in parsed if b["category"] == "sleep")
         assert sleep_min >= 420, f"{day_key}: sleep is {sleep_min} min (< 420 min / 7.0h)"
 
-        # Daily gym / training block present
+        # Realistic 4x/week Track B hypertrophy split (Mon, Thu, Fri, Sat >= 75 min; Tue/Wed/Sun recovery)
         gym_min = sum(dur for _, _, dur, b in parsed if b["category"] == "gym")
-        assert gym_min >= 30, f"{day_key}: missing daily gym/training block (got {gym_min} min)"
+        if day_key in ("mon", "thu", "fri", "sat"):
+            assert gym_min >= 75, f"{day_key}: expected Track B gym >= 75 min, got {gym_min} min"
+            gym_days_actual.add(day_key)
+        else:
+            assert gym_min == 0, f"{day_key}: expected recovery day (0 min gym), got {gym_min} min"
 
         for _, _, dur, b in parsed:
             txt = _block_text(b)
@@ -264,6 +269,9 @@ def test_routine_2027_json_constraints():
         "sun: church/culto 09:00-11:00 missing"
     )
 
+    assert gym_days_actual == {"mon", "thu", "fri", "sat"}, (
+        f"Expected 4x/week Track B gym days {{'mon','thu','fri','sat'}}, got {gym_days_actual}"
+    )
     assert has_explicit_uopeople_cat, "Schedule must contain explicit 'uopeople' category blocks"
     assert has_explicit_arena_cat, "Schedule must contain explicit 'arena' category blocks"
     assert weekly_uopeople_min >= 720, (

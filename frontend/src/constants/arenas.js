@@ -72,6 +72,19 @@ export const ARENAS = [
       'bg-purple-600/25 text-purple-100 border-purple-400/60 shadow-sm shadow-purple-950/60 ring-1 ring-inset ring-purple-400/20',
   },
   {
+    id: 'data-eng',
+    label: 'Data Eng',
+    shortLabel: 'Data Eng',
+    fullTitle: 'Data Engineering Core (dbt · PySpark · Airflow)',
+    language: 'markdown',
+    filename: 'data_eng.md',
+    kind: 'quiz',
+    accentColor: 'teal',
+    badgeClass: 'bg-teal-500/15 text-teal-300 border-teal-500/35 ring-1 ring-inset ring-white/[0.04]',
+    activeTabClass:
+      'bg-teal-600/25 text-teal-100 border-teal-400/60 shadow-sm shadow-teal-950/60 ring-1 ring-inset ring-teal-400/20',
+  },
+  {
     id: 'gcp-de',
     label: 'GCP Data Eng',
     shortLabel: 'GCP DE',
@@ -96,6 +109,7 @@ export const DEFAULT_CERT_TRACKS = [
   { id: 'python-basic', name: 'Python (Basic)' },
   { id: 'swe', name: 'Software Engineer (SWE)' },
   { id: 'system-design-faang', name: 'System Design (DE & SWE)' },
+  { id: 'data-eng-modern', name: 'Modern Data Engineering (dbt · PySpark · Airflow)' },
   { id: 'gcp-pde', name: 'Google Cloud Professional Data Engineer' },
 ];
 

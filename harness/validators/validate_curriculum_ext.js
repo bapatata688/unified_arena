@@ -29,6 +29,7 @@ const ARENA_CURRICULUM_FILES = {
   backend: { topicsFile: 'backend_topics.json', itemsFile: 'backend_problems.json', kind: 'problem' },
   dsa: { topicsFile: 'dsa_topics.json', itemsFile: 'dsa_problems.json', kind: 'problem' },
   'system-design': { topicsFile: 'sd_topics.json', itemsFile: 'sd_quizzes.json', kind: 'quiz' },
+  'data-eng': { topicsFile: 'de_topics.json', itemsFile: 'de_quizzes.json', kind: 'quiz' },
   'gcp-de': { topicsFile: 'gcp_de_topics.json', itemsFile: 'gcp_de_quizzes.json', kind: 'quiz' },
 };
 
@@ -205,6 +206,17 @@ export function validateSystemDesignArena({ topicsOnly = false } = {}) {
   return t.success && q.success;
 }
 
+export function validateDataEngTopics() {
+  return validateExtTopics('de_topics.json', 'Data Eng', 6);
+}
+
+export function validateDataEngArena({ topicsOnly = false } = {}) {
+  const t = validateDataEngTopics();
+  if (topicsOnly) return t.success;
+  const q = validateExtQuizzes('de_quizzes.json', 'data-eng', t.topicIds, 30, 5);
+  return t.success && q.success;
+}
+
 export function validateGcpDeTopics() {
   return validateExtTopics('gcp_de_topics.json', 'GCP DE', 8);
 }
@@ -255,10 +267,11 @@ export function validateRoadmapAndRoutine() {
         ['backend', 24],
         ['dsa', 44],
         ['system-design', 40],
+        ['data-eng', 30],
         ['gcp-de', 40],
       ];
-      if (!Array.isArray(rm.phases) || rm.phases.length !== 6) {
-        errors.push(`roadmap.json must have 6 phases, got ${rm.phases?.length}`);
+      if (!Array.isArray(rm.phases) || rm.phases.length !== 7) {
+        errors.push(`roadmap.json must have 7 phases, got ${rm.phases?.length}`);
       } else {
         const milestoneIds = new Set();
         const globalSeenItems = new Set();
@@ -412,11 +425,11 @@ export function validateRoadmapAndRoutine() {
           }
         }
 
-        if (totalValidatedModules !== 56) {
-          errors.push(`Expected 56 total modules across 6 phases, got ${totalValidatedModules}`);
+        if (totalValidatedModules !== 62) {
+          errors.push(`Expected 62 total modules across 7 phases, got ${totalValidatedModules}`);
         }
-        if (totalValidatedItems !== 208) {
-          errors.push(`Expected 208 total items across 6 phases, got ${totalValidatedItems}`);
+        if (totalValidatedItems !== 238) {
+          errors.push(`Expected 238 total items across 7 phases, got ${totalValidatedItems}`);
         }
 
         const requiredMilestones = [
@@ -433,10 +446,11 @@ export function validateRoadmapAndRoutine() {
           'hr-swe',
           'capstone-4-dsa',
           'capstone-5-sd',
-          'cert-gcp-pde',
           'cert-dbt-core',
+          'capstone-6-pulselake',
+          'cert-gcp-pde',
           'cert-databricks-tf',
-          'capstone-6-ferrostats',
+          'capstone-7-gcp-pde',
         ];
         for (const mid of requiredMilestones) {
           if (!milestoneIds.has(mid)) {
@@ -477,7 +491,7 @@ export function validateRoadmapAndRoutine() {
 
   if (errors.length === 0) {
     console.log(
-      `[PASS] [Roadmap & Routine 2027] 6 phases, ${totalValidatedModules} modules, ${totalValidatedItems} items, ${totalValidatedVideos} YouTube recs, 17 milestones/capstones, gapAnalysis, and 1440m 7-day schedule verified`
+      `[PASS] [Roadmap & Routine 2027] 7 phases, ${totalValidatedModules} modules, ${totalValidatedItems} items, ${totalValidatedVideos} YouTube recs, 18 milestones/capstones, gapAnalysis, and 1440m 7-day schedule verified`
     );
     return true;
   }

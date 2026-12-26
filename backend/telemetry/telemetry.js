@@ -12,7 +12,7 @@ import {
 export { resolveTelemetryBaseDir };
 
 const CODING_ARENAS = ['sql', 'dsa', 'pandas', 'backend'];
-const QUIZ_ARENAS = ['system-design', 'gcp-de'];
+const QUIZ_ARENAS = ['system-design', 'data-eng', 'gcp-de'];
 const ALL_ARENAS = [...CODING_ARENAS, ...QUIZ_ARENAS];
 
 export function getTelemetryPaths(baseDir, arena = 'dsa') {

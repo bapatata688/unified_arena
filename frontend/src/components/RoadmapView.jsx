@@ -19,6 +19,7 @@ import {
   GitBranch,
   Milestone,
   Network,
+  Pencil,
   Play,
   RefreshCw,
   Save,
@@ -29,6 +30,7 @@ import {
   Table2,
   Target,
   Video,
+  Workflow,
   XCircle,
 } from 'lucide-react';
 import { ARENAS, ARENA_MAP, getDifficultyBadgeClass } from '../constants/arenas.js';
@@ -40,17 +42,18 @@ const ARENA_ICONS = {
   backend: Server,
   dsa: Cpu,
   'system-design': Network,
+  'data-eng': Workflow,
   'gcp-de': Cloud,
 };
 
 const DAY_ORDER = [
-  { key: 'mon', label: 'Lun', full: 'Lunes (Tigo On-site · Salida 4:45 AM)' },
-  { key: 'tue', label: 'Mar', full: 'Martes (Tigo On-site · Salida 4:45 AM)' },
-  { key: 'wed', label: 'Mié', full: 'Miércoles (Tigo On-site + Culto 7:00 PM)' },
-  { key: 'thu', label: 'Jue', full: 'Jueves (Tigo Remoto)' },
-  { key: 'fri', label: 'Vie', full: 'Viernes (Tigo 8:00 AM–2:00 PM sin almuerzo + Culto 7:00 PM)' },
-  { key: 'sat', label: 'Sáb', full: 'Sábado (Deep Work + Culto 6:00 PM)' },
-  { key: 'sun', label: 'Dom', full: 'Domingo (Culto 9:00 AM + Review)' },
+  { key: 'mon', label: 'Lun', full: 'Lunes (Tigo On-site · Microbús directo al gym + Track B #1 75m)' },
+  { key: 'tue', label: 'Mar', full: 'Martes (Tigo On-site · Descanso físico / recuperación SNC)' },
+  { key: 'wed', label: 'Mié', full: 'Miércoles (Tigo On-site · Descanso físico + Culto 7:00 PM)' },
+  { key: 'thu', label: 'Jue', full: 'Jueves (Tigo Remoto · Track B #2 Lower 80m)' },
+  { key: 'fri', label: 'Vie', full: 'Viernes (Tigo 8:00 AM–2:00 PM sin almuerzo · Track B #3 80m + Culto 7:00 PM)' },
+  { key: 'sat', label: 'Sáb', full: 'Sábado (Deep Work · Track B #4 90m + Culto 6:00 PM)' },
+  { key: 'sun', label: 'Dom', full: 'Domingo (Culto 9:00 AM · Descanso total + Review)' },
 ];
 
 const CATEGORY_BADGES = {
@@ -86,13 +89,13 @@ const DEFAULT_GAP_ANALYSIS = [
     source: 'sql_arena_tracker + bitacora sql arena',
   },
   {
-    id: 'gap-ferrostats-v2',
-    area: 'FERROSTATS v2 (Spark / dbt / Composer)',
+    id: 'gap-pulselake',
+    area: 'Stack Distribuido & Orquestación (PulseLake)',
     severity: 'Alto',
     finding:
-      'CVs 01-03 respaldan BigQuery/Dataform/Cloud Run, pero roles Nearshore/FAANG DE exigen dbt Core, PySpark (Dataproc Serverless) y Airflow/Composer en producción.',
+      'CVs 01-03 respaldan BigQuery/Dataform SQLX/Cloud Run/IBM DataStage, pero roles Mid DE ($2,000-$3,500 USD) exigen dbt Core, PySpark y Apache Airflow en un pipeline independiente verificable.',
     action:
-      'Ejecutar Technical Capstone 6 tras completar Phase 6 (GCP PDE): portar Silver/Gold a dbt Core + Dataproc Serverless + Composer DAG con assertions.',
+      'Completar Phase 6 (data-eng: 30 Qs) y construir el proyecto aparte PulseLake (dbt Core + PySpark + Apache Airflow + Parquet/DuckDB + CI), manteniendo FERROSTATS v1 intacto.',
     source: '01_CVs_Produccion_Data_Engineering + Master Profile Doc',
   },
   {
@@ -117,12 +120,12 @@ const DEFAULT_GAP_ANALYSIS = [
   },
   {
     id: 'gap-fitness-nutrition',
-    area: 'Recomposición & Energía (Fitness Tracker)',
+    area: 'Recomposición & Energía (4×/sem Track B)',
     severity: 'Operativo',
     finding:
-      'Meta 180 -> 164 lb con 2,145 kcal/día, 175g proteína y 3.5L agua. Salidas de 4:45 AM hacia Salvador del Mundo exigen corte de cafeína a las 11:30 AM y Track A/B.',
+      'Meta 180 -> 164 lb con 2,145 kcal/día, 175g proteína y 3.5L agua. Sesiones reales Track B duran 75–90 min (Fitness Tracker: 72m en 2026-12-14); entrenar 7/7 con 5h tránsito genera fatiga de SNC.',
     action:
-      'Track B Gym (Lun/Mar/Jue/Vie/Sáb) + Track A Casa 25 lb (Mié/Dom), meal prep dominical y registro diario de energía en Session Tracker.',
+      'Track B Gym 4×/sem (Lun 75m microbús directo + 15m caminata a casa, Jue 80m, Vie 80m, Sáb 90m) y Mar/Mié/Dom recuperación + meal prep dominical y corte cafeína 11:30 AM.',
     source: 'Fitness Tracker Sheet',
   },
   {
@@ -179,13 +182,54 @@ function getTodayIsoDate() {
   return `${y}-${m}-${d}`;
 }
 
+const DAY_KEYS_UTC = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const DAY_OFFSET_FROM_MONDAY = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4, sat: 5, sun: 6 };
+const DAY_LABELS_ES = {
+  mon: 'Lunes',
+  tue: 'Martes',
+  wed: 'Miércoles',
+  thu: 'Jueves',
+  fri: 'Viernes',
+  sat: 'Sábado',
+  sun: 'Domingo',
+};
+
+function parseIsoDateUtc(isoDate) {
+  if (!isoDate) return null;
+  const clean = String(isoDate).slice(0, 10);
+  const parts = clean.split('-').map(Number);
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return null;
+  return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+}
+
+function formatUtcDateIso(dt) {
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dt.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function getDayKeyFromIsoDate(isoDate) {
-  if (!isoDate) return 'mon';
-  const [y, m, d] = isoDate.split('-').map(Number);
-  if (!y || !m || !d) return 'mon';
-  const dt = new Date(y, m - 1, d);
-  const map = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-  return map[dt.getDay()] || 'mon';
+  const dt = parseIsoDateUtc(isoDate);
+  if (!dt) return 'mon';
+  return DAY_KEYS_UTC[dt.getUTCDay()] || 'mon';
+}
+
+function shiftIsoDateToDayOfWeek(isoDate, targetDayKey) {
+  const dt = parseIsoDateUtc(isoDate) || parseIsoDateUtc(getTodayIsoDate());
+  const currentOffset = DAY_OFFSET_FROM_MONDAY[DAY_KEYS_UTC[dt.getUTCDay()]];
+  const targetOffset = DAY_OFFSET_FROM_MONDAY[targetDayKey];
+  if (currentOffset == null || targetOffset == null) return formatUtcDateIso(dt);
+  const shifted = new Date(dt.getTime() + (targetOffset - currentOffset) * 86400000);
+  return formatUtcDateIso(shifted);
+}
+
+function formatDayLabelFromIso(isoDate) {
+  return DAY_LABELS_ES[getDayKeyFromIsoDate(isoDate)] || 'Lunes';
+}
+
+function isQuizArenaId(arenaId) {
+  return arenaId === 'system-design' || arenaId === 'data-eng' || arenaId === 'gcp-de';
 }
 
 function computePhaseProgress(phase, telemetrySummary, progressState, quizAttempts = {}) {
@@ -198,7 +242,7 @@ function computePhaseProgress(phase, telemetrySummary, progressState, quizAttemp
     stat = byArena[arenaId];
   }
 
-  const isQuizArena = arenaId === 'system-design' || arenaId === 'gcp-de';
+  const isQuizArena = isQuizArenaId(arenaId);
   const targetCount =
     phase.targetCount ??
     phase.total ??
@@ -258,7 +302,7 @@ function computePhaseProgress(phase, telemetrySummary, progressState, quizAttemp
 }
 
 function getItemCompletionStatus(item, arenaId, solvedProblemSet, quizAttemptsMap, progressState) {
-  const isQuiz = arenaId === 'system-design' || arenaId === 'gcp-de' || item.kind === 'quiz';
+  const isQuiz = isQuizArenaId(arenaId) || item.kind === 'quiz';
   if (!isQuiz) {
     const solved = solvedProblemSet.has(item.id) || Boolean(item.completed);
     return { attempted: solved, isCompleted: solved, isWrong: false };
@@ -380,8 +424,11 @@ export default function RoadmapView({
   const [sessionDate, setSessionDate] = useState(() => getTodayIsoDate());
   const [completedBlocks, setCompletedBlocks] = useState([]);
   const [studyMinutes, setStudyMinutes] = useState(120);
+  const [exercisesCompleted, setExercisesCompleted] = useState(0);
   const [energyRating, setEnergyRating] = useState(4);
   const [sessionNotes, setSessionNotes] = useState('');
+  const [editingDate, setEditingDate] = useState(null);
+  const [confirmingSave, setConfirmingSave] = useState(false);
   const [savingSession, setSavingSession] = useState(false);
   const [sessionBanner, setSessionBanner] = useState(null);
   const [openVideosByModule, setOpenVideosByModule] = useState({});
@@ -447,23 +494,39 @@ export default function RoadmapView({
     setMilestoneNotes((prev) => ({ ...noteMap, ...prev }));
   }, [progressState]);
 
-  // Hydrate daily session form when date changes
+  const hydrateSessionForDate = useCallback(
+    (isoDate, { preserveEditMode = false, sessionsOverride = null } = {}) => {
+      const cleanDate = String(isoDate || getTodayIsoDate()).slice(0, 10);
+      const list = sessionsOverride || sessions;
+      const match = list.find((s) => String(s.sessionDate || s.date || '').startsWith(cleanDate));
+      if (match) {
+        setCompletedBlocks(Array.isArray(match.completedBlocks) ? match.completedBlocks : []);
+        setStudyMinutes(match.studyMinutes ?? 120);
+        setExercisesCompleted(match.exercisesCompleted ?? 0);
+        setEnergyRating(match.energyRating ?? 4);
+        setSessionNotes(match.sessionNotes || '');
+      } else {
+        setCompletedBlocks([]);
+        setStudyMinutes(120);
+        setExercisesCompleted(0);
+        setEnergyRating(4);
+        setSessionNotes('');
+      }
+      if (!preserveEditMode) {
+        setEditingDate(null);
+      }
+      setConfirmingSave(false);
+      return match || null;
+    },
+    [sessions]
+  );
+
+  // Hydrate daily session form & keep day tab synced bidirectionally when date changes
   useEffect(() => {
     const dayKey = getDayKeyFromIsoDate(sessionDate);
     setSelectedDay(dayKey);
-    const match = sessions.find((s) => String(s.sessionDate || s.date || '').startsWith(sessionDate));
-    if (match) {
-      setCompletedBlocks(Array.isArray(match.completedBlocks) ? match.completedBlocks : []);
-      setStudyMinutes(match.studyMinutes ?? 120);
-      setEnergyRating(match.energyRating ?? 4);
-      setSessionNotes(match.sessionNotes || '');
-    } else {
-      setCompletedBlocks([]);
-      setStudyMinutes(120);
-      setEnergyRating(4);
-      setSessionNotes('');
-    }
-  }, [sessionDate, sessions]);
+    hydrateSessionForDate(sessionDate, { preserveEditMode: editingDate === sessionDate });
+  }, [sessionDate, sessions, editingDate, hydrateSessionForDate]);
 
   const phases = useMemo(() => {
     if (Array.isArray(roadmap?.phases) && roadmap.phases.length > 0) {
@@ -565,22 +628,40 @@ export default function RoadmapView({
         ],
       },
       {
-        id: 'phase-6-gcp-pde',
+        id: 'phase-6-data-eng',
         order: 6,
+        arena: 'data-eng',
+        title: 'Phase 6 — Data Eng (dbt Core · PySpark · Airflow)',
+        targetCount: 30,
+        unit: 'preguntas',
+        description:
+          'Stack open-source cloud-agnostic: dbt Core (modelado, tests, CI), PySpark (Catalyst, skew, lakehouse) y Apache Airflow (DAGs idempotentes, ops).',
+        milestones: [
+          {
+            id: 'cert-dbt-core',
+            title: 'dbt Analytics Engineering Certification',
+            threshold: 15,
+            type: 'certification',
+          },
+          {
+            id: 'capstone-6-pulselake',
+            title: 'Capstone 6: PulseLake (Standalone dbt Core + PySpark + Apache Airflow + Parquet/DuckDB + CI)',
+            threshold: 30,
+            type: 'capstone',
+          },
+        ],
+      },
+      {
+        id: 'phase-7-gcp-pde',
+        order: 7,
         arena: 'gcp-de',
-        title: 'Phase 6 — GCP ADP -> Professional Data Engineer',
+        title: 'Phase 7 — GCP ADP -> Professional Data Engineer',
         targetCount: 40,
         unit: 'preguntas',
         description:
-          'Puente desde GCP Associate Data Practitioner (23e3584a246f4c149f26fea03cebcbbb) hacia GCP Professional Data Engineer + dbt/Databricks/Terraform.',
+          'Puente desde GCP Associate Data Practitioner (23e3584a246f4c149f26fea03cebcbbb) hacia GCP Professional Data Engineer (BigQuery, Pub/Sub, Dataflow, IAM, FinOps).',
         milestones: [
           { id: 'cert-gcp-pde', title: 'Google Cloud Professional Data Engineer (PDE)', threshold: 40, type: 'certification' },
-          {
-            id: 'cert-dbt-core',
-            title: 'dbt Analytics Engineering Certification (post-FERROSTATS dbt port)',
-            threshold: 40,
-            type: 'recommendation',
-          },
           {
             id: 'cert-databricks-tf',
             title: 'Opcionales post-PDE: Databricks DE Associate / Terraform Associate',
@@ -588,8 +669,8 @@ export default function RoadmapView({
             type: 'recommendation',
           },
           {
-            id: 'capstone-6-ferrostats',
-            title: 'Capstone 6: FERROSTATS v2 (dbt Core + BigQuery + Dataproc Serverless + Composer)',
+            id: 'capstone-7-gcp-pde',
+            title: 'Capstone 7: GCP PDE Production Architecture Case Studies & Migration Blueprint',
             threshold: 40,
             type: 'capstone',
           },
@@ -610,7 +691,7 @@ export default function RoadmapView({
     const arenaId = activePhase.arena || activePhase.arenaId;
     if (!arenaId || fallbackCatalogByArena[arenaId]) return;
 
-    const isQuiz = arenaId === 'system-design' || arenaId === 'gcp-de';
+    const isQuiz = isQuizArenaId(arenaId);
     let cancelled = false;
     (async () => {
       try {
@@ -820,7 +901,7 @@ export default function RoadmapView({
     [enrichedModules, focusModuleId]
   );
 
-  // Global coding + quiz totals across all 6 arenas
+  // Global coding + quiz totals across all 7 arenas
   const globalTotals = useMemo(() => {
     let codingSolved = 0;
     let codingTotal = 0;
@@ -830,7 +911,7 @@ export default function RoadmapView({
     for (const p of phases) {
       const aId = p.arena || p.arenaId;
       const prog = computePhaseProgress(p, telemetrySummary, progressState, quizAttempts);
-      if (aId === 'system-design' || aId === 'gcp-de') {
+      if (isQuizArenaId(aId)) {
         quizSolved += prog.completedCount;
         quizTotal += prog.targetCount;
       } else {
@@ -840,7 +921,7 @@ export default function RoadmapView({
     }
 
     if (codingTotal === 0) codingTotal = telemetrySummary?.totalCatalogProblems ?? 128;
-    if (quizTotal === 0) quizTotal = 80;
+    if (quizTotal === 0) quizTotal = 110;
     const totalSolved = codingSolved + quizSolved;
     const totalAll = codingTotal + quizTotal;
     const pct = totalAll > 0 ? Math.min(100, Number(((totalSolved / totalAll) * 100).toFixed(1))) : 0;
@@ -965,14 +1046,69 @@ export default function RoadmapView({
   }, [routine, selectedDay]);
 
   const toggleBlockCompletion = (blockId) => {
+    setConfirmingSave(false);
     setCompletedBlocks((prev) =>
       prev.includes(blockId) ? prev.filter((id) => id !== blockId) : [...prev, blockId]
     );
   };
 
+  const handleSelectDayTab = (dayKey) => {
+    const nextDate = shiftIsoDateToDayOfWeek(sessionDate, dayKey);
+    setSelectedDay(dayKey);
+    setSessionDate(nextDate);
+    setConfirmingSave(false);
+    setSessionBanner(null);
+  };
+
+  const handleSessionDateChange = (nextIsoDate) => {
+    if (!nextIsoDate) return;
+    setSessionDate(nextIsoDate);
+    setSelectedDay(getDayKeyFromIsoDate(nextIsoDate));
+    setConfirmingSave(false);
+    setSessionBanner(null);
+  };
+
+  const handleEditSession = (sessionRow) => {
+    const cleanDate = String(sessionRow?.sessionDate || sessionRow?.date || '').slice(0, 10);
+    if (!cleanDate) return;
+    setSessionDate(cleanDate);
+    setSelectedDay(getDayKeyFromIsoDate(cleanDate));
+    setCompletedBlocks(Array.isArray(sessionRow.completedBlocks) ? sessionRow.completedBlocks : []);
+    setStudyMinutes(sessionRow.studyMinutes ?? 120);
+    setExercisesCompleted(sessionRow.exercisesCompleted ?? 0);
+    setEnergyRating(sessionRow.energyRating ?? 4);
+    setSessionNotes(sessionRow.sessionNotes || '');
+    setEditingDate(cleanDate);
+    setConfirmingSave(false);
+    setSessionBanner(null);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingDate(null);
+    setConfirmingSave(false);
+    hydrateSessionForDate(sessionDate, { preserveEditMode: false });
+  };
+
+  const existingSessionForDate = useMemo(
+    () =>
+      sessions.find(
+        (s) => String(s.sessionDate || s.date || '').slice(0, 10) === String(sessionDate).slice(0, 10)
+      ) || null,
+    [sessions, sessionDate]
+  );
+
+  const handleRequestSaveConfirm = () => {
+    setSessionBanner(null);
+    setConfirmingSave(true);
+  };
+
   const handleSaveSession = async () => {
     setSavingSession(true);
     setSessionBanner(null);
+    const wasEditing = Boolean(editingDate === sessionDate || existingSessionForDate);
+    const cleanExercises = Math.max(0, Math.min(500, Number(exercisesCompleted) || 0));
+    const cleanMinutes = Math.max(0, Math.min(720, Number(studyMinutes) || 0));
+    const cleanEnergy = Math.max(1, Math.min(5, Number(energyRating) || 3));
     try {
       const res = await apiFetch('/api/sessions', {
         method: 'POST',
@@ -980,13 +1116,15 @@ export default function RoadmapView({
         body: JSON.stringify({
           sessionDate,
           completedBlocks,
-          studyMinutes: Number(studyMinutes) || 0,
-          energyRating: Number(energyRating) || 3,
+          studyMinutes: cleanMinutes,
+          exercisesCompleted: cleanExercises,
+          energyRating: cleanEnergy,
           sessionNotes: sessionNotes.trim(),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) {
+        setConfirmingSave(false);
         setSessionBanner({
           type: 'warning',
           text: 'Visitor Mode (401): Desbloquea la Owner Key para guardar sesiones diarias en Neon DB.',
@@ -994,15 +1132,18 @@ export default function RoadmapView({
         return;
       }
       if (!res.ok) {
+        setConfirmingSave(false);
         setSessionBanner({
           type: 'error',
           text: data.error || `Error al guardar sesión (HTTP ${res.status})`,
         });
         return;
       }
+      setConfirmingSave(false);
+      setEditingDate(null);
       setSessionBanner({
         type: 'success',
-        text: `Sesión ${sessionDate} guardada (${studyMinutes} min, energía ${energyRating}/5).`,
+        text: `${wasEditing ? 'Sesión actualizada' : 'Sesión guardada'}: ${formatDayLabelFromIso(sessionDate)} ${sessionDate} (${cleanExercises} ej · ${cleanMinutes} min · E:${cleanEnergy}/5).`,
       });
       const listRes = await apiFetch('/api/sessions');
       if (listRes.ok) {
@@ -1010,6 +1151,7 @@ export default function RoadmapView({
         setSessions(Array.isArray(ss) ? ss : ss?.sessions || []);
       }
     } catch (err) {
+      setConfirmingSave(false);
       setSessionBanner({
         type: 'error',
         text: `Error de red al guardar sesión: ${err.message}`,
@@ -1951,21 +2093,21 @@ export default function RoadmapView({
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] text-slate-200 leading-relaxed">
                     <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2.5">
                       <div className="font-mono font-bold text-sky-300 mb-0.5">
-                        Ida Mañana (Lun/Mar/Mié/Vie)
+                        Gym 4×/sem Track B (Realista 75–90m)
                       </div>
-                      Despertar 4:00 AM · Salida Soyapango <strong>4:45 AM</strong> &rarr; Plaza Salvador del Mundo <strong>6:00 AM</strong> (1 h 15 min) · Bus corporativo <strong>6:00 AM – 8:00 AM</strong> (~2 h, desayuno en ruta + repaso).
+                      <strong>Lun 6:45–8:00 PM (75m):</strong> el microbús te deja frente al gym + <strong>15m caminata a casa</strong>. <strong>Jue 5:15–6:35 PM (80m)</strong> · <strong>Vie 4:35–5:55 PM (80m)</strong> · <strong>Sáb 11:00 AM–12:30 PM (90m)</strong>. Mar/Mié/Dom = recuperación SNC.
                     </div>
                     <div className="rounded-lg bg-slate-950/75 border border-amber-700/50 p-2.5">
                       <div className="font-mono font-bold text-amber-300 mb-0.5">
                         Alerta Miércoles (Culto 7:00 PM)
                       </div>
-                      Retorno estimado <strong>5:00 PM – 7:00 PM</strong> llega justo al inicio del Culto (<strong>7:00 PM – 8:15 PM</strong>). Ir directo a la iglesia y dejar el miércoles como descanso / Track A corto opcional.
+                      Retorno estimado <strong>5:00 PM – 7:00 PM</strong> llega justo al inicio del Culto (<strong>7:00 PM – 8:15 PM</strong>). Ir directo a la iglesia y mantener miércoles como descanso físico total.
                     </div>
                     <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2.5">
                       <div className="font-mono font-bold text-emerald-300 mb-0.5">
                         Viernes Continuo (Sin Almuerzo)
                       </div>
-                      Turno continuo <strong>8:00 AM – 2:00 PM</strong> · Retorno <strong>2:00 PM – 4:00 PM</strong> · Primera comida 4:00 PM – 4:30 PM · Gym Track B 4:30 PM – 5:45 PM · Culto <strong>7:00 PM – 8:15 PM</strong>.
+                      Turno continuo <strong>8:00 AM – 2:00 PM</strong> · Retorno <strong>2:00 PM – 3:45 PM</strong> · Primera comida 3:45 PM – 4:20 PM · Gym Upper #2 <strong>4:35 PM – 5:55 PM (80m)</strong> · Culto <strong>7:00 PM – 8:15 PM</strong>.
                     </div>
                   </div>
 
@@ -2015,7 +2157,8 @@ export default function RoadmapView({
                         <button
                           key={d.key}
                           type="button"
-                          onClick={() => setSelectedDay(d.key)}
+                          onClick={() => handleSelectDayTab(d.key)}
+                          title={`Ir a ${d.label} (${shiftIsoDateToDayOfWeek(sessionDate, d.key)})`}
                           className={`px-2.5 py-1 rounded text-xs font-mono font-semibold border transition cursor-pointer ${
                             selectedDay === d.key
                               ? 'bg-sky-600/25 text-sky-200 border-sky-500/50'
@@ -2103,20 +2246,61 @@ export default function RoadmapView({
                     </span>
                   </div>
 
+                  {editingDate && (
+                    <div className="rounded-lg border border-sky-500/50 bg-sky-950/40 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                      <div className="font-mono text-sky-200 flex items-center gap-1.5">
+                        <Pencil className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Editando sesión <strong>{editingDate}</strong> ({formatDayLabelFromIso(editingDate)})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCancelEdit}
+                        className="text-[11px] font-mono text-slate-300 hover:text-white underline cursor-pointer shrink-0"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  )}
+
                   <div className="space-y-3 text-xs">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                        Fecha de Sesión
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-[11px] font-semibold text-slate-400">
+                          Fecha de Sesión (vinculada a Lun–Dom)
+                        </label>
+                        <span className="text-[11px] font-mono font-semibold text-sky-300">
+                          {formatDayLabelFromIso(sessionDate)}
+                          {existingSessionForDate && !editingDate ? ' · guardada' : ''}
+                        </span>
+                      </div>
                       <input
                         type="date"
                         value={sessionDate}
-                        onChange={(e) => setSessionDate(e.target.value)}
+                        onChange={(e) => handleSessionDateChange(e.target.value)}
                         className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
                       />
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                          Ejercicios realizados
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={500}
+                          value={exercisesCompleted}
+                          onChange={(e) => {
+                            setExercisesCompleted(e.target.value);
+                            setConfirmingSave(false);
+                          }}
+                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
+                        />
+                      </div>
+
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-400 mb-1">
                           Minutos de Estudio
@@ -2126,31 +2310,37 @@ export default function RoadmapView({
                           min={0}
                           max={720}
                           value={studyMinutes}
-                          onChange={(e) => setStudyMinutes(e.target.value)}
+                          onChange={(e) => {
+                            setStudyMinutes(e.target.value);
+                            setConfirmingSave(false);
+                          }}
                           className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
                         />
                       </div>
+                    </div>
 
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                          Energía (1–5)
-                        </label>
-                        <div className="flex items-center gap-1">
-                          {[1, 2, 3, 4, 5].map((val) => (
-                            <button
-                              key={val}
-                              type="button"
-                              onClick={() => setEnergyRating(val)}
-                              className={`flex-1 py-2 rounded-lg font-mono font-bold border transition cursor-pointer ${
-                                Number(energyRating) === val
-                                  ? 'bg-emerald-600/30 border-emerald-500 text-emerald-200'
-                                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-                              }`}
-                            >
-                              {val}
-                            </button>
-                          ))}
-                        </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                        Energía (1–5)
+                      </label>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((val) => (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => {
+                              setEnergyRating(val);
+                              setConfirmingSave(false);
+                            }}
+                            className={`flex-1 py-2 rounded-lg font-mono font-bold border transition cursor-pointer ${
+                              Number(energyRating) === val
+                                ? 'bg-emerald-600/30 border-emerald-500 text-emerald-200'
+                                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            {val}
+                          </button>
+                        ))}
                       </div>
                     </div>
 
@@ -2161,21 +2351,67 @@ export default function RoadmapView({
                       <textarea
                         rows={3}
                         value={sessionNotes}
-                        onChange={(e) => setSessionNotes(e.target.value)}
+                        onChange={(e) => {
+                          setSessionNotes(e.target.value);
+                          setConfirmingSave(false);
+                        }}
                         placeholder="Ej. Completé 3 SQL Window Functions en almuerzo + 45m UoPeople..."
                         className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500 resize-y"
                       />
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={handleSaveSession}
-                      disabled={savingSession}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition disabled:opacity-50 cursor-pointer"
-                    >
-                      <Save className="w-4 h-4" />
-                      <span>{savingSession ? 'Guardando...' : 'Guardar Sesión Diaria'}</span>
-                    </button>
+                    {!confirmingSave ? (
+                      <button
+                        type="button"
+                        onClick={handleRequestSaveConfirm}
+                        disabled={savingSession}
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition disabled:opacity-50 cursor-pointer"
+                      >
+                        <Save className="w-4 h-4" />
+                        <span>
+                          {savingSession
+                            ? 'Guardando...'
+                            : editingDate || existingSessionForDate
+                              ? 'Actualizar Sesión'
+                              : 'Guardar Sesión Diaria'}
+                        </span>
+                      </button>
+                    ) : (
+                      <div className="rounded-lg border border-amber-500/60 bg-amber-950/35 p-3 space-y-2.5">
+                        <div className="text-[11px] font-mono text-amber-200 leading-relaxed">
+                          <div className="font-bold text-amber-300 mb-1">
+                            {editingDate || existingSessionForDate
+                              ? '¿Confirmar actualización de sesión?'
+                              : '¿Confirmar registro de sesión?'}
+                          </div>
+                          <div>
+                            <strong>{formatDayLabelFromIso(sessionDate)} {sessionDate}</strong> ·{' '}
+                            {Math.max(0, Math.min(500, Number(exercisesCompleted) || 0))} ej ·{' '}
+                            {Math.max(0, Math.min(720, Number(studyMinutes) || 0))} min ·{' '}
+                            {completedBlocks.length}/{daySchedule.length} bloques · E:{energyRating}/5
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleSaveSession}
+                            disabled={savingSession}
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition disabled:opacity-50 cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{savingSession ? 'Guardando...' : 'Confirmar'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingSave(false)}
+                            disabled={savingSession}
+                            className="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition disabled:opacity-50 cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {sessionBanner && (
                       <div
@@ -2202,29 +2438,47 @@ export default function RoadmapView({
                         Aún no hay sesiones guardadas. Marca bloques en la rutina y guarda tu día.
                       </div>
                     ) : (
-                      <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                        {sessions.slice(0, 7).map((s, i) => (
-                          <div
-                            key={s.sessionDate || i}
-                            onClick={() =>
-                              s.sessionDate && setSessionDate(String(s.sessionDate).slice(0, 10))
-                            }
-                            className="p-2 rounded-lg bg-slate-950 border border-slate-800 hover:border-slate-700 flex items-center justify-between gap-2 text-[11px] cursor-pointer"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-mono font-bold text-slate-200">
-                                {String(s.sessionDate || '').slice(0, 10)}
+                      <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                        {sessions.slice(0, 7).map((s, i) => {
+                          const sDate = String(s.sessionDate || '').slice(0, 10);
+                          const isBeingEdited = editingDate === sDate;
+                          return (
+                            <div
+                              key={sDate || i}
+                              className={`p-2 rounded-lg bg-slate-950 border flex items-center justify-between gap-2 text-[11px] ${
+                                isBeingEdited
+                                  ? 'border-sky-500/60 bg-sky-950/20'
+                                  : 'border-slate-800 hover:border-slate-700'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="font-mono font-bold text-slate-200">
+                                  {sDate}{' '}
+                                  <span className="text-slate-500 font-normal">
+                                    ({formatDayLabelFromIso(sDate)})
+                                  </span>
+                                </div>
+                                {s.sessionNotes && (
+                                  <div className="text-slate-400 truncate">{s.sessionNotes}</div>
+                                )}
                               </div>
-                              {s.sessionNotes && (
-                                <div className="text-slate-400 truncate">{s.sessionNotes}</div>
-                              )}
+                              <div className="flex items-center gap-2 font-mono shrink-0">
+                                <span className="text-sky-300">{s.exercisesCompleted ?? 0} ej</span>
+                                <span className="text-emerald-400">{s.studyMinutes ?? 0}m</span>
+                                <span className="text-amber-300">E:{s.energyRating ?? '-'}/5</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleEditSession(s)}
+                                  title={`Editar sesión ${sDate}`}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 hover:border-sky-500/60 text-slate-300 hover:text-sky-200 transition cursor-pointer"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                  <span>Editar</span>
+                                </button>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2 font-mono shrink-0">
-                              <span className="text-emerald-400">{s.studyMinutes ?? 0}m</span>
-                              <span className="text-amber-300">E:{s.energyRating ?? '-'}/5</span>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
