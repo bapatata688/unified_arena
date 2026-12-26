@@ -1479,9 +1479,11 @@ export default function RoadmapView({
                                 <span className="text-xs sm:text-[13px] font-semibold text-slate-100 group-hover:text-indigo-200 transition truncate">
                                   {mod.title}
                                 </span>
-                                <span className="hidden lg:inline text-[11px] text-slate-500 truncate flex-1">
-                                  — {mod.summary}
-                                </span>
+                                {!isExpanded && (
+                                  <span className="hidden lg:inline text-[11px] text-slate-500 truncate flex-1">
+                                    — {mod.summary}
+                                  </span>
+                                )}
                               </div>
                             </button>
 
@@ -1682,7 +1684,7 @@ export default function RoadmapView({
                                       <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2 min-w-0">
                                           <span className="text-xs font-medium text-slate-100 group-hover:text-indigo-200 transition truncate">
-                                            {item.title}
+                                            {String(item.title || '').replace(/^\d+\.\s*/, '')}
                                           </span>
                                           <span
                                             className={`text-[10px] px-1.5 py-0.5 rounded border font-semibold shrink-0 ${getDifficultyBadgeClass(
@@ -2070,7 +2072,9 @@ export default function RoadmapView({
                                     {block.category}
                                   </span>
                                   <span className="text-xs font-semibold text-slate-100">
-                                    {formatTextTimes12h(block.title)}
+                                    {formatTextTimes12h(
+                                      String(block.title || '').replace(/\s*\(\d{1,2}:\d{2}(?:\s*[AP]M)?\s*[–-]\s*\d{1,2}:\d{2}(?:\s*[AP]M)?\)\s*$/i, '')
+                                    )}
                                   </span>
                                 </div>
                                 {block.notes && (
