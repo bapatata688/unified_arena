@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Award,
   CalendarRange,
+  CheckCircle2,
   ChevronDown,
+  Circle,
   Cloud,
   Cpu,
   Database,
@@ -11,13 +13,16 @@ import {
   KeyRound,
   Layers,
   Lock,
+  MoreHorizontal,
   Network,
   Play,
+  Search,
   Send,
   Server,
   ShieldCheck,
   Table2,
   Unlock,
+  XCircle,
 } from 'lucide-react';
 import {
   ARENAS,
@@ -66,18 +71,27 @@ export default function Navbar({
   onSaveOwnerKey,
   onClearOwnerKey,
 }) {
-  const [showKeyPopover, setShowKeyPopover] = useState(false);
+  const [showPicker, setShowPicker] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
+  const [pickerSearch, setPickerSearch] = useState('');
   const [keyInput, setKeyInput] = useState('');
-  const popoverRef = useRef(null);
+  const pickerRef = useRef(null);
+  const menuRef = useRef(null);
 
   useEffect(() => {
-    if (!showKeyPopover) return;
+    if (!showPicker && !showMenu) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setShowKeyPopover(false);
+      if (e.key === 'Escape') {
+        setShowPicker(false);
+        setShowMenu(false);
+      }
     };
     const handleClickOutside = (e) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target)) {
-        setShowKeyPopover(false);
+      if (showPicker && pickerRef.current && !pickerRef.current.contains(e.target)) {
+        setShowPicker(false);
+      }
+      if (showMenu && menuRef.current && !menuRef.current.contains(e.target)) {
+        setShowMenu(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -86,182 +100,385 @@ export default function Navbar({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [showKeyPopover]);
+  }, [showPicker, showMenu]);
 
-  const solvedSet = new Set(telemetrySummary?.solvedProblems || []);
+  const solvedSet = useMemo(
+    () => new Set(telemetrySummary?.solvedProblems || []),
+    [telemetrySummary]
+  );
+
   const trackOptions =
     Array.isArray(tracks) && tracks.length > 0
       ? [{ id: 'all', name: 'All Tracks' }, ...tracks]
       : DEFAULT_CERT_TRACKS;
 
   const activeMeta = ARENA_MAP[activeArena] || ARENA_MAP.sql;
+  const ActiveIcon = ARENA_ICONS[activeArena] || Database;
   const isQuizArena = activeMeta?.kind === 'quiz';
-
-  const filteredProblems = currentTopic
-    ? problems.filter((p) => p.topicId === currentTopic.id)
-    : problems;
-  const visibleProblems = filteredProblems.length > 0 ? filteredProblems : problems;
-
-  const filteredQuizzes = currentTopic
-    ? (quizzes || []).filter((q) => q.topicId === currentTopic.id)
-    : quizzes || [];
-  const visibleQuizzes =
-    filteredQuizzes.length > 0 ? filteredQuizzes : quizzes || [];
-
-  const isVisitor = writeProtected && !ownerUnlocked;
   const dialectLabel = getSqlDialectLabel(sqlDialect);
 
+  const baseItems = useMemo(() => {
+    const rawList = isQuizArena ? quizzes || [] : problems || [];
+    if (!pickerSearch.trim() && currentTopic) {
+      const scoped = rawList.filter((it) => it.topicId === currentTopic.id);
+      return scoped.length > 0 ? scoped : rawList;
+    }
+    const q = pickerSearch.trim().toLowerCase();
+    if (!q) return rawList;
+    return rawList.filter((it) => {
+      const title = (it.title || it.question || '').toLowerCase();
+      return title.includes(q) || String(it.id || '').toLowerCase().includes(q);
+    });
+  }, [isQuizArena, quizzes, problems, currentTopic, pickerSearch]);
+
+  const isVisitor = writeProtected && !ownerUnlocked;
   const solvedCount = telemetrySummary?.solvedCount ?? 0;
   const totalCatalog = telemetrySummary?.totalCatalogProblems ?? problems.length;
-  const completionPct = telemetrySummary?.globalCompletionPct ?? 0;
+
+  const pickerTitle = isQuizArena
+    ? currentQuiz
+      ? currentQuiz.question?.slice(0, 42) || currentQuiz.id
+      : 'Select Question'
+    : currentProblem?.title || 'Select Problem';
 
   const handleApplyKey = (e) => {
     e.preventDefault();
     if (!keyInput.trim()) return;
     onSaveOwnerKey?.(keyInput.trim());
     setKeyInput('');
-    setShowKeyPopover(false);
+    setShowMenu(false);
   };
 
   return (
-    <header className="border-b border-slate-800/90 bg-slate-900/90 backdrop-blur-md px-3.5 py-2 flex flex-col gap-2 xl:flex-row xl:flex-wrap xl:items-center xl:justify-between select-none shrink-0 relative z-30 shadow-[inset_0_-1px_0_0_rgba(255,255,255,0.03)]">
-      {/* Zone 1 & 2: Brand + Mode Pill + Context Selectors */}
-      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 flex-1">
-        {/* Zone 1: Brand + Primary Mode Toggle */}
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <div className="flex items-center gap-2 tracking-tight shrink-0 pr-1">
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500/25 via-sky-500/15 to-emerald-500/20 border border-indigo-400/30 flex items-center justify-center shadow-inner">
-              <Layers className="w-4 h-4 text-indigo-300" />
-            </div>
-            <div className="flex flex-col leading-none">
-              <span className="text-xs sm:text-sm font-extrabold tracking-tight bg-gradient-to-r from-indigo-300 via-sky-200 to-emerald-300 bg-clip-text text-transparent">
-                UNIFIED ARENA
-              </span>
-              <span className="hidden sm:inline text-[9px] font-mono text-slate-400 tracking-wider uppercase mt-0.5">
-                Staff DE &amp; SWE Lab
-              </span>
-            </div>
+    <header className="h-12 border-b border-slate-800/90 bg-slate-900/95 backdrop-blur-md px-3 flex items-center justify-between gap-2 select-none shrink-0 relative z-40">
+      {/* Left: Brand + Primary Mode Toggle */}
+      <div className="flex items-center gap-2 min-w-0 shrink-0">
+        <button
+          type="button"
+          onClick={() => onSelectTopView('arena')}
+          className="flex items-center gap-1.5 shrink-0 cursor-pointer group"
+          title="Unified Arena"
+        >
+          <div className="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center group-hover:border-indigo-400/60 transition">
+            <Layers className="w-3.5 h-3.5 text-indigo-300" />
           </div>
+          <span className="hidden md:inline text-xs font-extrabold tracking-tight text-slate-100">
+            UA
+          </span>
+        </button>
 
-          <div
-            role="tablist"
-            aria-label="Primary View"
-            className="flex items-center bg-slate-950/90 rounded-lg p-0.5 border border-slate-800/90 shadow-inner"
+        <div
+          role="tablist"
+          aria-label="Primary View"
+          className="flex items-center bg-slate-950 rounded-lg p-0.5 border border-slate-800"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={topView === 'arena'}
+            onClick={() => onSelectTopView('arena')}
+            className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+              topView === 'arena'
+                ? 'bg-slate-800 text-slate-100 shadow-sm'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={topView === 'arena'}
-              onClick={() => onSelectTopView('arena')}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all duration-150 cursor-pointer ${
-                topView === 'arena'
-                  ? 'bg-indigo-600/30 text-indigo-100 border border-indigo-400/50 shadow-sm'
-                  : 'border border-transparent text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Cpu className="w-3.5 h-3.5" />
-              <span>Arena</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={topView === 'roadmap'}
-              onClick={() => onSelectTopView('roadmap')}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all duration-150 cursor-pointer ${
-                topView === 'roadmap'
-                  ? 'bg-emerald-600/25 text-emerald-100 border border-emerald-400/50 shadow-sm'
-                  : 'border border-transparent text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <CalendarRange className="w-3.5 h-3.5" />
-              <span>Roadmap &amp; Routine 2027</span>
-            </button>
-          </div>
+            Arena
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={topView === 'roadmap'}
+            onClick={() => onSelectTopView('roadmap')}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+              topView === 'roadmap'
+                ? 'bg-slate-800 text-emerald-300 shadow-sm'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <CalendarRange className="w-3 h-3 hidden sm:inline" />
+            <span>Roadmap</span>
+          </button>
         </div>
+      </div>
 
-        {/* Zone 3 (Right Action Cluster on mobile/tablet jumps cleanly, stays right on xl+) */}
-        <div className="flex items-center gap-1.5 shrink-0 xl:order-last">
-          {topView === 'arena' && !isQuizArena && (
-            <>
-              <button
-                type="button"
-                onClick={onRun}
-                disabled={loading || !currentProblem}
-                title="Ejecutar casos visibles (Ctrl + Enter)"
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-100 border border-slate-700/90 shadow-sm transition-all duration-150 disabled:opacity-45 cursor-pointer"
-              >
-                <Play className="w-3.5 h-3.5 text-sky-400 fill-sky-400" />
-                <span>Run</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onSubmit}
-                disabled={loading || !currentProblem}
-                title="Enviar solución y registrar telemetría (Ctrl + Shift + Enter)"
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/40 shadow-md shadow-emerald-950/60 transition-all duration-150 disabled:opacity-45 cursor-pointer"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>Submit</span>
-              </button>
-            </>
-          )}
-
-          {/* Owner Mode Lock/Unlock Toggle */}
-          <div className="relative" ref={popoverRef}>
-            <button
-              type="button"
-              onClick={() => setShowKeyPopover((v) => !v)}
-              aria-expanded={showKeyPopover}
-              title={
-                isVisitor
-                  ? 'Visitor Practice Mode (read-only) — Clic para desbloquear Owner Mode'
-                  : 'Owner Mode activo — Clic para gestionar X-Arena-Key'
-              }
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border transition-all duration-150 cursor-pointer ${
-                isVisitor
-                  ? 'bg-amber-950/50 hover:bg-amber-950/80 border-amber-600/50 text-amber-200'
-                  : 'bg-emerald-950/40 hover:bg-emerald-950/70 border-emerald-600/50 text-emerald-200'
-              }`}
-            >
-              {isVisitor ? (
-                <Lock className="w-3.5 h-3.5 text-amber-400" />
-              ) : ownerUnlocked ? (
-                <Unlock className="w-3.5 h-3.5 text-emerald-400" />
-              ) : (
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              )}
-              <span className="hidden lg:inline font-mono text-[11px]">
-                {isVisitor ? 'Visitor' : 'Owner'}
+      {/* Center: Unified Arena / Track / Topic / Problem Picker (Arena view only) */}
+      {topView === 'arena' && (
+        <div className="relative flex-1 flex justify-center min-w-0 max-w-md mx-auto" ref={pickerRef}>
+          <button
+            type="button"
+            onClick={() => setShowPicker((v) => !v)}
+            aria-expanded={showPicker}
+            className="w-full max-w-[360px] h-8 px-2.5 rounded-lg bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 flex items-center justify-between gap-2 text-xs transition cursor-pointer min-w-0"
+            title="Cambiar Arena, Track, Módulo o Ejercicio"
+          >
+            <span className="flex items-center gap-1.5 min-w-0 truncate">
+              <ActiveIcon className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+              <span className="font-mono text-[11px] font-semibold text-indigo-300 shrink-0">
+                {activeMeta.shortLabel || activeMeta.label}
               </span>
-            </button>
+              <span className="text-slate-600 shrink-0">/</span>
+              <span className="text-slate-200 truncate font-medium">{pickerTitle}</span>
+            </span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 text-slate-500 shrink-0 transition-transform ${
+                showPicker ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
 
-            {showKeyPopover && (
-              <div className="absolute right-0 mt-2 w-72 sm:w-80 rounded-xl border border-slate-700/90 bg-slate-900/95 backdrop-blur-md p-3.5 shadow-2xl z-50 space-y-2.5 text-xs ring-1 ring-inset ring-white/[0.05]">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-100 flex items-center gap-1.5">
-                    <KeyRound className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Owner Mode (ARENA_WRITE_KEY)</span>
+          {showPicker && (
+            <div className="absolute left-1/2 -translate-x-1/2 top-10 w-[min(94vw,660px)] rounded-xl border border-slate-700/90 bg-slate-900 shadow-2xl shadow-black/70 overflow-hidden z-50">
+              {/* 6-Arena Switcher inside Picker */}
+              <div className="p-2.5 border-b border-slate-800 bg-slate-950/60 flex items-center gap-1 overflow-x-auto">
+                {ARENAS.map((arena) => {
+                  const Icon = ARENA_ICONS[arena.id] || Database;
+                  const isActive = activeArena === arena.id;
+                  return (
+                    <button
+                      key={arena.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectArena(arena.id);
+                        setPickerSearch('');
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap transition cursor-pointer ${
+                        isActive
+                          ? arena.activeTabClass
+                          : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{arena.shortLabel || arena.label}</span>
+                    </button>
+                  );
+                })}
+                {activeArena === 'sql' && (
+                  <span className="ml-auto text-[10px] font-mono text-slate-400 px-1.5 shrink-0">
+                    {dialectLabel}
                   </span>
+                )}
+              </div>
+
+              {/* Filters Row: Track + Topic + Search */}
+              <div className="p-2.5 border-b border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <div className="relative sm:col-span-4">
+                  <Award className="w-3.5 h-3.5 text-amber-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <select
+                    aria-label="Certification Track"
+                    value={selectedTrack}
+                    onChange={(e) => onSelectTrack(e.target.value)}
+                    className="w-full appearance-none bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-lg pl-8 pr-6 py-1.5 focus:outline-none focus:border-indigo-500 cursor-pointer"
+                  >
+                    {trackOptions.map((track) => (
+                      <option key={track.id} value={track.id}>
+                        {track.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3 h-3 text-slate-500 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
 
-                <p className="text-[11px] text-slate-400 leading-relaxed">
+                <div className="relative sm:col-span-4">
+                  <select
+                    aria-label="Seleccionar módulo"
+                    value={currentTopic?.id || ''}
+                    onChange={(e) => {
+                      const match = topics.find((t) => t.id === e.target.value);
+                      if (match) onSelectTopic(match);
+                      setPickerSearch('');
+                    }}
+                    className="w-full appearance-none bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-lg pl-2.5 pr-6 py-1.5 focus:outline-none focus:border-indigo-500 cursor-pointer"
+                  >
+                    {topics.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.order != null ? `${String(t.order).padStart(2, '0')}. ` : ''}
+                        {t.title}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3 h-3 text-slate-500 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+
+                <div className="relative sm:col-span-4">
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={pickerSearch}
+                    onChange={(e) => setPickerSearch(e.target.value)}
+                    placeholder="Buscar en arena..."
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
+              {/* Scrollable Problems / Quiz List */}
+              <div className="max-h-[50vh] overflow-y-auto divide-y divide-slate-800/60">
+                {baseItems.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-500">
+                    Sin resultados para tu filtro.
+                  </div>
+                ) : (
+                  baseItems.map((item, idx) => {
+                    const isSelected = isQuizArena
+                      ? currentQuiz?.id === item.id
+                      : currentProblem?.id === item.id;
+                    const attempt = isQuizArena ? quizAttempts[item.id] : null;
+                    const isDone = isQuizArena
+                      ? Boolean(attempt ? attempt.isCorrect : item.lastCorrect)
+                      : solvedSet.has(item.id);
+                    const isWrong = isQuizArena
+                      ? Boolean(attempt ? !attempt.isCorrect : item.attempted && !item.lastCorrect)
+                      : false;
+
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          if (isQuizArena) {
+                            onSelectQuiz?.(item);
+                          } else {
+                            onSelectProblem(item);
+                          }
+                          setShowPicker(false);
+                        }}
+                        className={`w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                          isSelected
+                            ? 'bg-indigo-600/20 text-indigo-100'
+                            : 'hover:bg-slate-800/60 text-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {isDone ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          ) : isWrong ? (
+                            <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                          ) : (
+                            <Circle className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                          )}
+                          <span className="text-xs font-medium truncate">
+                            {isQuizArena ? `Q${idx + 1}: ${item.question || item.id}` : item.title}
+                          </span>
+                        </div>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded border font-semibold shrink-0 ${getDifficultyBadgeClass(
+                            item.difficulty
+                          )}`}
+                        >
+                          {item.difficulty}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Right: Primary Actions + Telemetry + Overflow Menu */}
+      <div className="flex items-center gap-1.5 shrink-0">
+        {topView === 'arena' && !isQuizArena && (
+          <>
+            <button
+              type="button"
+              onClick={onRun}
+              disabled={loading || !currentProblem}
+              title="Run visible cases (Ctrl+Enter)"
+              className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700/80 transition disabled:opacity-45 cursor-pointer"
+            >
+              <Play className="w-3 h-3 text-sky-400 fill-sky-400" />
+              <span className="hidden sm:inline">Run</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onSubmit}
+              disabled={loading || !currentProblem}
+              title="Submit solution (Ctrl+Shift+Enter)"
+              className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition disabled:opacity-45 cursor-pointer"
+            >
+              <Send className="w-3 h-3" />
+              <span className="hidden sm:inline">Submit</span>
+            </button>
+          </>
+        )}
+
+        <button
+          type="button"
+          onClick={onOpenTelemetry}
+          className="h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-200 transition cursor-pointer"
+          title="Ver telemetría por Arena y Track"
+        >
+          <Activity className="w-3.5 h-3.5 text-emerald-400" />
+          <span className="font-mono tabular-nums font-semibold">
+            {solvedCount}/{totalCatalog}
+          </span>
+        </button>
+
+        {/* Overflow Menu: Owner/Visitor Key + Export Bitácora */}
+        <div className="relative" ref={menuRef}>
+          <button
+            type="button"
+            onClick={() => setShowMenu((v) => !v)}
+            aria-expanded={showMenu}
+            title={
+              isVisitor
+                ? 'Menú (Visitor read-only — clic para desbloquear Owner Key o exportar)'
+                : 'Menú (Owner Key y exportación)'
+            }
+            className="h-8 w-8 rounded-lg flex items-center justify-center bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 transition cursor-pointer relative"
+          >
+            <MoreHorizontal className="w-4 h-4" />
+            {writeProtected && (
+              <span
+                className={`w-2 h-2 rounded-full absolute -top-0.5 -right-0.5 border border-slate-900 ${
+                  isVisitor ? 'bg-amber-400' : 'bg-emerald-400'
+                }`}
+              />
+            )}
+          </button>
+
+          {showMenu && (
+            <div className="absolute right-0 mt-2 w-72 rounded-xl border border-slate-700/90 bg-slate-900 p-3 shadow-2xl z-50 space-y-3 text-xs">
+              {/* Access Mode & Key Form */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-100 flex items-center gap-1.5">
+                    {isVisitor ? (
+                      <Lock className="w-3.5 h-3.5 text-amber-400" />
+                    ) : ownerUnlocked ? (
+                      <Unlock className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    )}
+                    <span>{isVisitor ? 'Visitor Mode' : 'Owner Mode'}</span>
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-400">{dialectLabel}</span>
+                </div>
+
+                <p className="text-[11px] text-slate-400 leading-snug">
                   {isVisitor
-                    ? 'El servidor está en modo portafolio protegido. Ingresa tu ARENA_WRITE_KEY para persistir envíos, quizzes, notas y sesiones en Neon DB.'
+                    ? 'Modo portafolio solo lectura. Ingresa ARENA_WRITE_KEY para persistir tu progreso en Neon DB.'
                     : ownerUnlocked
-                      ? 'Owner Key activa en localStorage (se envía como header X-Arena-Key).'
-                      : 'Entorno local sin bloqueo (persistencia abierta). Puedes guardar una key si el entorno remoto la requiere.'}
+                      ? 'Owner Key activa en localStorage (header X-Arena-Key).'
+                      : 'Entorno local con escritura abierta.'}
                 </p>
 
                 <form onSubmit={handleApplyKey} className="space-y-2">
-                  <input
-                    type="password"
-                    value={keyInput}
-                    onChange={(e) => setKeyInput(e.target.value)}
-                    placeholder="Ingresa ARENA_WRITE_KEY..."
-                    className="w-full bg-slate-950 border border-slate-700/90 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 font-mono focus:outline-none focus:border-indigo-400"
-                  />
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="relative">
+                    <KeyRound className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="password"
+                      value={keyInput}
+                      onChange={(e) => setKeyInput(e.target.value)}
+                      placeholder="ARENA_WRITE_KEY..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-slate-100 font-mono focus:outline-none focus:border-indigo-400"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
                     <button
                       type="submit"
                       className="flex-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition cursor-pointer"
@@ -273,7 +490,7 @@ export default function Navbar({
                         type="button"
                         onClick={() => {
                           onClearOwnerKey?.();
-                          setShowKeyPopover(false);
+                          setShowMenu(false);
                         }}
                         className="px-2.5 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900 text-rose-200 border border-rose-700/60 transition cursor-pointer"
                       >
@@ -283,195 +500,25 @@ export default function Navbar({
                   </div>
                 </form>
               </div>
-            )}
-          </div>
 
-          {/* Quick Bitácora Export */}
-          {onExportBitacora && (
-            <button
-              type="button"
-              onClick={onExportBitacora}
-              title="Descargar Bitácora (.md)"
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-950/90 hover:bg-slate-800 border border-slate-700/80 text-teal-300 transition-all duration-150 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden 2xl:inline">Bitácora</span>
-            </button>
-          )}
-
-          {/* Telemetry Button with tabular-nums progress */}
-          <button
-            type="button"
-            onClick={onOpenTelemetry}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs bg-slate-950/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 transition-all duration-150 cursor-pointer"
-            title="Ver telemetría por Arena y Track"
-          >
-            <Activity className="w-3.5 h-3.5 text-teal-400" />
-            <span className="font-mono tabular-nums font-semibold">
-              {solvedCount}/{totalCatalog}
-            </span>
-            {telemetrySummary?.globalCompletionPct != null && (
-              <span className="hidden md:inline text-[10px] text-teal-300/90 font-mono tabular-nums px-1.5 py-0.5 rounded bg-teal-950/50 border border-teal-800/50">
-                {completionPct}%
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* Zone 2: Context Selectors (6-Arena Switcher + Track + Topic + Item) */}
-        {topView === 'arena' && (
-          <div className="w-full xl:w-auto flex flex-wrap items-center gap-2 min-w-0 pt-1 xl:pt-0 border-t border-slate-800/70 xl:border-t-0">
-            {/* 6-Arena Switcher */}
-            <nav
-              aria-label="Arena Switcher"
-              className="flex items-center gap-0.5 bg-slate-950/90 rounded-lg p-0.5 border border-slate-800/90 overflow-x-auto max-w-full"
-            >
-              {ARENAS.map((arena) => {
-                const Icon = ARENA_ICONS[arena.id] || Database;
-                const isActive = activeArena === arena.id;
-                return (
+              {onExportBitacora && (
+                <div className="pt-2.5 border-t border-slate-800">
                   <button
-                    key={arena.id}
                     type="button"
-                    onClick={() => onSelectArena(arena.id)}
-                    className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-semibold border whitespace-nowrap transition-all duration-150 cursor-pointer ${
-                      isActive
-                        ? arena.activeTabClass
-                        : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/70'
-                    }`}
+                    onClick={() => {
+                      onExportBitacora();
+                      setShowMenu(false);
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-200 transition cursor-pointer"
                   >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="hidden sm:inline">{arena.label}</span>
-                    <span className="sm:hidden">{arena.shortLabel || arena.label}</span>
+                    <Download className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Exportar Bitácora (.md)</span>
                   </button>
-                );
-              })}
-            </nav>
-
-            {activeArena === 'sql' && (
-              <span
-                className={`hidden 2xl:inline text-[10px] font-mono px-2 py-0.5 rounded-md border ${
-                  sqlDialect === 'postgres'
-                    ? 'bg-sky-950/70 text-sky-300 border-sky-700/60'
-                    : 'bg-indigo-950/70 text-indigo-300 border-indigo-700/60'
-                }`}
-              >
-                {dialectLabel}
-              </span>
-            )}
-
-            {/* Certification Track Filter */}
-            <div className="relative flex items-center">
-              <Award className="w-3.5 h-3.5 text-amber-400 shrink-0 absolute left-2 pointer-events-none" />
-              <select
-                aria-label="Certification Track"
-                value={selectedTrack}
-                onChange={(e) => onSelectTrack(e.target.value)}
-                className="appearance-none bg-slate-950/90 border border-slate-700/90 text-amber-200 text-xs rounded-lg pl-7 pr-6 py-1.5 max-w-[165px] sm:max-w-[180px] truncate focus:outline-none focus:border-amber-400 transition cursor-pointer"
-              >
-                {trackOptions.map((track) => (
-                  <option key={track.id} value={track.id}>
-                    {track.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3 h-3 text-slate-400 absolute right-2 pointer-events-none" />
-            </div>
-
-            {/* Topic Selector */}
-            <div className="relative flex items-center">
-              <select
-                aria-label="Seleccionar módulo"
-                value={currentTopic?.id || ''}
-                onChange={(e) => {
-                  const match = topics.find((t) => t.id === e.target.value);
-                  if (match) onSelectTopic(match);
-                }}
-                className="appearance-none bg-slate-800/90 text-slate-200 text-xs rounded-lg pl-2.5 pr-6 py-1.5 border border-slate-700/90 focus:outline-none focus:border-indigo-400 max-w-[165px] sm:max-w-[185px] truncate transition cursor-pointer"
-              >
-                {topics.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.order != null ? `${String(t.order).padStart(2, '0')}. ` : ''}
-                    {t.title}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3 h-3 text-slate-400 absolute right-2 pointer-events-none" />
-            </div>
-
-            {/* Problem or Quiz Question Selector */}
-            {isQuizArena ? (
-              <div className="flex items-center gap-1.5">
-                <div className="relative flex items-center">
-                  <select
-                    aria-label="Seleccionar pregunta de quiz"
-                    value={currentQuiz?.id || ''}
-                    onChange={(e) => {
-                      const match = (quizzes || []).find((q) => q.id === e.target.value);
-                      if (match) onSelectQuiz?.(match);
-                    }}
-                    className="appearance-none bg-slate-800/90 text-slate-100 text-xs rounded-lg pl-2.5 pr-6 py-1.5 border border-slate-700/90 focus:outline-none focus:border-cyan-400 max-w-[185px] sm:max-w-[215px] truncate transition cursor-pointer"
-                  >
-                    {visibleQuizzes.map((q, idx) => {
-                      const attempt = quizAttempts[q.id];
-                      const attempted = Boolean(attempt || q.attempted);
-                      const isCorrect = attempt ? attempt.isCorrect : q.lastCorrect;
-                      const mark = attempted ? (isCorrect ? '✓ ' : '✗ ') : '';
-                      return (
-                        <option key={q.id} value={q.id}>
-                          {mark}Q{idx + 1}: {q.question?.slice(0, 48) || q.id}
-                        </option>
-                      );
-                    })}
-                  </select>
-                  <ChevronDown className="w-3 h-3 text-slate-400 absolute right-2 pointer-events-none" />
                 </div>
-
-                {currentQuiz && (
-                  <span
-                    className={`hidden xl:inline text-[10px] px-2 py-0.5 rounded-md border font-semibold ${getDifficultyBadgeClass(
-                      currentQuiz.difficulty
-                    )}`}
-                  >
-                    {currentQuiz.difficulty}
-                  </span>
-                )}
-              </div>
-            ) : (
-              <div className="flex items-center gap-1.5">
-                <div className="relative flex items-center">
-                  <select
-                    aria-label="Seleccionar ejercicio"
-                    value={currentProblem?.id || ''}
-                    onChange={(e) => {
-                      const match = problems.find((p) => p.id === e.target.value);
-                      if (match) onSelectProblem(match);
-                    }}
-                    className="appearance-none bg-slate-800/90 text-slate-100 text-xs rounded-lg pl-2.5 pr-6 py-1.5 border border-slate-700/90 focus:outline-none focus:border-indigo-400 max-w-[185px] sm:max-w-[215px] truncate transition cursor-pointer"
-                  >
-                    {visibleProblems.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {solvedSet.has(p.id) ? '✓ ' : ''}
-                        {p.title} ({p.difficulty})
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3 h-3 text-slate-400 absolute right-2 pointer-events-none" />
-                </div>
-
-                {currentProblem && (
-                  <span
-                    className={`hidden xl:inline text-[10px] px-2 py-0.5 rounded-md border font-semibold ${getDifficultyBadgeClass(
-                      currentProblem.difficulty
-                    )}`}
-                  >
-                    {currentProblem.difficulty}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

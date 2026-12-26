@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
   ArrowRight,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Circle,
+  Grid3X3,
   HelpCircle,
   RotateCcw,
   Send,
@@ -37,6 +40,24 @@ export default function QuizPanel({
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [submitError, setSubmitError] = useState(null);
+  const [showGrid, setShowGrid] = useState(false);
+  const gridRef = useRef(null);
+
+  useEffect(() => {
+    if (!showGrid) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShowGrid(false);
+    };
+    const onDown = (e) => {
+      if (gridRef.current && !gridRef.current.contains(e.target)) setShowGrid(false);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onDown);
+    };
+  }, [showGrid]);
 
   const requestedId = selectedQuizId || initialQuizId;
   const activeQuestion =
@@ -167,113 +188,141 @@ export default function QuizPanel({
   }
 
   const correctSet = new Set(feedback?.correctOptionIds || []);
+  const prevQuestion = currentIdx > 0 ? questions[currentIdx - 1] : null;
 
   return (
     <div className="h-full flex flex-col bg-[#060913] overflow-hidden">
-      {/* Top Question Progress Bar + Navigator Strip */}
-      <div className="px-4 py-2.5 bg-slate-900/90 border-b border-slate-800/90 space-y-2 shrink-0">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={`text-[11px] px-2 py-0.5 rounded-md border font-mono font-semibold ${arenaMeta.badgeClass}`}
+      {/* Compact h-10 Single-Row Stepper + Grid Popover */}
+      <div className="h-10 px-4 bg-slate-900/90 border-b border-slate-800/90 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <button
+            type="button"
+            disabled={!prevQuestion}
+            onClick={() => prevQuestion && handleSelectQ(prevQuestion)}
+            title="Pregunta anterior"
+            className="w-7 h-7 rounded-md flex items-center justify-center bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 disabled:opacity-35 transition cursor-pointer"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+
+          <div className="relative" ref={gridRef}>
+            <button
+              type="button"
+              onClick={() => setShowGrid((v) => !v)}
+              aria-expanded={showGrid}
+              className="h-7 px-2.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-mono font-semibold text-slate-200 tabular-nums inline-flex items-center gap-1.5 transition cursor-pointer"
+              title="Abrir mapa de preguntas"
             >
-              {arenaMeta.label} Quiz
-            </span>
-            <span className="text-xs font-mono text-slate-200 tabular-nums font-semibold">
-              Pregunta {currentIdx + 1} / {totalCount}
-            </span>
-            <span className="text-[11px] font-mono tabular-nums text-emerald-300 bg-emerald-950/50 border border-emerald-800/60 px-2 py-0.5 rounded-md">
-              {correctCount}/{totalCount} correctas
-            </span>
-            <span className="hidden sm:inline text-[11px] font-mono tabular-nums text-slate-400">
-              ({attemptedCount} intentadas · {progressPct}%)
-            </span>
+              <Grid3X3 className="w-3.5 h-3.5 text-indigo-400" />
+              <span>
+                {currentIdx + 1} / {totalCount}
+              </span>
+            </button>
+
+            {showGrid && (
+              <div className="absolute left-0 top-9 w-72 sm:w-80 p-3 rounded-xl border border-slate-700 bg-slate-900 shadow-2xl z-40 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                  <span>{arenaMeta.label} Quiz</span>
+                  <span>
+                    {correctCount}✓ · {attemptedCount}/{totalCount}
+                  </span>
+                </div>
+                <div className="grid grid-cols-8 gap-1">
+                  {questions.map((q, idx) => {
+                    const attempt = quizAttempts[q.id];
+                    const isAttempted = Boolean(attempt || q.attempted);
+                    const isCorrect = attempt ? attempt.isCorrect : q.lastCorrect;
+                    const isActive = q.id === activeQuestion.id;
+
+                    let dotClass =
+                      'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-600';
+                    if (isAttempted && isCorrect) {
+                      dotClass =
+                        'bg-emerald-500/20 text-emerald-300 border-emerald-500/50';
+                    } else if (isAttempted && isCorrect === false) {
+                      dotClass =
+                        'bg-rose-500/20 text-rose-300 border-rose-500/50';
+                    }
+
+                    return (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => {
+                          handleSelectQ(q);
+                          setShowGrid(false);
+                        }}
+                        title={`#${idx + 1} (${q.difficulty})`}
+                        className={`h-7 rounded-md text-[10px] font-mono font-bold tabular-nums border transition cursor-pointer flex items-center justify-center ${dotClass} ${
+                          isActive ? 'ring-2 ring-indigo-400' : ''
+                        }`}
+                      >
+                        {idx + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
-          <div className="w-full sm:w-36 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+          <button
+            type="button"
+            disabled={!nextQuestion}
+            onClick={() => nextQuestion && handleSelectQ(nextQuestion)}
+            title="Siguiente pregunta"
+            className="w-7 h-7 rounded-md flex items-center justify-center bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 disabled:opacity-35 transition cursor-pointer"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+
+          <span className="hidden sm:inline text-[11px] font-mono tabular-nums text-emerald-400 ml-1.5">
+            {correctCount}✓ · {progressPct}%
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden sm:block w-20 h-1.5 rounded-full bg-slate-800 overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-300"
+              className="h-full bg-emerald-400 transition-all duration-300"
               style={{ width: `${progressPct}%` }}
             />
           </div>
-        </div>
-
-        {/* Interactive Numbered Navigator Strip */}
-        <div className="flex items-center gap-1 flex-wrap max-w-full">
-          {questions.map((q, idx) => {
-            const attempt = quizAttempts[q.id];
-            const isAttempted = Boolean(attempt || q.attempted);
-            const isCorrect = attempt ? attempt.isCorrect : q.lastCorrect;
-            const isActive = q.id === activeQuestion.id;
-
-            let dotClass =
-              'bg-slate-900 text-slate-300 border-slate-700/80 hover:border-slate-500 hover:bg-slate-800';
-            if (isAttempted && isCorrect) {
-              dotClass =
-                'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 hover:bg-emerald-500/30';
-            } else if (isAttempted && isCorrect === false) {
-              dotClass =
-                'bg-rose-500/20 text-rose-300 border-rose-500/50 hover:bg-rose-500/30';
-            }
-
-            return (
-              <button
-                key={q.id}
-                type="button"
-                onClick={() => handleSelectQ(q)}
-                title={`#${idx + 1} (${q.difficulty})${isAttempted ? (isCorrect ? ' — Correcta' : ' — Incorrecta') : ''}`}
-                className={`w-6 h-6 rounded-md text-[10px] font-mono font-bold tabular-nums border transition cursor-pointer flex items-center justify-center ${dotClass} ${
-                  isActive
-                    ? 'ring-2 ring-indigo-400 ring-offset-1 ring-offset-slate-900 scale-105'
-                    : ''
-                }`}
-              >
-                {idx + 1}
-              </button>
-            );
-          })}
+          <span
+            className={`text-[10px] px-2 py-0.5 rounded border font-semibold ${getDifficultyBadgeClass(
+              activeQuestion.difficulty
+            )}`}
+          >
+            {activeQuestion.difficulty}
+          </span>
         </div>
       </div>
 
       {/* Main Scrollable Quiz Card */}
-      <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 sm:py-6 select-text">
-        <div className="max-w-3xl mx-auto space-y-5">
-          {/* Question Metadata Badges */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`text-xs px-2.5 py-0.5 rounded-md border font-semibold ${getDifficultyBadgeClass(
-                activeQuestion.difficulty
-              )}`}
-            >
-              {activeQuestion.difficulty}
-            </span>
-            <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-md bg-slate-900 text-slate-200 border border-slate-800">
-              {isMulti ? 'Multi-Select (varias respuestas)' : 'Single-Choice (1 respuesta)'}
-            </span>
-            <span className="text-[11px] font-mono text-slate-400 bg-slate-900/70 px-2 py-0.5 rounded border border-slate-800/80">
-              ID: {activeQuestion.id}
-            </span>
-
-            {Array.isArray(activeQuestion.certTracks) &&
-              activeQuestion.certTracks.map((trackId) => (
-                <span
-                  key={trackId}
-                  className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-950/60 text-indigo-300 border border-indigo-800/60"
-                >
-                  {TRACK_LABEL_MAP[trackId] || trackId}
+      <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 select-text">
+        <div className="max-w-3xl mx-auto space-y-4">
+          {/* Minimal Inline Type Hint */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono text-slate-400">
+            <span>{isMulti ? 'Multi-Select' : 'Single-Choice'}</span>
+            <span className="text-slate-700">·</span>
+            <span>{activeQuestion.id}</span>
+            {Array.isArray(activeQuestion.tags) && activeQuestion.tags.length > 0 && (
+              <>
+                <span className="text-slate-700">·</span>
+                <span className="inline-flex items-center gap-1 text-slate-500">
+                  <Tag className="w-2.5 h-2.5" />
+                  {activeQuestion.tags.slice(0, 3).join(', ')}
                 </span>
-              ))}
-
-            {Array.isArray(activeQuestion.tags) &&
-              activeQuestion.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800"
-                >
-                  <Tag className="w-2.5 h-2.5 text-slate-400" />
-                  {tag}
+              </>
+            )}
+            {Array.isArray(activeQuestion.certTracks) && activeQuestion.certTracks.length > 0 && (
+              <>
+                <span className="text-slate-700">·</span>
+                <span className="text-slate-500">
+                  {activeQuestion.certTracks.map((t) => TRACK_LABEL_MAP[t] || t).join(', ')}
                 </span>
-              ))}
+              </>
+            )}
           </div>
 
           {/* Elevated Scenario Card */}

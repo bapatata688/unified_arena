@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookMarked, BookOpen, Code2, FileCode2, HelpCircle, Lock, ShieldCheck } from 'lucide-react';
+import { BookMarked, BookOpen, Code2, FileCode2, HelpCircle } from 'lucide-react';
 import CodeEditor from './components/CodeEditor.jsx';
 import ConsoleOutput from './components/ConsoleOutput.jsx';
 import Navbar from './components/Navbar.jsx';
@@ -832,8 +832,6 @@ export default function App() {
   const arenaMeta = ARENA_MAP[activeArena] || ARENA_MAP.sql;
   const isQuizArena = arenaMeta.kind === 'quiz';
   const dialectLabel = getSqlDialectLabel(sqlDialect);
-  const effectiveFullTitle =
-    activeArena === 'sql' ? `SQL Arena (${dialectLabel})` : arenaMeta.fullTitle;
 
   const isSolved = Boolean(
     currentProblem && telemetrySummary?.solvedProblems?.includes(currentProblem.id)
@@ -873,38 +871,6 @@ export default function App() {
         onClearOwnerKey={handleClearOwnerKey}
       />
 
-      {/* Non-intrusive Visitor / Owner Mode Banner when write-protected */}
-      {writeProtected && (
-        <div
-          className={`px-4 py-1 text-[11px] font-mono flex items-center justify-between border-b shrink-0 ${
-            ownerUnlocked
-              ? 'bg-emerald-950/30 border-emerald-900/50 text-emerald-300'
-              : 'bg-amber-950/30 border-amber-900/50 text-amber-200'
-          }`}
-        >
-          <span className="flex items-center gap-1.5">
-            {ownerUnlocked ? (
-              <>
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                <span>
-                  Owner Mode ({sqlDialect === 'postgres' ? 'Neon Sync Active' : 'Local Sync Active'})
-                </span>
-              </>
-            ) : (
-              <>
-                <Lock className="w-3.5 h-3.5 text-amber-400" />
-                <span>
-                  Visitor Practice Mode (read-only portfolio) — Puedes ejecutar código y quizzes libremente; desbloquea Owner Key para persistir en Neon DB.
-                </span>
-              </>
-            )}
-          </span>
-          <span className="hidden sm:inline text-slate-400">
-            DB: {dialectLabel}
-          </span>
-        </div>
-      )}
-
       {topView === 'roadmap' ? (
         <RoadmapView
           telemetrySummary={telemetrySummary}
@@ -920,7 +886,7 @@ export default function App() {
       ) : (
         <>
           {/* Mobile / Tablet (< lg) Ergonomic Pane Switcher */}
-          <div className="lg:hidden px-3 py-1.5 bg-slate-900/95 border-b border-slate-800 flex items-center gap-1.5 shrink-0">
+          <div className="lg:hidden px-3 h-9 bg-slate-900/95 border-b border-slate-800 flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setMobilePane('primary')}
@@ -980,14 +946,11 @@ export default function App() {
                   mobilePane === 'primary' ? 'flex' : 'hidden'
                 } lg:flex w-full lg:w-1/2 flex-1 lg:flex-none lg:h-full min-h-0 flex-col lg:border-r border-slate-800 bg-slate-900/30`}
               >
-                <div className="h-10 px-4 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between select-none shrink-0">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
-                    <BookOpen className="w-3.5 h-3.5 text-teal-400" />
-                    <span>Study Guide ({currentTopic?.title || arenaMeta.label})</span>
+                <div className="h-9 px-3.5 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between select-none shrink-0">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200 truncate">
+                    <BookOpen className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                    <span className="truncate">{currentTopic?.title || arenaMeta.label}</span>
                   </div>
-                  <span className="hidden sm:inline text-[11px] font-mono text-slate-500">
-                    {effectiveFullTitle}
-                  </span>
                 </div>
                 <div className="flex-1 min-h-0 overflow-hidden select-text">
                   <StudyGuide topic={currentTopic} />
@@ -1021,14 +984,14 @@ export default function App() {
                 } lg:flex w-full lg:w-1/2 flex-1 lg:flex-none lg:h-full min-h-0 flex-col lg:border-r border-slate-800 bg-slate-900/30`}
               >
                 {/* Workspace Tabs */}
-                <div className="h-10 px-4 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between select-none shrink-0">
+                <div className="h-9 px-3 bg-slate-900/80 border-b border-slate-800 flex items-center select-none shrink-0">
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => setLeftTab('problem')}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
                         leftTab === 'problem'
-                          ? 'bg-slate-800 text-slate-100 shadow'
+                          ? 'bg-slate-800 text-slate-100'
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
@@ -1039,35 +1002,31 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setLeftTab('guide')}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
                         leftTab === 'guide'
-                          ? 'bg-slate-800 text-slate-100 shadow'
+                          ? 'bg-slate-800 text-slate-100'
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
                       <BookOpen className="w-3.5 h-3.5 text-teal-400" />
-                      <span>Study Guide</span>
+                      <span>Guide</span>
                     </button>
 
                     {activeArena === 'dsa' && (
                       <button
                         type="button"
                         onClick={() => setLeftTab('notebooks')}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
                           leftTab === 'notebooks'
-                            ? 'bg-emerald-950/80 text-emerald-200 border border-emerald-700/60 shadow'
+                            ? 'bg-slate-800 text-emerald-300'
                             : 'text-slate-400 hover:text-emerald-300'
                         }`}
                       >
                         <BookMarked className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Blind 75 Notebooks</span>
+                        <span>Notebooks</span>
                       </button>
                     )}
                   </div>
-
-                  <span className="hidden sm:inline text-[11px] font-mono text-slate-500">
-                    {effectiveFullTitle}
-                  </span>
                 </div>
 
                 {/* Tab Content */}
@@ -1113,6 +1072,7 @@ export default function App() {
                     language={arenaMeta.language}
                     filename={arenaMeta.filename}
                     arenaLabel={arenaMeta.label}
+                    runtimeLabel={activeArena === 'sql' ? dialectLabel : 'Python 3.12'}
                     onChange={handleCodeChange}
                     onReset={handleReset}
                     onRun={handleRun}

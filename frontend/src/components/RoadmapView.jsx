@@ -14,11 +14,9 @@ import {
   Cloud,
   Cpu,
   Database,
-  Download,
   ExternalLink,
   Flame,
   GitBranch,
-  Lock,
   Milestone,
   Network,
   Play,
@@ -26,12 +24,10 @@ import {
   Save,
   Search,
   Server,
-  ShieldCheck,
   Sparkles,
   Square,
   Table2,
   Target,
-  TrendingUp,
   Video,
   XCircle,
 } from 'lucide-react';
@@ -388,6 +384,10 @@ export default function RoadmapView({
   const [sessionNotes, setSessionNotes] = useState('');
   const [savingSession, setSavingSession] = useState(false);
   const [sessionBanner, setSessionBanner] = useState(null);
+  const [openVideosByModule, setOpenVideosByModule] = useState({});
+  const [openMilestoneEvidence, setOpenMilestoneEvidence] = useState({});
+  const [openRoutineMeta, setOpenRoutineMeta] = useState(false);
+  const [openGaps, setOpenGaps] = useState({});
 
   const loadAllData = useCallback(async () => {
     setLoading(true);
@@ -1019,103 +1019,63 @@ export default function RoadmapView({
     }
   };
 
-  const isVisitor = writeProtected && !ownerUnlocked;
   const activeArenaId = activePhase?.arena || activePhase?.arenaId || activeRoadmapArena;
   const activeArenaMeta = ARENA_MAP[activeArenaId] || ARENA_MAP.sql;
   const isActiveQuizArena = activeArenaMeta.kind === 'quiz';
   const activePhaseProgress = activePhase
     ? computePhaseProgress(activePhase, telemetrySummary, progressState, quizAttempts)
     : { completedCount: 0, targetCount: 0, pct: 0 };
+  void writeProtected;
+  void ownerUnlocked;
+  void onOpenTelemetry;
+  void onExportBitacora;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-slate-950 overflow-hidden select-text">
-      {/* Integrated Sub-navigation Header */}
-      <div className="px-4 sm:px-6 py-2.5 bg-slate-900/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSubTab('roadmap')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-              subTab === 'roadmap'
-                ? 'bg-indigo-600/25 text-indigo-100 border-indigo-500/60 shadow-sm'
-                : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200 hover:border-slate-700'
-            }`}
-          >
-            <GitBranch className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Skill Roadmap (6 Arenas)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSubTab('milestones')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-              subTab === 'milestones'
-                ? 'bg-sky-600/25 text-sky-100 border-sky-500/60 shadow-sm'
-                : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200 hover:border-slate-700'
-            }`}
-          >
-            <Milestone className="w-3.5 h-3.5 text-sky-400" />
-            <span>Milestones &amp; Capstones (17)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSubTab('routine')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-              subTab === 'routine'
-                ? 'bg-emerald-600/25 text-emerald-100 border-emerald-500/60 shadow-sm'
-                : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200 hover:border-slate-700'
-            }`}
-          >
-            <Calendar className="w-3.5 h-3.5 text-emerald-400" />
-            <span>2027 Routine &amp; Tracker</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSubTab('gaps')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-              subTab === 'gaps'
-                ? 'bg-amber-600/25 text-amber-100 border-amber-500/60 shadow-sm'
-                : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200 hover:border-slate-700'
-            }`}
-          >
-            <Target className="w-3.5 h-3.5 text-amber-400" />
-            <span>Gap Analysis (2027 Audit)</span>
-          </button>
+      {/* Slim h-10 Integrated Sub-navigation Header */}
+      <div className="h-10 px-4 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0 overflow-x-auto">
+        <div className="flex items-center gap-1 shrink-0">
+          {[
+            { id: 'roadmap', label: 'Skill Tree', Icon: GitBranch, color: 'text-indigo-400' },
+            { id: 'milestones', label: 'Milestones', Icon: Milestone, color: 'text-sky-400' },
+            { id: 'routine', label: 'Routine', Icon: Calendar, color: 'text-emerald-400' },
+            { id: 'gaps', label: 'Gaps', Icon: Target, color: 'text-amber-400' },
+          ].map(({ id, label, Icon, color }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setSubTab(id)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                subTab === id
+                  ? 'bg-slate-800 text-slate-100'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Icon className={`w-3.5 h-3.5 ${color}`} />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
 
-        <div className="flex items-center gap-2">
-          {isVisitor ? (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-lg bg-amber-950/50 border border-amber-700/50 text-amber-300">
-              <Lock className="w-3 h-3" />
-              <span className="hidden sm:inline">Visitor Mode (read-only)</span>
-              <span className="sm:hidden">Visitor</span>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono tabular-nums text-slate-300">
+            <span className="text-emerald-400 font-semibold">
+              {globalTotals.totalSolved}/{globalTotals.totalAll}
             </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-950/50 border border-emerald-700/50 text-emerald-300">
-              <ShieldCheck className="w-3 h-3" />
-              <span className="hidden sm:inline">Owner Sync Active</span>
-              <span className="sm:hidden">Owner</span>
-            </span>
-          )}
-
-          {onExportBitacora && (
-            <button
-              type="button"
-              onClick={onExportBitacora}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5 text-teal-400" />
-              <span>Bitácora .md</span>
-            </button>
-          )}
+            <div className="w-20 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div
+                className="h-full bg-emerald-400 transition-all duration-300"
+                style={{ width: `${globalTotals.pct}%` }}
+              />
+            </div>
+            <span className="text-slate-400">{globalTotals.pct}%</span>
+          </div>
 
           <button
             type="button"
             onClick={loadAllData}
             disabled={loading}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer"
+            className="w-7 h-7 rounded-md inline-flex items-center justify-center bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800 transition cursor-pointer"
             title="Recargar datos"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -1124,225 +1084,102 @@ export default function RoadmapView({
       </div>
 
       {/* Main Scrollable Content */}
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 sm:py-6">
-        <div className="max-w-6xl mx-auto space-y-6">
+      <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-3.5">
+        <div className="max-w-6xl mx-auto space-y-4">
           {loadError && (
-            <div className="rounded-xl bg-rose-950/40 border border-rose-700/60 p-3 text-xs text-rose-200 font-mono">
+            <div className="rounded-lg bg-rose-950/40 border border-rose-700/60 px-3 py-2 text-xs text-rose-200 font-mono">
               {loadError}
-            </div>
-          )}
-
-          {/* Global 0-to-All Progression Hero Strip (shown on Skill Roadmap & Milestones tabs) */}
-          {(subTab === 'roadmap' || subTab === 'milestones') && (
-            <div className="rounded-2xl border border-indigo-500/30 bg-gradient-to-br from-slate-900 via-slate-900/95 to-indigo-950/40 p-5 shadow-xl shadow-black/30 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-[11px] font-mono text-indigo-300 uppercase tracking-wider">
-                    <TrendingUp className="w-3.5 h-3.5" />
-                    <span>Ruta Pedagógica 0-to-All • Staff Data Engineer &amp; SWE</span>
-                  </div>
-                  <h1 className="text-lg sm:text-xl font-extrabold text-slate-100 tracking-tight">
-                    Árbol de Habilidades, Módulos Ordenados y Certificaciones 2027
-                  </h1>
-                  <p className="text-xs text-slate-400 max-w-2xl">
-                    Sigue el grafo de prerrequisitos desde fundamentos hasta maestría. Cada módulo incluye resumen conceptual, videos curados y lanzamiento directo al problema o escenario exacto.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-800 text-right tabular-nums">
-                    <div className="text-[10px] text-slate-400 uppercase font-mono">Coding</div>
-                    <div className="text-sm font-bold font-mono text-indigo-300">
-                      {globalTotals.codingSolved}/{globalTotals.codingTotal}
-                    </div>
-                  </div>
-                  <div className="px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-800 text-right tabular-nums">
-                    <div className="text-[10px] text-slate-400 uppercase font-mono">Quizzes</div>
-                    <div className="text-sm font-bold font-mono text-cyan-300">
-                      {globalTotals.quizSolved}/{globalTotals.quizTotal}
-                    </div>
-                  </div>
-                  <div className="px-3.5 py-2 rounded-xl bg-slate-950/90 border border-emerald-500/30 text-right tabular-nums">
-                    <div className="text-[10px] text-emerald-300/80 uppercase font-mono">Total 0-to-All</div>
-                    <div className="text-sm font-bold font-mono text-emerald-400">
-                      {globalTotals.totalSolved}/{globalTotals.totalAll} ({globalTotals.pct}%)
-                    </div>
-                  </div>
-
-                  {onOpenTelemetry && (
-                    <button
-                      type="button"
-                      onClick={onOpenTelemetry}
-                      className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/40 transition cursor-pointer"
-                    >
-                      Telemetría
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="h-2 rounded-full bg-slate-950 border border-slate-800/90 overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-400 transition-all duration-300"
-                  style={{ width: `${globalTotals.pct}%` }}
-                />
-              </div>
             </div>
           )}
 
           {/* TAB 1: NeetCode-Style Skill Roadmap (6 Arenas) */}
           {subTab === 'roadmap' && (
-            <div className="space-y-6">
-              {/* 6-Arena Switcher Pills */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                {ARENAS.map((arena) => {
-                  const Icon = ARENA_ICONS[arena.id] || Database;
-                  const phaseMatch = phases.find((p) => (p.arena || p.arenaId) === arena.id);
-                  const prog = phaseMatch
-                    ? computePhaseProgress(phaseMatch, telemetrySummary, progressState, quizAttempts)
-                    : { completedCount: 0, targetCount: 0, pct: 0 };
-                  const moduleCount = Array.isArray(phaseMatch?.modules)
-                    ? phaseMatch.modules.length
-                    : arena.id === 'sql' || arena.id === 'dsa'
-                      ? 12
-                      : 8;
-                  const isActive = activeRoadmapArena === arena.id;
+            <div className="space-y-4">
+              {/* Single-Row Slim 6-Arena Pill Strip + Continue Action */}
+              <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-800/70">
+                <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 py-0.5">
+                  {ARENAS.map((arena) => {
+                    const Icon = ARENA_ICONS[arena.id] || Database;
+                    const phaseMatch = phases.find((p) => (p.arena || p.arenaId) === arena.id);
+                    const prog = phaseMatch
+                      ? computePhaseProgress(phaseMatch, telemetrySummary, progressState, quizAttempts)
+                      : { completedCount: 0, targetCount: 0, pct: 0 };
+                    const isActive = activeRoadmapArena === arena.id;
 
-                  return (
-                    <button
-                      key={arena.id}
-                      type="button"
-                      onClick={() => setActiveRoadmapArena(arena.id)}
-                      className={`text-left rounded-xl border p-3 transition cursor-pointer flex flex-col justify-between gap-2 ${
-                        isActive
-                          ? 'bg-slate-900 border-indigo-500/70 ring-1 ring-indigo-500/30 shadow-lg shadow-indigo-950/30'
-                          : 'bg-slate-900/50 border-slate-800 hover:border-slate-700 hover:bg-slate-900/80'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <Icon
-                            className={`w-4 h-4 shrink-0 ${
-                              isActive ? 'text-indigo-400' : 'text-slate-400'
-                            }`}
-                          />
-                          <span className="text-xs font-bold text-slate-100 truncate">
-                            {arena.label}
-                          </span>
-                        </div>
-                        <span className="text-[10px] font-mono text-slate-400 shrink-0">
-                          {moduleCount}m
-                        </span>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
-                          <span className={isActive ? 'text-emerald-300 font-semibold' : 'text-slate-400'}>
-                            {prog.completedCount}/{prog.targetCount}
-                          </span>
-                          <span className="text-slate-500">{prog.pct}%</span>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-slate-950 overflow-hidden border border-slate-800/80">
-                          <div
-                            className={`h-full transition-all ${
-                              prog.pct >= 100
-                                ? 'bg-emerald-400'
-                                : isActive
-                                  ? 'bg-gradient-to-r from-indigo-500 to-sky-400'
-                                  : 'bg-slate-600'
-                            }`}
-                            style={{ width: `${prog.pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Active Arena Banner + NeetCode-Style Skill-Tree Graph */}
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-800/90 bg-slate-900/90 flex flex-wrap items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`text-[11px] font-mono px-2 py-0.5 rounded border font-semibold ${activeArenaMeta.badgeClass}`}
+                    return (
+                      <button
+                        key={arena.id}
+                        type="button"
+                        onClick={() => setActiveRoadmapArena(arena.id)}
+                        className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition cursor-pointer shrink-0 ${
+                          isActive
+                            ? 'bg-indigo-600/20 border-indigo-500/60 text-indigo-100'
+                            : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                        }`}
                       >
-                        {activeArenaMeta.label}
-                      </span>
-                      <h2 className="text-base font-bold text-slate-100">
-                        {activePhase?.title || activeArenaMeta.fullTitle}
-                      </h2>
-                    </div>
-                    {activePhase?.description && (
-                      <p className="text-xs text-slate-400">{activePhase.description}</p>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <div className="text-right font-mono tabular-nums">
-                      <div className="text-xs font-bold text-emerald-400">
-                        {activePhaseProgress.completedCount}/{activePhaseProgress.targetCount} ({activePhaseProgress.pct}%)
-                      </div>
-                      <div className="text-[10px] text-slate-500">
-                        {enrichedModules.length} módulos ordenados
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const firstMod =
-                          enrichedModules.find((m) => m.state !== 'completed') || enrichedModules[0];
-                        const firstItem =
-                          firstMod?.items?.find((it) => !it.isCompleted) || firstMod?.items?.[0];
-                        launchItem({
-                          arena: activeArenaId,
-                          topicId: firstMod?.topicId,
-                          itemId: firstItem?.id,
-                          kind: firstItem?.kind || (isActiveQuizArena ? 'quiz' : 'problem'),
-                          initialLeftTab: isActiveQuizArena ? null : 'problem',
-                        });
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/40 transition cursor-pointer"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                      <span>Continuar Ruta</span>
-                    </button>
-                  </div>
+                        <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-300' : 'text-slate-500'}`} />
+                        <span>{arena.shortLabel || arena.label}</span>
+                        <span className={`font-mono text-[10px] tabular-nums ${prog.completedCount > 0 ? 'text-emerald-400' : 'text-slate-500'}`}>
+                          {prog.completedCount}/{prog.targetCount}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {/* Legend + Interactive Hint */}
-                <div className="px-5 py-2.5 bg-slate-950/60 border-b border-slate-800/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-                  <div className="flex flex-wrap items-center gap-4">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-                      <span>Completado</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-indigo-400" />
-                      <span>En Progreso</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-slate-500" />
-                      <span>Disponible (sin bloqueo)</span>
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-mono text-slate-400">
-                    Hover: resalta cadena de prerrequisitos · Clic: enfoca el módulo abajo
+                <button
+                  type="button"
+                  onClick={() => {
+                    const firstMod =
+                      enrichedModules.find((m) => m.state !== 'completed') || enrichedModules[0];
+                    const firstItem =
+                      firstMod?.items?.find((it) => !it.isCompleted) || firstMod?.items?.[0];
+                    launchItem({
+                      arena: activeArenaId,
+                      topicId: firstMod?.topicId,
+                      itemId: firstItem?.id,
+                      kind: firstItem?.kind || (isActiveQuizArena ? 'quiz' : 'problem'),
+                      initialLeftTab: isActiveQuizArena ? null : 'problem',
+                    });
+                  }}
+                  className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer shrink-0"
+                >
+                  <Play className="w-3 h-3 fill-current" />
+                  <span className="hidden sm:inline">Continue</span>
+                </button>
+              </div>
+
+              {/* Compact NeetCode-Style Skill-Tree Graph with Floating Corner Legend */}
+              <div className="relative rounded-xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+                <div className="hidden sm:flex items-center gap-3 absolute top-2.5 right-3 z-20 px-2.5 py-1 rounded-md bg-slate-950/85 border border-slate-800/90 text-[10px] font-mono text-slate-400 backdrop-blur-sm">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                    Done
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-indigo-400" />
+                    Active
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2 h-2 rounded-full bg-slate-600" />
+                    Open
+                  </span>
+                  <span className="text-slate-600">|</span>
+                  <span className="text-slate-300 tabular-nums">
+                    {activePhaseProgress.completedCount}/{activePhaseProgress.targetCount} ({activePhaseProgress.pct}%)
                   </span>
                 </div>
 
                 {/* Interactive Layered SVG + CSS DAG Skill Tree */}
-                <div className="overflow-x-auto bg-[radial-gradient(ellipse_at_top,_rgba(99,102,241,0.08),_transparent_65%)]">
+                <div className="overflow-x-auto bg-[radial-gradient(ellipse_at_top,_rgba(99,102,241,0.06),_transparent_65%)]">
                   {tiers.length === 0 ? (
-                    <div className="py-12 text-center text-xs text-slate-500 font-mono">
+                    <div className="py-10 text-center text-xs text-slate-500 font-mono">
                       Cargando grafo de progresión para {activeArenaMeta.label}...
                     </div>
                   ) : (
                     <div
                       ref={graphContainerRef}
-                      className="relative min-w-[680px] px-6 py-7 space-y-10"
+                      className="relative min-w-[680px] px-5 py-6 space-y-8"
                     >
                       {/* SVG Connector Layer */}
                       <svg
@@ -1531,10 +1368,10 @@ export default function RoadmapView({
                 </div>
               </div>
 
-              {/* Module-by-Module & Problem-by-Problem / Topic-by-Topic Breakdown */}
-              <div className="space-y-4">
-                <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
+              {/* Module-by-Module & Problem-by-Problem Breakdown (Compact Accordion) */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 py-1">
+                  <div className="flex items-center gap-1">
                     {[
                       { id: 'all', label: `Todos (${enrichedModules.length})` },
                       {
@@ -1543,17 +1380,17 @@ export default function RoadmapView({
                       },
                       {
                         id: 'completed',
-                        label: `Completados (${enrichedModules.filter((m) => m.state === 'completed').length})`,
+                        label: `Hechos (${enrichedModules.filter((m) => m.state === 'completed').length})`,
                       },
                     ].map((f) => (
                       <button
                         key={f.id}
                         type="button"
                         onClick={() => setModuleFilter(f.id)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
                           moduleFilter === f.id
-                            ? 'bg-indigo-600/25 text-indigo-100 border-indigo-500/50'
-                            : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                            ? 'bg-slate-800 text-slate-100'
+                            : 'text-slate-400 hover:text-slate-200'
                         }`}
                       >
                         {f.label}
@@ -1561,44 +1398,45 @@ export default function RoadmapView({
                     ))}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
-                    <div className="relative flex-1 sm:w-64">
-                      <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <div className="flex items-center gap-1.5 flex-1 sm:flex-initial justify-end">
+                    <div className="relative flex-1 sm:w-56">
+                      <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
                         value={moduleSearch}
                         onChange={(e) => setModuleSearch(e.target.value)}
-                        placeholder="Filtrar módulo, problema o resumen..."
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                        placeholder="Filtrar módulo..."
+                        className="w-full h-7 bg-slate-900 border border-slate-800 rounded-md pl-8 pr-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
                       />
                     </div>
 
                     <button
                       type="button"
                       onClick={handleExpandAll}
-                      className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+                      className="h-7 px-2 rounded-md text-[11px] font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition cursor-pointer"
                     >
-                      Expandir Todo
+                      Expandir
                     </button>
                     <button
                       type="button"
                       onClick={handleCollapseAll}
-                      className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+                      className="h-7 px-2 rounded-md text-[11px] font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition cursor-pointer"
                     >
-                      Colapsar Todo
+                      Colapsar
                     </button>
                   </div>
                 </div>
 
                 {filteredModules.length === 0 ? (
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-8 text-center text-xs text-slate-400">
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-6 text-center text-xs text-slate-400">
                     No hay módulos que coincidan con el filtro actual.
                   </div>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/40 divide-y divide-slate-800/80 overflow-hidden">
                     {filteredModules.map((mod) => {
                       const isExpanded = Boolean(expandedModules[mod.topicId]);
                       const isSelected = selectedModuleId === mod.topicId;
+                      const showVideos = Boolean(openVideosByModule[mod.topicId]);
                       const firstItem =
                         mod.items?.find((it) => !it.isCompleted) || mod.items?.[0];
                       const videos = Array.isArray(mod.youtubeVideos) ? mod.youtubeVideos : [];
@@ -1609,17 +1447,104 @@ export default function RoadmapView({
                           ref={(el) => {
                             if (el) moduleCardRefs.current[mod.topicId] = el;
                           }}
-                          className={`rounded-2xl border transition overflow-hidden ${
-                            isSelected
-                              ? 'border-indigo-500/70 bg-slate-900/85 ring-1 ring-indigo-500/30'
-                              : mod.state === 'completed'
-                                ? 'border-emerald-500/35 bg-slate-900/60'
-                                : 'border-slate-800 bg-slate-900/60'
+                          className={`transition ${
+                            isSelected ? 'bg-indigo-950/20' : ''
                           }`}
                         >
-                          {/* Module Header */}
-                          <div className="p-4 sm:p-5 space-y-3">
-                            <div className="flex flex-wrap items-start justify-between gap-3">
+                          {/* Compact Single-Row Module Header */}
+                          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-slate-900/60 transition">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedModules((prev) => ({
+                                  ...prev,
+                                  [mod.topicId]: !prev[mod.topicId],
+                                }))
+                              }
+                              className="flex items-center gap-2.5 text-left flex-1 min-w-0 cursor-pointer group"
+                            >
+                              <span
+                                className={`w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-mono font-bold border shrink-0 tabular-nums ${
+                                  mod.state === 'completed'
+                                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                    : mod.state === 'in_progress'
+                                      ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-300'
+                                      : 'bg-slate-950 border-slate-800 text-slate-400'
+                                }`}
+                              >
+                                {String(mod.order).padStart(2, '0')}
+                              </span>
+
+                              <div className="min-w-0 flex-1 flex items-center gap-2">
+                                <span className="text-xs sm:text-[13px] font-semibold text-slate-100 group-hover:text-indigo-200 transition truncate">
+                                  {mod.title}
+                                </span>
+                                <span className="hidden lg:inline text-[11px] text-slate-500 truncate flex-1">
+                                  — {mod.summary}
+                                </span>
+                              </div>
+                            </button>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              {videos.length > 0 && (
+                                <span
+                                  className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-rose-300/80"
+                                  title={`${videos.length} videos recomendados`}
+                                >
+                                  <Video className="w-3 h-3" />
+                                  {videos.length}
+                                </span>
+                              )}
+
+                              <span
+                                className={`text-[11px] font-mono tabular-nums ${
+                                  mod.state === 'completed'
+                                    ? 'text-emerald-400 font-semibold'
+                                    : mod.state === 'in_progress'
+                                      ? 'text-indigo-300 font-semibold'
+                                      : 'text-slate-400'
+                                }`}
+                              >
+                                {mod.completedCount}/{mod.totalCount}
+                              </span>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  launchItem({
+                                    arena: activeArenaId,
+                                    topicId: mod.topicId,
+                                    itemId: mod.items?.[0]?.id,
+                                    kind: isActiveQuizArena ? 'quiz' : 'problem',
+                                    initialLeftTab: 'guide',
+                                  })
+                                }
+                                title="Abrir Guía de Estudio"
+                                className="h-6 w-6 rounded flex items-center justify-center text-slate-400 hover:text-teal-300 hover:bg-slate-800 transition cursor-pointer"
+                              >
+                                <BookOpen className="w-3.5 h-3.5" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  launchItem({
+                                    arena: activeArenaId,
+                                    topicId: mod.topicId,
+                                    itemId: firstItem?.id,
+                                    kind:
+                                      firstItem?.kind ||
+                                      (isActiveQuizArena ? 'quiz' : 'problem'),
+                                    initialLeftTab: isActiveQuizArena ? null : 'problem',
+                                  })
+                                }
+                                title="Empezar / Continuar Módulo"
+                                className="h-6 px-2 rounded text-[11px] font-semibold bg-indigo-600/80 hover:bg-indigo-500 text-white inline-flex items-center gap-1 transition cursor-pointer"
+                              >
+                                <Play className="w-2.5 h-2.5 fill-current" />
+                                <span className="hidden sm:inline">Play</span>
+                              </button>
+
                               <button
                                 type="button"
                                 onClick={() =>
@@ -1628,272 +1553,156 @@ export default function RoadmapView({
                                     [mod.topicId]: !prev[mod.topicId],
                                   }))
                                 }
-                                className="flex items-start gap-3 text-left flex-1 min-w-[220px] cursor-pointer group"
+                                className="text-slate-500 hover:text-slate-300 cursor-pointer"
                               >
-                                <span
-                                  className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-mono font-bold border shrink-0 mt-0.5 tabular-nums ${
-                                    mod.state === 'completed'
-                                      ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
-                                      : mod.state === 'in_progress'
-                                        ? 'bg-indigo-500/15 border-indigo-500/50 text-indigo-300'
-                                        : 'bg-slate-950 border-slate-700 text-slate-300'
-                                  }`}
-                                >
-                                  {String(mod.order).padStart(2, '0')}
-                                </span>
-
-                                <div className="space-y-1 min-w-0">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <h3 className="text-sm sm:text-base font-bold text-slate-100 group-hover:text-indigo-200 transition">
-                                      {mod.title}
-                                    </h3>
-                                    <span
-                                      className={`text-[11px] font-mono px-2 py-0.5 rounded-full border tabular-nums ${
-                                        mod.state === 'completed'
-                                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
-                                          : mod.state === 'in_progress'
-                                            ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40'
-                                            : 'bg-slate-950 text-slate-400 border-slate-800'
-                                      }`}
-                                    >
-                                      {mod.completedCount}/{mod.totalCount}
-                                    </span>
-                                    {isExpanded ? (
-                                      <ChevronDown className="w-4 h-4 text-slate-400" />
-                                    ) : (
-                                      <ChevronRight className="w-4 h-4 text-slate-400" />
-                                    )}
-                                  </div>
-
-                                  {/* Concise Module Summary */}
-                                  <p className="text-xs text-slate-300 leading-relaxed">
-                                    {mod.summary}
-                                  </p>
-                                </div>
-                              </button>
-
-                              {/* Module Action Buttons */}
-                              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    launchItem({
-                                      arena: activeArenaId,
-                                      topicId: mod.topicId,
-                                      itemId: mod.items?.[0]?.id,
-                                      kind: isActiveQuizArena ? 'quiz' : 'problem',
-                                      initialLeftTab: 'guide',
-                                    })
-                                  }
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-teal-200 border border-slate-700 transition cursor-pointer"
-                                >
-                                  <BookOpen className="w-3.5 h-3.5 text-teal-400" />
-                                  <span>Guía de Estudio</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    launchItem({
-                                      arena: activeArenaId,
-                                      topicId: mod.topicId,
-                                      itemId: firstItem?.id,
-                                      kind:
-                                        firstItem?.kind ||
-                                        (isActiveQuizArena ? 'quiz' : 'problem'),
-                                      initialLeftTab: isActiveQuizArena ? null : 'problem',
-                                    })
-                                  }
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition cursor-pointer"
-                                >
-                                  <Play className="w-3.5 h-3.5 fill-current" />
-                                  <span>
-                                    {mod.completedCount > 0 && mod.state !== 'completed'
-                                      ? 'Continuar Módulo'
-                                      : 'Empezar Módulo'}
-                                  </span>
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Prerequisites & Progress Bar */}
-                            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {(mod.prerequisites || []).length === 0 ? (
-                                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950/50 text-emerald-300 border border-emerald-800/50">
-                                    Módulo Inicial (Sin prerrequisitos)
-                                  </span>
+                                {isExpanded ? (
+                                  <ChevronDown className="w-4 h-4" />
                                 ) : (
-                                  (mod.prerequisites || []).map((prereqId) => {
-                                    const prereqMod = enrichedModules.find(
-                                      (m) => m.topicId === prereqId
-                                    );
-                                    const prereqDone = prereqMod?.state === 'completed';
-                                    return (
-                                      <button
-                                        key={prereqId}
-                                        type="button"
-                                        onClick={() => handleNodeClick(prereqId)}
-                                        className={`inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded border transition cursor-pointer ${
-                                          prereqDone
-                                            ? 'bg-emerald-950/40 text-emerald-300 border-emerald-700/50'
-                                            : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-sky-500/60'
-                                        }`}
-                                      >
-                                        <span>
-                                          Prereq: {prereqMod ? `${String(prereqMod.order).padStart(2, '0')}. ${prereqMod.title}` : prereqId}
-                                        </span>
-                                      </button>
-                                    );
-                                  })
+                                  <ChevronRight className="w-4 h-4" />
                                 )}
-                              </div>
-
-                              <span className="text-[11px] font-mono text-slate-400 tabular-nums">
-                                {mod.pct}% completado
-                              </span>
-                            </div>
-
-                            <div className="h-1.5 rounded-full bg-slate-950 border border-slate-800/90 overflow-hidden">
-                              <div
-                                className={`h-full transition-all ${
-                                  mod.state === 'completed'
-                                    ? 'bg-emerald-400'
-                                    : 'bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-400'
-                                }`}
-                                style={{ width: `${mod.pct}%` }}
-                              />
+                              </button>
                             </div>
                           </div>
 
-                          {/* Expanded Module Body: YouTube Cards + Ordered Items */}
+                          {/* Expanded Module Body: Summary + Collapsible Videos + Ordered Items */}
                           {isExpanded && (
-                            <div className="border-t border-slate-800/90 bg-slate-950/55 p-4 sm:p-5 space-y-5">
-                              {/* 1-2 Recommended YouTube Video Cards */}
-                              {videos.length > 0 && (
-                                <div className="space-y-2">
-                                  <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-rose-300 font-semibold">
-                                    <Video className="w-3.5 h-3.5" />
-                                    <span>Videos Recomendados para este Módulo</span>
+                            <div className="border-t border-slate-800/70 bg-slate-950/60 px-4 py-3 space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 leading-relaxed">
+                                <p className="flex-1 min-w-[220px]">{mod.summary}</p>
+                                {(mod.prerequisites || []).length > 0 && (
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    {(mod.prerequisites || []).map((prereqId) => {
+                                      const prereqMod = enrichedModules.find(
+                                        (m) => m.topicId === prereqId
+                                      );
+                                      return (
+                                        <button
+                                          key={prereqId}
+                                          type="button"
+                                          onClick={() => handleNodeClick(prereqId)}
+                                          className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800 hover:border-indigo-500/50 transition cursor-pointer"
+                                        >
+                                          ← {prereqMod ? `${String(prereqMod.order).padStart(2, '0')}. ${prereqMod.title}` : prereqId}
+                                        </button>
+                                      );
+                                    })}
                                   </div>
-                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                                    {videos.map((video, vIdx) => (
-                                      <a
-                                        key={video.url || vIdx}
-                                        href={video.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="group rounded-xl border border-slate-800 bg-slate-900/90 hover:border-rose-500/50 hover:bg-slate-900 p-3 transition flex flex-col justify-between gap-2"
-                                      >
-                                        <div className="flex items-start justify-between gap-2">
-                                          <div className="flex items-start gap-2.5 min-w-0">
-                                            <div className="w-7 h-7 rounded-lg bg-rose-500/15 border border-rose-500/35 flex items-center justify-center shrink-0 mt-0.5">
-                                              <Play className="w-3.5 h-3.5 text-rose-400 fill-rose-400" />
-                                            </div>
+                                )}
+                              </div>
+
+                              {/* Collapsible Recommended YouTube Videos */}
+                              {videos.length > 0 && (
+                                <div className="rounded-lg border border-slate-800/80 bg-slate-900/50 overflow-hidden">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setOpenVideosByModule((prev) => ({
+                                        ...prev,
+                                        [mod.topicId]: !prev[mod.topicId],
+                                      }))
+                                    }
+                                    className="w-full px-3 py-1.5 flex items-center justify-between text-[11px] font-mono text-rose-300 hover:bg-slate-900 transition cursor-pointer"
+                                  >
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <Video className="w-3.5 h-3.5" />
+                                      <span>{videos.length} Videos recomendados (resumen por título)</span>
+                                    </span>
+                                    {showVideos ? (
+                                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                                    ) : (
+                                      <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                                    )}
+                                  </button>
+
+                                  {showVideos && (
+                                    <div className="border-t border-slate-800/80 divide-y divide-slate-800/60">
+                                      {videos.map((video, vIdx) => (
+                                        <a
+                                          key={video.url || vIdx}
+                                          href={video.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="block px-3 py-2 hover:bg-slate-900 transition group"
+                                        >
+                                          <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0">
-                                              <div className="text-xs font-bold text-slate-100 group-hover:text-rose-200 transition leading-snug line-clamp-2">
+                                              <div className="text-xs font-semibold text-slate-100 group-hover:text-rose-200 transition truncate">
                                                 {video.title}
                                               </div>
-                                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                                                {video.channel && (
-                                                  <span className="text-[10px] font-mono text-slate-400">
-                                                    {video.channel}
-                                                  </span>
-                                                )}
-                                                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-sky-300 uppercase">
-                                                  {video.lang || 'EN'}
-                                                </span>
+                                              <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                                                {video.channel} · {(video.lang || 'EN').toUpperCase()}
                                               </div>
+                                              {video.summary && (
+                                                <p className="text-[11px] text-slate-400 mt-1 leading-snug">
+                                                  {video.summary}
+                                                </p>
+                                              )}
                                             </div>
+                                            <ExternalLink className="w-3.5 h-3.5 text-slate-500 group-hover:text-rose-300 shrink-0 mt-0.5" />
                                           </div>
-                                          <ExternalLink className="w-3.5 h-3.5 text-slate-500 group-hover:text-rose-300 shrink-0 mt-0.5" />
-                                        </div>
-                                        {video.summary && (
-                                          <p className="text-[11px] text-slate-300 leading-relaxed border-t border-slate-800/80 pt-2">
-                                            {video.summary}
-                                          </p>
-                                        )}
-                                      </a>
-                                    ))}
-                                  </div>
+                                        </a>
+                                      ))}
+                                    </div>
+                                  )}
                                 </div>
                               )}
 
-                              {/* Ordered Problem / Quiz Items List */}
-                              <div className="space-y-2">
-                                <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                                  <span>
-                                    {isActiveQuizArena
-                                      ? `Escenarios de Quiz en Orden (${mod.items.length})`
-                                      : `Problemas en Orden Progresivo (${mod.items.length})`}
-                                  </span>
-                                  <span>Clic para abrir en el workspace</span>
-                                </div>
+                              {/* Compact Ordered Problem / Quiz Rows */}
+                              <div className="divide-y divide-slate-800/60 rounded-lg border border-slate-800/80 bg-slate-900/40 overflow-hidden">
+                                {mod.items.map((item) => (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() =>
+                                      launchItem({
+                                        arena: activeArenaId,
+                                        topicId: mod.topicId,
+                                        itemId: item.id,
+                                        kind:
+                                          item.kind ||
+                                          (isActiveQuizArena ? 'quiz' : 'problem'),
+                                        initialLeftTab: isActiveQuizArena ? null : 'problem',
+                                      })
+                                    }
+                                    className="w-full text-left px-3 py-2 hover:bg-slate-800/50 transition flex items-center justify-between gap-2.5 cursor-pointer group"
+                                  >
+                                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                      {item.isCompleted ? (
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                      ) : item.isWrong ? (
+                                        <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                                      ) : (
+                                        <Circle className="w-3.5 h-3.5 text-slate-600 group-hover:text-indigo-400 shrink-0 transition" />
+                                      )}
 
-                                <div className="divide-y divide-slate-800/80 rounded-xl border border-slate-800 bg-slate-900/70 overflow-hidden">
-                                  {mod.items.map((item) => {
-                                    return (
-                                      <button
-                                        key={item.id}
-                                        type="button"
-                                        onClick={() =>
-                                          launchItem({
-                                            arena: activeArenaId,
-                                            topicId: mod.topicId,
-                                            itemId: item.id,
-                                            kind:
-                                              item.kind ||
-                                              (isActiveQuizArena ? 'quiz' : 'problem'),
-                                            initialLeftTab: isActiveQuizArena ? null : 'problem',
-                                          })
-                                        }
-                                        className="w-full text-left px-3.5 py-3 hover:bg-slate-800/60 transition flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 cursor-pointer group"
-                                      >
-                                        <div className="flex items-start gap-3 min-w-0 flex-1">
-                                          <div className="mt-0.5 shrink-0">
-                                            {item.isCompleted ? (
-                                              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                                            ) : item.isWrong ? (
-                                              <XCircle className="w-4 h-4 text-rose-400" />
-                                            ) : (
-                                              <Circle className="w-4 h-4 text-slate-600 group-hover:text-indigo-400 transition" />
-                                            )}
-                                          </div>
+                                      <span className="text-[11px] font-mono text-slate-500 tabular-nums shrink-0">
+                                        {item.order}.
+                                      </span>
 
-                                          <div className="min-w-0 space-y-0.5 flex-1">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                              <span className="text-[11px] font-mono text-slate-500 tabular-nums">
-                                                #{item.order}
-                                              </span>
-                                              <span className="text-xs sm:text-[13px] font-semibold text-slate-100 group-hover:text-indigo-200 transition">
-                                                {item.title}
-                                              </span>
-                                              <span
-                                                className={`text-[10px] px-1.5 py-0.5 rounded border font-semibold ${getDifficultyBadgeClass(
-                                                  item.difficulty
-                                                )}`}
-                                              >
-                                                {item.difficulty}
-                                              </span>
-                                            </div>
-                                            {item.summary && (
-                                              <p className="text-[11px] text-slate-400 leading-relaxed">
-                                                {item.summary}
-                                              </p>
-                                            )}
-                                          </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-1.5 text-[11px] font-mono text-indigo-300 opacity-85 group-hover:opacity-100 shrink-0 pl-7 sm:pl-0">
-                                          <span>
-                                            {isActiveQuizArena ? 'Responder' : 'Resolver'}
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                          <span className="text-xs font-medium text-slate-100 group-hover:text-indigo-200 transition truncate">
+                                            {item.title}
                                           </span>
-                                          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                                          <span
+                                            className={`text-[10px] px-1.5 py-0.5 rounded border font-semibold shrink-0 ${getDifficultyBadgeClass(
+                                              item.difficulty
+                                            )}`}
+                                          >
+                                            {item.difficulty}
+                                          </span>
                                         </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
+                                        {item.summary && (
+                                          <p className="text-[11px] text-slate-500 line-clamp-1">
+                                            {item.summary}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-indigo-300 group-hover:translate-x-0.5 transition shrink-0" />
+                                  </button>
+                                ))}
                               </div>
                             </div>
                           )}
@@ -1984,7 +1793,7 @@ export default function RoadmapView({
                       </div>
 
                       {phaseMilestones.length > 0 && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+                        <div className="divide-y divide-slate-800/70 rounded-lg border border-slate-800/80 bg-slate-950/60 overflow-hidden">
                           {phaseMilestones.map((m) => {
                             const mId = m.id || m.milestoneId;
                             const status =
@@ -1998,81 +1807,96 @@ export default function RoadmapView({
                                 ? milestoneNotes[mId]
                                 : m.evidenceNote || '';
                             const isCompleted = status === 'completed';
+                            const showEvidence =
+                              Boolean(openMilestoneEvidence[mId]) || Boolean(noteVal);
 
                             return (
                               <div
                                 key={mId}
-                                className={`rounded-lg border p-3 space-y-2 ${
-                                  isCompleted
-                                    ? 'border-emerald-500/40 bg-emerald-950/20'
-                                    : 'border-slate-800 bg-slate-950/80'
+                                className={`px-3 py-2 space-y-2 ${
+                                  isCompleted ? 'bg-emerald-950/15' : ''
                                 }`}
                               >
-                                <div className="flex items-start justify-between gap-2">
-                                  <div className="flex items-start gap-2 min-w-0">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 min-w-0">
                                     {m.type === 'capstone' ? (
-                                      <Sparkles className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+                                      <Sparkles className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                                     ) : (
-                                      <Award className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                                      <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                                     )}
-                                    <div className="min-w-0">
-                                      <div className="text-xs font-semibold text-slate-200 leading-snug">
+                                    <div className="min-w-0 truncate">
+                                      <span className="text-xs font-medium text-slate-200">
                                         {m.title || m.name}
-                                      </div>
-                                      <div className="text-[10px] font-mono text-slate-400 mt-0.5">
-                                        {m.type || 'milestone'}
-                                        {m.threshold != null
-                                          ? ` • Meta: ${m.threshold}/${targetCount}`
-                                          : ''}
-                                      </div>
+                                      </span>
+                                      {m.threshold != null && (
+                                        <span className="ml-2 text-[10px] font-mono text-slate-500 tabular-nums">
+                                          {m.threshold}/{targetCount}
+                                        </span>
+                                      )}
                                     </div>
                                   </div>
 
-                                  <select
-                                    aria-label={`Estado de ${m.title || mId}`}
-                                    value={status}
-                                    onChange={(e) => {
-                                      const next = e.target.value;
-                                      setMilestoneOverrides((prev) => ({
-                                        ...prev,
-                                        [mId]: next,
-                                      }));
-                                      handleSaveMilestone(mId, next, noteVal);
-                                    }}
-                                    disabled={savingMilestoneId === mId}
-                                    className="bg-slate-900 border border-slate-700 text-slate-200 text-[11px] rounded px-2 py-1 focus:outline-none focus:border-indigo-500 shrink-0"
-                                  >
-                                    {MILESTONE_STATUS_OPTIONS.map((opt) => (
-                                      <option key={opt.value} value={opt.value}>
-                                        {opt.label}
-                                      </option>
-                                    ))}
-                                  </select>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setOpenMilestoneEvidence((prev) => ({
+                                          ...prev,
+                                          [mId]: !prev[mId],
+                                        }))
+                                      }
+                                      className="text-[10px] font-mono px-1.5 py-0.5 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer"
+                                    >
+                                      {showEvidence ? 'Ocultar' : 'Evidencia'}
+                                    </button>
+                                    <select
+                                      aria-label={`Estado de ${m.title || mId}`}
+                                      value={status}
+                                      onChange={(e) => {
+                                        const next = e.target.value;
+                                        setMilestoneOverrides((prev) => ({
+                                          ...prev,
+                                          [mId]: next,
+                                        }));
+                                        handleSaveMilestone(mId, next, noteVal);
+                                      }}
+                                      disabled={savingMilestoneId === mId}
+                                      className="bg-slate-900 border border-slate-700 text-slate-200 text-[11px] rounded px-2 py-0.5 focus:outline-none focus:border-indigo-500 shrink-0"
+                                    >
+                                      {MILESTONE_STATUS_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                          {opt.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
                                 </div>
 
-                                <div className="flex gap-1.5">
-                                  <input
-                                    type="text"
-                                    value={noteVal}
-                                    onChange={(e) =>
-                                      setMilestoneNotes((prev) => ({
-                                        ...prev,
-                                        [mId]: e.target.value,
-                                      }))
-                                    }
-                                    placeholder="URL de certificado / evidencia / repo..."
-                                    className="flex-1 bg-slate-900 border border-slate-800 rounded px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-indigo-500"
-                                  />
-                                  <button
-                                    type="button"
-                                    disabled={savingMilestoneId === mId}
-                                    onClick={() => handleSaveMilestone(mId, status, noteVal)}
-                                    className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] cursor-pointer shrink-0 flex items-center gap-1"
-                                  >
-                                    <Save className="w-3 h-3 text-teal-400" />
-                                    <span>Guardar</span>
-                                  </button>
-                                </div>
+                                {showEvidence && (
+                                  <div className="flex gap-1.5 pl-5">
+                                    <input
+                                      type="text"
+                                      value={noteVal}
+                                      onChange={(e) =>
+                                        setMilestoneNotes((prev) => ({
+                                          ...prev,
+                                          [mId]: e.target.value,
+                                        }))
+                                      }
+                                      placeholder="URL de certificado / evidencia / repo..."
+                                      className="flex-1 bg-slate-900 border border-slate-800 rounded px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-indigo-500"
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={savingMilestoneId === mId}
+                                      onClick={() => handleSaveMilestone(mId, status, noteVal)}
+                                      className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] cursor-pointer shrink-0 flex items-center gap-1"
+                                    >
+                                      <Save className="w-3 h-3 text-teal-400" />
+                                      <span>Guardar</span>
+                                    </button>
+                                  </div>
+                                )}
                               </div>
                             );
                           })}
@@ -2087,110 +1911,91 @@ export default function RoadmapView({
 
           {/* TAB 3: 2027 Routine & Daily Session Tracker (12-hour AM/PM everywhere) */}
           {subTab === 'routine' && (
-            <div className="space-y-6">
-              {/* Guardrails & Targets Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-slate-400 text-[11px]">Wake-Up L-V</div>
-                  <div className="font-mono font-bold text-slate-100 mt-0.5 tabular-nums">
-                    {formatTime12h(routine?.rules?.weekdayWakeUp || '04:00')}
-                  </div>
+            <div className="space-y-3.5">
+              {/* Compact Single-Line Guardrails Strip */}
+              <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-300">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>Wake <strong className="text-slate-100">{formatTime12h(routine?.rules?.weekdayWakeUp || '04:00')}</strong></span>
+                  <span className="text-slate-700">·</span>
+                  <span>SdM <strong className="text-sky-300">{formatTime12h(routine?.rules?.salvadorDelMundoArrival || '06:00')}</strong></span>
+                  <span className="text-slate-700">·</span>
+                  <span>Cafeína &lt;<strong className="text-amber-300">{formatTime12h(routine?.rules?.caffeineCutoff || '11:30')}</strong></span>
+                  <span className="text-slate-700">·</span>
+                  <span>Sueño <strong className="text-indigo-300">&ge;{routine?.rules?.minSleepHours ?? 7.0}h</strong></span>
+                  <span className="text-slate-700">·</span>
+                  <span><strong className="text-emerald-300">{routine?.rules?.nutritionTargets?.kcal ?? 2145} kcal</strong> · {routine?.rules?.nutritionTargets?.proteinGrams ?? 175}g P</span>
+                  <span className="text-slate-700">·</span>
+                  <span>{routine?.rules?.nutritionTargets?.startWeightLb ?? 180}&rarr;{routine?.rules?.nutritionTargets?.targetWeightLb ?? 164} lb</span>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-slate-400 text-[11px]">Salvador del Mundo</div>
-                  <div className="font-mono font-bold text-sky-300 mt-0.5 tabular-nums">
-                    {formatTime12h(routine?.rules?.salvadorDelMundoArrival || '06:00')}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-slate-400 text-[11px]">Caffeine Cutoff</div>
-                  <div className="font-mono font-bold text-amber-300 mt-0.5 tabular-nums">
-                    {formatTime12h(routine?.rules?.caffeineCutoff || '11:30')}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-slate-400 text-[11px]">Sueño Mínimo</div>
-                  <div className="font-mono font-bold text-indigo-300 mt-0.5 tabular-nums">
-                    &ge; {routine?.rules?.minSleepHours ?? 7.0} hrs
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-slate-400 text-[11px]">Nutrición / Meta</div>
-                  <div className="font-mono font-bold text-emerald-300 mt-0.5 tabular-nums">
-                    {routine?.rules?.nutritionTargets?.kcal ?? 2145} kcal •{' '}
-                    {routine?.rules?.nutritionTargets?.proteinGrams ?? 175}g P
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-slate-400 text-[11px]">Peso / Career-Ops</div>
-                  <div className="font-mono font-bold text-pink-300 mt-0.5 tabular-nums">
-                    {routine?.rules?.nutritionTargets?.startWeightLb ?? 180}&rarr;
-                    {routine?.rules?.nutritionTargets?.targetWeightLb ?? 164} lb • Mes{' '}
-                    {routine?.rules?.jobSearchActivationMonth ?? 4}
-                  </div>
-                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setOpenRoutineMeta((v) => !v)}
+                  className="inline-flex items-center gap-1 text-[11px] font-mono text-amber-300 hover:text-amber-200 transition cursor-pointer shrink-0"
+                >
+                  <AlertTriangle className="w-3 h-3" />
+                  <span>Alertas &amp; Q1–Q4</span>
+                  {openRoutineMeta ? (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  )}
+                </button>
               </div>
 
-              {/* Logistical & Realistic Commute Alerts */}
-              <div className="rounded-xl border border-amber-500/35 bg-amber-950/20 p-4 space-y-2.5">
-                <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>Alertas Logísticas &amp; Tráfico Realista (Tigo On-Site: Lun, Mar, Mié, Vie)</span>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] text-slate-200 leading-relaxed">
-                  <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2.5">
-                    <div className="font-mono font-bold text-sky-300 mb-0.5">
-                      Ida Mañana (Lun/Mar/Mié/Vie)
-                    </div>
-                    Despertar 4:00 AM · Salida Soyapango <strong>4:45 AM</strong> &rarr; Plaza Salvador del Mundo <strong>6:00 AM</strong> (1 h 15 min) · Bus corporativo <strong>6:00 AM – 8:00 AM</strong> (~2 h, desayuno en ruta + repaso).
-                  </div>
-                  <div className="rounded-lg bg-slate-950/75 border border-amber-700/50 p-2.5">
-                    <div className="font-mono font-bold text-amber-300 mb-0.5">
-                      Alerta Miércoles (Culto 7:00 PM)
-                    </div>
-                    Retorno estimado <strong>5:00 PM – 7:00 PM</strong> llega justo al inicio del Culto (<strong>7:00 PM – 8:15 PM</strong>). Ir directo a la iglesia y dejar el miércoles como descanso / Track A corto opcional.
-                  </div>
-                  <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2.5">
-                    <div className="font-mono font-bold text-emerald-300 mb-0.5">
-                      Viernes Continuo (Sin Almuerzo)
-                    </div>
-                    Turno continuo <strong>8:00 AM – 2:00 PM</strong> · Retorno <strong>2:00 PM – 4:00 PM</strong> · Primera comida 4:00 PM – 4:30 PM · Gym Track B 4:30 PM – 5:45 PM · Culto <strong>7:00 PM – 8:15 PM</strong>.
-                  </div>
-                </div>
-              </div>
-
-              {/* Quarterly Phases */}
-              {Array.isArray(routine?.quarterlyPhases) && routine.quarterlyPhases.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {routine.quarterlyPhases.map((qp) => (
-                    <div
-                      key={qp.id}
-                      className={`rounded-xl border p-4 space-y-1.5 ${
-                        qp.careerOpsActive
-                          ? 'border-pink-500/40 bg-pink-950/15'
-                          : 'border-slate-800 bg-slate-900/70'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-100">{qp.months}</span>
-                        <span
-                          className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                            qp.careerOpsActive
-                              ? 'bg-pink-500/20 text-pink-300 border-pink-500/40'
-                              : 'bg-slate-800 text-slate-300 border-slate-700'
-                          }`}
-                        >
-                          {qp.careerOpsActive ? 'Career-Ops ACTIVO' : 'Career-Ops En Pausa'}
-                        </span>
+              {/* Collapsible Logistical Alerts & Quarterly Phases */}
+              {openRoutineMeta && (
+                <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] text-slate-200 leading-relaxed">
+                    <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2.5">
+                      <div className="font-mono font-bold text-sky-300 mb-0.5">
+                        Ida Mañana (Lun/Mar/Mié/Vie)
                       </div>
-                      <p className="text-xs text-slate-300">{formatTextTimes12h(qp.focus)}</p>
-                      {qp.exception && (
-                        <p className="text-[11px] font-mono text-amber-300">
-                          Excepción: {qp.exception}
-                        </p>
-                      )}
+                      Despertar 4:00 AM · Salida Soyapango <strong>4:45 AM</strong> &rarr; Plaza Salvador del Mundo <strong>6:00 AM</strong> (1 h 15 min) · Bus corporativo <strong>6:00 AM – 8:00 AM</strong> (~2 h, desayuno en ruta + repaso).
                     </div>
-                  ))}
+                    <div className="rounded-lg bg-slate-950/75 border border-amber-700/50 p-2.5">
+                      <div className="font-mono font-bold text-amber-300 mb-0.5">
+                        Alerta Miércoles (Culto 7:00 PM)
+                      </div>
+                      Retorno estimado <strong>5:00 PM – 7:00 PM</strong> llega justo al inicio del Culto (<strong>7:00 PM – 8:15 PM</strong>). Ir directo a la iglesia y dejar el miércoles como descanso / Track A corto opcional.
+                    </div>
+                    <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2.5">
+                      <div className="font-mono font-bold text-emerald-300 mb-0.5">
+                        Viernes Continuo (Sin Almuerzo)
+                      </div>
+                      Turno continuo <strong>8:00 AM – 2:00 PM</strong> · Retorno <strong>2:00 PM – 4:00 PM</strong> · Primera comida 4:00 PM – 4:30 PM · Gym Track B 4:30 PM – 5:45 PM · Culto <strong>7:00 PM – 8:15 PM</strong>.
+                    </div>
+                  </div>
+
+                  {Array.isArray(routine?.quarterlyPhases) && routine.quarterlyPhases.length > 0 && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {routine.quarterlyPhases.map((qp) => (
+                        <div
+                          key={qp.id}
+                          className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-100">{qp.months}</span>
+                            <span
+                              className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                                qp.careerOpsActive
+                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                  : 'bg-slate-800 text-slate-400 border-slate-700'
+                              }`}
+                            >
+                              {qp.careerOpsActive ? 'Career-Ops ACTIVO' : 'En Pausa'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-300">{formatTextTimes12h(qp.focus)}</p>
+                          {qp.exception && (
+                            <p className="text-[10px] font-mono text-amber-300">
+                              Excepción: {qp.exception}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -2424,57 +2229,77 @@ export default function RoadmapView({
             </div>
           )}
 
-          {/* TAB 4: Profile Gap Analysis Summary */}
+          {/* TAB 4: Profile Gap Analysis (Compact Expandable Rows) */}
           {subTab === 'gaps' && (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-amber-500/30 bg-gradient-to-r from-slate-900 via-slate-900 to-amber-950/30 p-5 space-y-1">
-                <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-amber-300">
-                  <Target className="w-4 h-4" />
-                  <span>Auditoría de Perfil 2027 (Drive / Sheets / Master CV)</span>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-100">
+                  <Target className="w-4 h-4 text-amber-400" />
+                  <span>Auditoría de Brechas 2027 ({gapItems.length})</span>
                 </div>
-                <h2 className="text-lg font-bold text-slate-100">
-                  Análisis de Brechas &amp; Plan de Cierre
-                </h2>
-                <p className="text-xs text-slate-400">
-                  Hallazgos auditados de CVs 01–03, OntoTab, Fitness Tracker, Career Ops, sql_arena_tracker y Master Profile Doc (sin escritura automática a Drive/Sheets).
-                </p>
+                <span className="hidden sm:inline text-[11px] font-mono text-slate-500">
+                  CVs 01–03 · OntoTab · Fitness · Career Ops
+                </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {gapItems.map((gap, idx) => (
-                  <div
-                    key={gap.id || idx}
-                    className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-bold text-slate-100">
-                        {gap.area || gap.title}
-                      </h3>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
-                        {gap.severity || gap.priority || 'Prioritario'}
-                      </span>
-                    </div>
+              <div className="rounded-xl border border-slate-800 bg-slate-900/50 divide-y divide-slate-800/70 overflow-hidden">
+                {gapItems.map((gap, idx) => {
+                  const gKey = gap.id || idx;
+                  const isOpen = Boolean(openGaps[gKey]);
 
-                    <div className="text-xs text-slate-300 leading-relaxed">
-                      <span className="font-semibold text-rose-300">Hallazgo: </span>
-                      {gap.finding || gap.gap}
-                    </div>
+                  return (
+                    <div key={gKey}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenGaps((prev) => ({ ...prev, [gKey]: !prev[gKey] }))
+                        }
+                        className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900/80 transition cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+                          <span className="text-xs font-semibold text-slate-100 shrink-0">
+                            {gap.area || gap.title}
+                          </span>
+                          <span className="hidden md:inline text-[11px] text-slate-500 truncate">
+                            — {gap.finding || gap.gap}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            {gap.severity || gap.priority || 'Prioritario'}
+                          </span>
+                          {isOpen ? (
+                            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                          ) : (
+                            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                          )}
+                        </div>
+                      </button>
 
-                    <div className="text-xs text-slate-200 leading-relaxed bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-semibold text-emerald-300">Acción: </span>
-                        {gap.action || gap.recommendation}
-                      </div>
+                      {isOpen && (
+                        <div className="px-4 pb-3 pt-1 space-y-2 text-xs bg-slate-950/50 border-t border-slate-800/60">
+                          <p className="text-slate-300 leading-relaxed">
+                            <span className="font-semibold text-rose-300">Hallazgo: </span>
+                            {gap.finding || gap.gap}
+                          </p>
+                          <p className="text-slate-200 leading-relaxed flex items-start gap-2">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                            <span>
+                              <span className="font-semibold text-emerald-300">Acción: </span>
+                              {gap.action || gap.recommendation}
+                            </span>
+                          </p>
+                          {gap.source && (
+                            <div className="text-[10px] font-mono text-slate-500">
+                              Fuente: {gap.source}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
-
-                    {gap.source && (
-                      <div className="text-[10px] font-mono text-slate-400">
-                        Fuente: {gap.source}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

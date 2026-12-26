@@ -3,7 +3,7 @@ import Editor, { loader } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor';
 import editorWorker from 'monaco-editor/editor/editor.worker?worker';
 import jsonWorker from 'monaco-editor/language/json/json.worker?worker';
-import { Check, RotateCcw } from 'lucide-react';
+import { Check, Keyboard, RotateCcw } from 'lucide-react';
 
 if (!globalThis.MonacoEnvironment) {
   globalThis.MonacoEnvironment = {
@@ -22,7 +22,7 @@ export default function CodeEditor({
   code,
   language = 'sql',
   filename = 'query.sql',
-  arenaLabel = 'SQL',
+  runtimeLabel,
   onChange,
   onReset,
   onRun,
@@ -59,40 +59,37 @@ export default function CodeEditor({
   };
 
   const isSql = language === 'sql' || language === 'mysql';
+  const badgeText = runtimeLabel || (isSql ? 'SQL' : language.toUpperCase());
 
   return (
     <div className="h-full flex flex-col bg-[#060913]">
-      <div className="h-10 px-3.5 bg-slate-900/85 border-b border-slate-800/90 flex items-center justify-between gap-2 select-none shrink-0">
+      <div className="h-9 px-3 bg-slate-900/85 border-b border-slate-800/90 flex items-center justify-between gap-2 select-none shrink-0">
         <div className="flex items-center gap-2 text-xs font-mono text-slate-200 min-w-0">
           <span
             className={`w-2 h-2 rounded-full shrink-0 ${
               isSql
-                ? 'bg-indigo-400 shadow-[0_0_8px_rgba(129,140,248,0.8)]'
-                : 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
+                ? 'bg-indigo-400'
+                : 'bg-emerald-400'
             }`}
           />
           <span className="font-semibold truncate">{filename}</span>
-          <span className="text-[10px] px-2 py-0.5 rounded-md bg-slate-950 text-slate-300 border border-slate-800 shrink-0">
-            {arenaLabel} • {language.toUpperCase()}
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-950 text-slate-400 border border-slate-800 shrink-0">
+            {badgeText}
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="hidden xl:flex items-center gap-2 text-[11px] text-slate-400">
-            <span className="inline-flex items-center gap-1">
-              <kbd className="kbd-chip">Ctrl+Enter</kbd>
-              <span>Run</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <kbd className="kbd-chip">Ctrl+Shift+Enter</kbd>
-              <span>Submit</span>
-            </span>
-          </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            title="Atajos: Ctrl+Enter (Run) · Ctrl+Shift+Enter (Submit)"
+            className="hidden sm:inline-flex items-center justify-center w-6 h-6 rounded-md text-slate-500 hover:text-slate-300 transition cursor-help"
+          >
+            <Keyboard className="w-3.5 h-3.5" />
+          </span>
 
           <button
             type="button"
             onClick={handleResetClick}
-            className={`flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-md border transition cursor-pointer ${
+            className={`flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-md border transition cursor-pointer ${
               justReset
                 ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700/60'
                 : 'bg-slate-950/80 text-slate-300 hover:text-slate-100 border-slate-800 hover:bg-slate-800'

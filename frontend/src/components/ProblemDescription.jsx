@@ -208,10 +208,10 @@ export default function ProblemDescription({
   noteSyncState = 'idle',
   isVisitorReadOnly = false,
 }) {
-  const [showDML, setShowDML] = useState(true);
+  const [showDML, setShowDML] = useState(false);
   const [openHints, setOpenHints] = useState(false);
   const [openNotes, setOpenNotes] = useState(false);
-  const [showMockSpec, setShowMockSpec] = useState(true);
+  const [showMockSpec, setShowMockSpec] = useState(false);
   const dialectLabel = getSqlDialectLabel(sqlDialect);
 
   if (!problem) {
@@ -225,72 +225,70 @@ export default function ProblemDescription({
   const arenaInfo = ARENA_MAP[problem.arena] || ARENA_MAP.sql;
 
   return (
-    <div className="h-full overflow-y-auto px-5 sm:px-6 py-5 sm:py-6 text-slate-200 space-y-6">
-      {/* Elevated Problem Header Card */}
-      <div className="surface-card rounded-xl p-4 sm:p-5 space-y-3">
+    <div className="h-full overflow-y-auto px-4 sm:px-5 py-4 text-slate-200 space-y-5">
+      {/* Compact Flat Problem Header */}
+      <div className="pb-3 border-b border-slate-800/80 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <h1 className="text-base sm:text-lg font-bold text-slate-50 tracking-tight leading-snug">
+              {problem.title}
+            </h1>
             <span
-              className={`text-xs px-2.5 py-0.5 rounded-md border font-semibold ${getDifficultyBadgeClass(
+              className={`text-[10px] px-2 py-0.5 rounded border font-semibold shrink-0 ${getDifficultyBadgeClass(
                 problem.difficulty
               )}`}
             >
               {problem.difficulty}
             </span>
-            <span
-              className={`text-[11px] px-2.5 py-0.5 rounded-md border font-mono ${arenaInfo.badgeClass}`}
-            >
-              {arenaInfo.label}
-            </span>
-            <span className="text-[11px] text-slate-400 font-mono bg-slate-950/70 px-2 py-0.5 rounded border border-slate-800">
-              ID: {problem.id}
-            </span>
           </div>
 
           {isSolved && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 shrink-0">
+              <CheckCircle2 className="w-3.5 h-3.5" />
               <span>Resuelto</span>
             </span>
           )}
         </div>
 
-        <h1 className="text-lg sm:text-xl font-bold text-slate-50 tracking-tight leading-snug">
-          {problem.title}
-        </h1>
-
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono text-slate-400">
+          <span>{arenaInfo.label}</span>
+          <span className="text-slate-700">·</span>
+          <span>{problem.id}</span>
           {problem.codec && (
-            <span className="text-[11px] font-mono text-slate-300 bg-slate-950/80 px-2 py-0.5 rounded border border-slate-800">
-              codec: {problem.codec}
-            </span>
+            <>
+              <span className="text-slate-700">·</span>
+              <span>codec:{problem.codec}</span>
+            </>
           )}
           {problem.isInPlace && (
-            <span className="text-[11px] font-mono text-purple-300 bg-purple-500/15 px-2 py-0.5 rounded border border-purple-500/30">
-              in-place
-            </span>
+            <>
+              <span className="text-slate-700">·</span>
+              <span className="text-purple-300">in-place</span>
+            </>
           )}
           {problem.forbidLoops && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-mono text-sky-300 bg-sky-500/15 px-2 py-0.5 rounded border border-sky-500/30">
-              <Zap className="w-3 h-3" />
-              vectorized-only (no row loops)
-            </span>
+            <>
+              <span className="text-slate-700">·</span>
+              <span className="inline-flex items-center gap-0.5 text-sky-300">
+                <Zap className="w-3 h-3" />
+                vectorized-only
+              </span>
+            </>
           )}
           {problem.executionMode && (
-            <span className="text-[11px] font-mono text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded border border-amber-500/30">
-              mode: {problem.executionMode}
-            </span>
+            <>
+              <span className="text-slate-700">·</span>
+              <span className="text-amber-300">mode:{problem.executionMode}</span>
+            </>
           )}
-
-          {Array.isArray(problem.certTracks) &&
-            problem.certTracks.map((trackId) => (
-              <span
-                key={trackId}
-                className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-950/80 text-slate-300 border border-slate-800"
-              >
-                {TRACK_LABEL_MAP[trackId] || trackId}
+          {Array.isArray(problem.certTracks) && problem.certTracks.length > 0 && (
+            <>
+              <span className="text-slate-700">·</span>
+              <span className="text-slate-500 truncate">
+                {problem.certTracks.map((t) => TRACK_LABEL_MAP[t] || t).join(', ')}
               </span>
-            ))}
+            </>
+          )}
         </div>
       </div>
 
