@@ -1,4 +1,5 @@
 import { exec, spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,7 +14,47 @@ export const VALID_CHART_TYPES = [
 ];
 export const VALID_FORMATS = ['svg', 'png'];
 
-const DEFAULT_TIMEOUT_MS = 15_000;
+const DEFAULT_TIMEOUT_MS = 30_000;
+const CACHE_TTL_MS = 120_000;
+const MAX_CACHE_ENTRIES = 36;
+
+const chartResponseCache = new Map();
+const inFlightRenders = new Map();
+let renderQueueTail = Promise.resolve();
+
+function buildCacheKey(payload) {
+  return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+}
+
+function getCachedChart(cacheKey) {
+  const entry = chartResponseCache.get(cacheKey);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    chartResponseCache.delete(cacheKey);
+    return null;
+  }
+  return entry.value;
+}
+
+function setCachedChart(cacheKey, value) {
+  if (chartResponseCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = chartResponseCache.keys().next().value;
+    if (oldestKey) chartResponseCache.delete(oldestKey);
+  }
+  chartResponseCache.set(cacheKey, {
+    value,
+    expiresAt: Date.now() + CACHE_TTL_MS,
+  });
+}
+
+function enqueueRender(taskFn) {
+  const run = renderQueueTail.then(taskFn, taskFn);
+  renderQueueTail = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
 
 function createHttpError(message, status, code) {
   const err = new Error(message);
@@ -42,43 +83,7 @@ function killProcessTree(child) {
   }
 }
 
-export async function renderProgressChart({
-  chartType,
-  format = 'svg',
-  timezone = 'America/El_Salvador',
-  sessions = [],
-  byArena = {},
-  milestones = [],
-} = {}) {
-  const normalizedChartType = typeof chartType === 'string' ? chartType.trim() : '';
-  if (!VALID_CHART_TYPES.includes(normalizedChartType)) {
-    throw createHttpError(
-      `Invalid chartType '${chartType}'. Expected one of: ${VALID_CHART_TYPES.join(', ')}.`,
-      400,
-      'INVALID_CHART_TYPE'
-    );
-  }
-
-  const normalizedFormat = typeof format === 'string' ? format.trim().toLowerCase() : 'svg';
-  if (!VALID_FORMATS.includes(normalizedFormat)) {
-    throw createHttpError(
-      `Invalid format '${format}'. Expected one of: ${VALID_FORMATS.join(', ')}.`,
-      400,
-      'INVALID_CHART_FORMAT'
-    );
-  }
-
-  const pythonBin = process.env.PYTHON_BIN || 'python';
-  const timeoutMs = Number(process.env.CHART_RENDER_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
-  const payload = {
-    chartType: normalizedChartType,
-    format: normalizedFormat,
-    timezone: typeof timezone === 'string' && timezone.trim() ? timezone.trim() : 'America/El_Salvador',
-    sessions: Array.isArray(sessions) ? sessions : [],
-    byArena: byArena && typeof byArena === 'object' && !Array.isArray(byArena) ? byArena : {},
-    milestones: Array.isArray(milestones) ? milestones : [],
-  };
-
+function spawnChartProcess(payload, normalizedFormat, pythonBin, timeoutMs) {
   return new Promise((resolve, reject) => {
     const child = spawn(pythonBin, [CHARTS_SCRIPT_PATH], {
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -183,4 +188,68 @@ export async function renderProgressChart({
     child.stdin.write(JSON.stringify(payload));
     child.stdin.end();
   });
+}
+
+export async function renderProgressChart({
+  chartType,
+  format = 'svg',
+  timezone = 'America/El_Salvador',
+  sessions = [],
+  byArena = {},
+  milestones = [],
+} = {}) {
+  const normalizedChartType = typeof chartType === 'string' ? chartType.trim() : '';
+  if (!VALID_CHART_TYPES.includes(normalizedChartType)) {
+    throw createHttpError(
+      `Invalid chartType '${chartType}'. Expected one of: ${VALID_CHART_TYPES.join(', ')}.`,
+      400,
+      'INVALID_CHART_TYPE'
+    );
+  }
+
+  const normalizedFormat = typeof format === 'string' ? format.trim().toLowerCase() : 'svg';
+  if (!VALID_FORMATS.includes(normalizedFormat)) {
+    throw createHttpError(
+      `Invalid format '${format}'. Expected one of: ${VALID_FORMATS.join(', ')}.`,
+      400,
+      'INVALID_CHART_FORMAT'
+    );
+  }
+
+  const pythonBin = process.env.PYTHON_BIN || 'python';
+  const timeoutMs = Number(process.env.CHART_RENDER_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
+  const payload = {
+    chartType: normalizedChartType,
+    format: normalizedFormat,
+    timezone: typeof timezone === 'string' && timezone.trim() ? timezone.trim() : 'America/El_Salvador',
+    sessions: Array.isArray(sessions) ? sessions : [],
+    byArena: byArena && typeof byArena === 'object' && !Array.isArray(byArena) ? byArena : {},
+    milestones: Array.isArray(milestones) ? milestones : [],
+  };
+
+  const cacheKey = buildCacheKey(payload);
+  const cached = getCachedChart(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  if (inFlightRenders.has(cacheKey)) {
+    return inFlightRenders.get(cacheKey);
+  }
+
+  const renderPromise = enqueueRender(() => {
+    const freshCached = getCachedChart(cacheKey);
+    if (freshCached) return freshCached;
+    return spawnChartProcess(payload, normalizedFormat, pythonBin, timeoutMs);
+  })
+    .then((result) => {
+      setCachedChart(cacheKey, result);
+      return result;
+    })
+    .finally(() => {
+      inFlightRenders.delete(cacheKey);
+    });
+
+  inFlightRenders.set(cacheKey, renderPromise);
+  return renderPromise;
 }
