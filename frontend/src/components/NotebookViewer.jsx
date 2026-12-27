@@ -94,6 +94,8 @@ export default function NotebookViewer({ onLoadCode }) {
 
         <div className="relative flex items-center">
           <select
+            id="notebook-viewer-select"
+            name="selectedNotebookSlug"
             aria-label="Seleccionar Blind 75 Notebook"
             value={selectedSlug}
             onChange={(e) => setSelectedSlug(e.target.value)}

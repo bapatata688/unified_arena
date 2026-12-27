@@ -175,7 +175,7 @@ Unified Arena Harness CLI:
   } finally {
     try {
       await pool.end();
-    } catch (_) {}
+    } catch {}
   }
 }
 

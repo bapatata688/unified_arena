@@ -1,9 +1,24 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { BookOpen, Cpu } from 'lucide-react';
+import { BookOpen, CheckCircle2, Circle, Cpu } from 'lucide-react';
 import { TRACK_LABEL_MAP } from '../constants/arenas.js';
+import ModuleVideoPanel from './ModuleVideoPanel.jsx';
 
-export default function StudyGuide({ topic }) {
+export default function StudyGuide({
+  arena,
+  topic,
+  moduleFlow = null,
+  loadingFlow = false,
+  savingReading = false,
+  savingVideo = false,
+  onToggleReadingCompleted,
+  onToggleVideoCompleted,
+  onVideoQuizSubmitted,
+  videoQuizAttempts = {},
+  writeProtected = false,
+  ownerUnlocked = false,
+  onVisitorBlocked,
+}) {
   if (!topic) {
     return (
       <div className="p-8 text-center text-slate-400 text-sm">
@@ -19,26 +34,57 @@ export default function StudyGuide({ topic }) {
     (topic.order != null
       ? `Módulo ${String(topic.order).padStart(2, '0')} — Guía Staff Engineer`
       : 'Guía Staff Engineer');
+  const readingCompleted = Boolean(moduleFlow?.readingCompleted);
+  const videos = Array.isArray(topic.youtubeVideos) ? topic.youtubeVideos : [];
 
   return (
     <div className="h-full overflow-y-auto px-5 sm:px-7 py-6 text-slate-200 leading-relaxed">
       <div className="max-w-4xl mx-auto space-y-6">
-        {/* Module Header Card */}
-        <div className="surface-card rounded-xl p-5 space-y-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-950/90 text-indigo-300 border border-indigo-700/70">
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>{badgeText}</span>
-            </span>
-            {Array.isArray(topic.certTracks) &&
-              topic.certTracks.map((trackId) => (
-                <span
-                  key={trackId}
-                  className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-950/80 text-slate-300 border border-slate-800"
-                >
-                  {TRACK_LABEL_MAP[trackId] || trackId}
-                </span>
-              ))}
+        {/* Module Header Card + Step 1 Toggle */}
+        <div className="surface-card rounded-xl p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-950/90 text-indigo-300 border border-indigo-700/70">
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Paso 1 · {badgeText}</span>
+              </span>
+              {Array.isArray(topic.certTracks) &&
+                topic.certTracks.map((trackId) => (
+                  <span
+                    key={trackId}
+                    className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-950/80 text-slate-300 border border-slate-800"
+                  >
+                    {TRACK_LABEL_MAP[trackId] || trackId}
+                  </span>
+                ))}
+            </div>
+
+            {onToggleReadingCompleted && (
+              <button
+                type="button"
+                disabled={savingReading}
+                onClick={() => onToggleReadingCompleted(!readingCompleted)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer disabled:opacity-50 ${
+                  readingCompleted
+                    ? 'bg-emerald-600/25 border-emerald-400/60 text-emerald-200 hover:bg-emerald-600/35'
+                    : 'bg-slate-950 border-slate-700 text-slate-200 hover:border-indigo-400/60 hover:text-indigo-200'
+                }`}
+              >
+                {readingCompleted ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Lectura completada ✓</span>
+                  </>
+                ) : (
+                  <>
+                    <Circle className="w-3.5 h-3.5 text-slate-400" />
+                    <span>
+                      {savingReading ? 'Guardando...' : 'Marcar lectura como completada'}
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-50 tracking-tight">
             {topic.title}
@@ -167,6 +213,50 @@ export default function StudyGuide({ topic }) {
             {guideText}
           </ReactMarkdown>
         </div>
+
+        {/* Bottom Step 1 Quick Action */}
+        {onToggleReadingCompleted && (
+          <div className="flex items-center justify-end pt-2">
+            <button
+              type="button"
+              disabled={savingReading}
+              onClick={() => onToggleReadingCompleted(!readingCompleted)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer disabled:opacity-50 ${
+                readingCompleted
+                  ? 'bg-emerald-600/25 border-emerald-400/60 text-emerald-200 hover:bg-emerald-600/35'
+                  : 'bg-indigo-600/25 border-indigo-400/50 text-indigo-100 hover:bg-indigo-600/40'
+              }`}
+            >
+              {readingCompleted ? (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Lectura completada ✓</span>
+                </>
+              ) : (
+                <>
+                  <Circle className="w-3.5 h-3.5 text-indigo-300" />
+                  <span>{savingReading ? 'Guardando...' : 'Marcar lectura como completada'}</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
+
+        {/* Step 2: Embedded Video & Video Mini-Quiz */}
+        <ModuleVideoPanel
+          arena={arena || topic.arena}
+          topic={topic}
+          videos={videos}
+          moduleFlow={moduleFlow}
+          loadingFlow={loadingFlow}
+          savingVideo={savingVideo}
+          onToggleVideoCompleted={onToggleVideoCompleted}
+          onVideoQuizSubmitted={onVideoQuizSubmitted}
+          videoQuizAttempts={videoQuizAttempts}
+          writeProtected={writeProtected}
+          ownerUnlocked={ownerUnlocked}
+          onVisitorBlocked={onVisitorBlocked}
+        />
       </div>
     </div>
   );

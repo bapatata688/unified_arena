@@ -421,6 +421,236 @@ async function runTests() {
     );
     console.log('[PASS] /api/export/bitacora?format=md|json verified');
 
+    // 9. Ordered Module Flow: GET /api/modules/:arena/:topicId/flow, POST /api/modules/progress,
+    //    and video / post_exercise quiz isolation (NO double-counting into 40/30/40 arena totals)
+    const videoQuizzesRaw = loadJsonIfExists('module_video_quizzes.json');
+    const postQuizzesRaw = loadJsonIfExists('post_exercise_quizzes.json');
+    assert.ok(videoQuizzesRaw.length >= 124, `Expected >= 124 video quizzes, got ${videoQuizzesRaw.length}`);
+    assert.ok(postQuizzesRaw.length >= 238, `Expected >= 238 post_exercise quizzes, got ${postQuizzesRaw.length}`);
+
+    // Snapshot pre-mini-quiz arena totals across roadmap, progress/state, and telemetry
+    const preRoadmap = await (await fetch(`${baseUrl}/api/roadmap`)).json();
+    const preState = await (await fetch(`${baseUrl}/api/progress/state`)).json();
+    const preTel = await (await fetch(`${baseUrl}/api/telemetry`)).json();
+    const preArenaCounts = {};
+    for (const qa of ['system-design', 'data-eng', 'gcp-de']) {
+      preArenaCounts[qa] = {
+        roadmapCompleted: preRoadmap.phases.find((p) => p.arena === qa).completedCount,
+        telemetryCorrect: preTel.byArena[qa].correctCount,
+        telemetryTotal: preTel.byArena[qa].totalQuestions,
+      };
+    }
+    const preArenaQuizAttemptCount = preState.quizAttempts.length;
+
+    // 9a. GET /api/modules/:arena/:topicId/flow (initial flags + secret stripping)
+    const deTopics = loadJsonIfExists('de_topics.json');
+    const deTopicId = deTopics[0].id;
+    const flowInitRes = await fetch(`${baseUrl}/api/modules/data-eng/${deTopicId}/flow`);
+    assert.equal(flowInitRes.status, 200);
+    const flowInit = await flowInitRes.json();
+    assert.equal(flowInit.arena, 'data-eng');
+    assert.equal(flowInit.topicId, deTopicId);
+    assert.equal(flowInit.readingCompleted, false);
+    assert.equal(flowInit.videoCompleted, false);
+    assert.ok(Array.isArray(flowInit.videoMiniQuizzes) && flowInit.videoMiniQuizzes.length >= 2);
+    for (const vq of flowInit.videoMiniQuizzes) {
+      assert.equal('correctOptionIds' in vq, false, `flow leaked correctOptionIds on ${vq.id}`);
+      assert.equal('explanation' in vq, false, `flow leaked explanation on ${vq.id}`);
+    }
+    const postEntries = Object.values(flowInit.postExerciseQuizzes || {});
+    assert.ok(postEntries.length >= 1, 'flow must include postExerciseQuizzes for module');
+    for (const pq of postEntries) {
+      assert.equal('correctOptionIds' in pq, false, `flow leaked correctOptionIds on ${pq.id}`);
+      assert.equal('explanation' in pq, false, `flow leaked explanation on ${pq.id}`);
+    }
+
+    const flow404 = await fetch(`${baseUrl}/api/modules/data-eng/non-existent-topic/flow`);
+    assert.equal(flow404.status, 404);
+
+    // 9b. POST /api/modules/progress (401 Visitor vs 200 Owner + persisted)
+    const modProg401 = await fetch(`${baseUrl}/api/modules/progress`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ arena: 'data-eng', topicId: deTopicId, readingCompleted: true }),
+    });
+    assert.equal(modProg401.status, 401, 'POST /api/modules/progress must return 401 in Visitor mode');
+
+    const modProg200 = await fetch(`${baseUrl}/api/modules/progress`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Arena-Key': OWNER_KEY,
+      },
+      body: JSON.stringify({
+        arena: 'data-eng',
+        topicId: deTopicId,
+        readingCompleted: true,
+        videoCompleted: true,
+      }),
+    });
+    assert.equal(modProg200.status, 200);
+    const modProgJson = await modProg200.json();
+    assert.equal(modProgJson.ok, true);
+    assert.equal(modProgJson.persisted, true);
+    assert.equal(modProgJson.progress.readingCompleted, true);
+    assert.equal(modProgJson.progress.videoCompleted, true);
+
+    const flowAfterProg = await (
+      await fetch(`${baseUrl}/api/modules/data-eng/${deTopicId}/flow`)
+    ).json();
+    assert.equal(flowAfterProg.readingCompleted, true);
+    assert.equal(flowAfterProg.videoCompleted, true);
+
+    // 9c. POST /api/quiz/submit with quizKind: 'video' & 'post_exercise' (Visitor vs Owner + scoped scoreSummary)
+    const deVideoQ = videoQuizzesRaw.find((q) => q.arena === 'data-eng' && q.topicId === deTopicId);
+    const dePostQ = postQuizzesRaw.find((q) => q.arena === 'data-eng' && q.topicId === deTopicId);
+    const sdVideoQ = videoQuizzesRaw.find((q) => q.arena === 'system-design');
+    const gcpPostQ = postQuizzesRaw.find((q) => q.arena === 'gcp-de');
+    const sqlVideoQ = videoQuizzesRaw.find((q) => q.arena === 'sql' && q.topicId === 'nulls');
+    const sqlPostQ = postQuizzesRaw.find((q) => q.arena === 'sql' && q.parentId === 'nulls-1');
+    assert.ok(deVideoQ && dePostQ && sdVideoQ && gcpPostQ && sqlVideoQ && sqlPostQ);
+
+    // Visitor submit for video mini-quiz -> graded but NOT persisted
+    const visitorVidRes = await (
+      await fetch(`${baseUrl}/api/quiz/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          questionId: deVideoQ.id,
+          quizKind: 'video',
+          selectedOptionIds: deVideoQ.correctOptionIds,
+        }),
+      })
+    ).json();
+    assert.equal(visitorVidRes.isCorrect, true);
+    assert.equal(visitorVidRes.quizKind, 'video');
+    assert.equal(visitorVidRes.persisted, false);
+    assert.equal(visitorVidRes.accessMode, 'visitor');
+
+    const flowStillUnpersisted = await (
+      await fetch(`${baseUrl}/api/modules/data-eng/${deTopicId}/flow`)
+    ).json();
+    assert.equal(flowStillUnpersisted.videoQuizPassedIds.includes(deVideoQ.id), false);
+
+    // Owner submits for video & post_exercise across data-eng, system-design, gcp-de, sql
+    const deTopicVideoTotal = videoQuizzesRaw.filter(
+      (q) => q.arena === 'data-eng' && q.topicId === deTopicId
+    ).length;
+    const ownerVidRes = await (
+      await fetch(`${baseUrl}/api/quiz/submit`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Arena-Key': OWNER_KEY,
+        },
+        body: JSON.stringify({
+          questionId: deVideoQ.id,
+          quizKind: 'video',
+          selectedOptionIds: deVideoQ.correctOptionIds,
+        }),
+      })
+    ).json();
+    assert.equal(ownerVidRes.isCorrect, true);
+    assert.equal(ownerVidRes.persisted, true);
+    assert.equal(ownerVidRes.quizKind, 'video');
+    assert.equal(ownerVidRes.scoreSummary.correct, 1);
+    assert.equal(ownerVidRes.scoreSummary.total, deTopicVideoTotal);
+
+    const ownerPostRes = await (
+      await fetch(`${baseUrl}/api/quiz/submit`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Arena-Key': OWNER_KEY,
+        },
+        body: JSON.stringify({
+          questionId: dePostQ.id,
+          quizKind: 'post_exercise',
+          selectedOptionIds: dePostQ.correctOptionIds,
+        }),
+      })
+    ).json();
+    assert.equal(ownerPostRes.isCorrect, true);
+    assert.equal(ownerPostRes.persisted, true);
+    assert.equal(ownerPostRes.quizKind, 'post_exercise');
+    assert.equal(ownerPostRes.parentId, dePostQ.parentId);
+    assert.equal(ownerPostRes.scoreSummary.correct, 1);
+    assert.equal(
+      ownerPostRes.scoreSummary.total,
+      postQuizzesRaw.filter((q) => q.arena === 'data-eng' && q.parentId === dePostQ.parentId).length
+    );
+
+    for (const extraMini of [sdVideoQ, gcpPostQ, sqlVideoQ, sqlPostQ]) {
+      const extraRes = await (
+        await fetch(`${baseUrl}/api/quiz/submit`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Arena-Key': OWNER_KEY,
+          },
+          body: JSON.stringify({
+            questionId: extraMini.id,
+            quizKind: extraMini.quizKind,
+            selectedOptionIds: extraMini.correctOptionIds,
+          }),
+        })
+      ).json();
+      assert.equal(extraRes.isCorrect, true);
+      assert.equal(extraRes.persisted, true);
+    }
+
+    const flowAfterQuizzes = await (
+      await fetch(`${baseUrl}/api/modules/data-eng/${deTopicId}/flow`)
+    ).json();
+    assert.ok(flowAfterQuizzes.videoQuizPassedIds.includes(deVideoQ.id));
+    assert.ok(flowAfterQuizzes.postQuizPassedIds.includes(dePostQ.id));
+
+    // 9d. STRICT ANTI-DOUBLE-COUNTING VERIFICATION across /api/roadmap, /api/progress/state, /api/telemetry
+    const postRoadmap = await (await fetch(`${baseUrl}/api/roadmap`)).json();
+    const postState = await (await fetch(`${baseUrl}/api/progress/state`)).json();
+    const postTel = await (await fetch(`${baseUrl}/api/telemetry`)).json();
+
+    const expectedTotals = { 'system-design': 40, 'data-eng': 30, 'gcp-de': 40 };
+    for (const qa of ['system-design', 'data-eng', 'gcp-de']) {
+      const phaseAfter = postRoadmap.phases.find((p) => p.arena === qa);
+      assert.equal(
+        phaseAfter.completedCount,
+        preArenaCounts[qa].roadmapCompleted,
+        `GET /api/roadmap ${qa} completedCount inflated by video/post_exercise mini-quizzes!`
+      );
+      assert.equal(phaseAfter.targetCount, expectedTotals[qa]);
+      assert.equal(
+        postTel.byArena[qa].correctCount,
+        preArenaCounts[qa].telemetryCorrect,
+        `GET /api/telemetry ${qa} correctCount inflated by video/post_exercise mini-quizzes!`
+      );
+      assert.equal(postTel.byArena[qa].totalQuestions, expectedTotals[qa]);
+    }
+
+    // Verify module flow counters in /api/roadmap & /api/telemetry updated without touching arena totals
+    const dePhaseAfter = postRoadmap.phases.find((p) => p.arena === 'data-eng');
+    const deModAfter = dePhaseAfter.modules.find((m) => m.topicId === deTopicId);
+    assert.equal(deModAfter.readingCompleted, true);
+    assert.equal(deModAfter.videoCompleted, true);
+    assert.equal(deModAfter.videoQuizPassedCount, 1);
+    assert.equal(deModAfter.postQuizPassedCount, 1);
+    assert.equal(postTel.byArena.sql.solvedCount, 11, 'SQL solvedCount must remain 11 (mini-quizzes isolated)');
+    assert.equal(postTel.byArena['data-eng'].readingDone, 1);
+    assert.equal(postTel.byArena['data-eng'].videoDone, 1);
+
+    // /api/progress/state quizAttempts must strictly stay arena-only
+    assert.equal(
+      postState.quizAttempts.length,
+      preArenaQuizAttemptCount,
+      'GET /api/progress/state quizAttempts must not include video/post_exercise attempts'
+    );
+    assert.ok(postState.quizAttempts.every((a) => (a.quizKind || 'arena') === 'arena'));
+    assert.equal(postState.videoQuizAttempts.length, 3);
+    assert.equal(postState.postExerciseQuizAttempts.length, 3);
+    console.log(
+      '[PASS] Ordered module flow, progress gate (401/200), scoped mini-quiz persistence & zero double-counting verified'
+    );
+
     console.log('\nALL ROADMAP, QUIZ, WRITE-GATE & PERSISTENCE TESTS PASSED!');
   } finally {
     if (prevWriteKey === undefined) delete process.env.ARENA_WRITE_KEY;

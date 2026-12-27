@@ -1,9 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookMarked, BookOpen, Code2, FileCode2, HelpCircle } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  BookMarked,
+  BookOpen,
+  CheckCircle2,
+  Circle,
+  Code2,
+  FileCode2,
+  HelpCircle,
+  Lock,
+  RefreshCw,
+  X,
+} from 'lucide-react';
 import CodeEditor from './components/CodeEditor.jsx';
 import ConsoleOutput from './components/ConsoleOutput.jsx';
 import Navbar from './components/Navbar.jsx';
 import NotebookViewer from './components/NotebookViewer.jsx';
+import PostExerciseQuizModal from './components/PostExerciseQuizModal.jsx';
 import ProblemDescription from './components/ProblemDescription.jsx';
 import QuizPanel from './components/QuizPanel.jsx';
 import RoadmapView from './components/RoadmapView.jsx';
@@ -14,7 +27,9 @@ import { ARENA_MAP, getSqlDialectLabel } from './constants/arenas.js';
 import {
   apiFetch,
   clearArenaWriteKey,
+  fetchModuleFlow,
   hasArenaWriteKey,
+  saveModuleProgress,
   setArenaWriteKey,
 } from './lib/api.js';
 
@@ -62,11 +77,13 @@ function setSavedProblemNotes(problemId, notes) {
   }
 }
 
-function normalizeQuizAttemptsFromState(rawAttempts) {
+function normalizeQuizAttemptsFromState(rawAttempts, requiredKind = 'arena') {
   const map = {};
   if (!rawAttempts) return map;
   if (Array.isArray(rawAttempts)) {
     for (const item of rawAttempts) {
+      const itemKind = item?.quizKind || 'arena';
+      if (requiredKind && itemKind !== requiredKind) continue;
       const qId = item.questionId || item.id;
       if (qId) {
         map[qId] = {
@@ -74,6 +91,8 @@ function normalizeQuizAttemptsFromState(rawAttempts) {
           selectedOptionIds: item.selectedOptionIds || [],
           notes: item.notes || '',
           arena: item.arena,
+          quizKind: itemKind,
+          parentId: item.parentId || '',
         };
       }
     }
@@ -81,11 +100,15 @@ function normalizeQuizAttemptsFromState(rawAttempts) {
   }
   if (typeof rawAttempts === 'object') {
     for (const [qId, item] of Object.entries(rawAttempts)) {
+      const itemKind = item?.quizKind || 'arena';
+      if (requiredKind && itemKind !== requiredKind) continue;
       map[qId] = {
         isCorrect: Boolean(item?.isCorrect),
         selectedOptionIds: item?.selectedOptionIds || [],
         notes: item?.notes || '',
         arena: item?.arena,
+        quizKind: itemKind,
+        parentId: item?.parentId || '',
       };
     }
   }
@@ -157,10 +180,23 @@ export default function App() {
   const [problems, setProblems] = useState([]);
   const [quizzes, setQuizzes] = useState([]);
   const [quizAttempts, setQuizAttempts] = useState({});
+  const [videoQuizAttempts, setVideoQuizAttempts] = useState({});
+  const [postExerciseQuizAttempts, setPostExerciseQuizAttempts] = useState({});
+  const [roadmapVideosByTopic, setRoadmapVideosByTopic] = useState({});
 
   const [currentTopic, setCurrentTopic] = useState(null);
   const [currentProblem, setCurrentProblem] = useState(null);
   const [currentQuiz, setCurrentQuiz] = useState(null);
+  const [moduleFlow, setModuleFlow] = useState(null);
+  const [loadingModuleFlow, setLoadingModuleFlow] = useState(false);
+  const [savingReading, setSavingReading] = useState(false);
+  const [savingVideo, setSavingVideo] = useState(false);
+
+  const [backendConnecting, setBackendConnecting] = useState(true);
+  const [slowColdStart, setSlowColdStart] = useState(false);
+  const [startupError, setStartupError] = useState(null);
+  const [visitorNotice, setVisitorNotice] = useState(null);
+
   const [leftTab, setLeftTab] = useState('problem'); // 'problem' | 'guide' | 'notebooks'
   const [mobilePane, setMobilePane] = useState('primary'); // 'primary' | 'secondary' (< lg)
   const [code, setCode] = useState('');
@@ -216,6 +252,9 @@ export default function App() {
         });
         if (res.status === 401) {
           setLastWritePersisted(false);
+          setVisitorNotice(
+            'Modo Visitante: desbloquea la Owner Key para guardar notas y código en el servidor (borrador guardado localmente).'
+          );
           allSucceeded = false;
           continue;
         }
@@ -415,18 +454,24 @@ export default function App() {
     [loadProblem]
   );
 
-  // Initial startup: health, arenas, tracks, topics, progress/state, telemetry
-  useEffect(() => {
-    apiFetch('/api/health')
-      .then((res) => (res.ok ? res.json() : null))
+  const runStartupLoad = useCallback(() => {
+    setBackendConnecting(true);
+    setStartupError(null);
+    setSlowColdStart(false);
+    const slowTimer = setTimeout(() => setSlowColdStart(true), 2500);
+
+    const healthPromise = apiFetch('/api/health')
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
       .then((data) => {
         if (!data) return;
         if (data.sqlDialect) setSqlDialect(data.sqlDialect);
         if (data.writeProtected !== undefined) {
           setWriteProtected(Boolean(data.writeProtected));
         }
-      })
-      .catch(() => {});
+      });
 
     apiFetch('/api/arenas')
       .then((res) => (res.ok ? res.json() : []))
@@ -451,6 +496,23 @@ export default function App() {
       })
       .catch(() => {});
 
+    apiFetch('/api/roadmap')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((rm) => {
+        if (!rm || !Array.isArray(rm.phases)) return;
+        const videoIndex = {};
+        for (const ph of rm.phases) {
+          const pArena = ph.arena || ph.arenaId;
+          for (const mod of ph.modules || []) {
+            if (pArena && mod.topicId && Array.isArray(mod.youtubeVideos)) {
+              videoIndex[`${pArena}:${mod.topicId}`] = mod.youtubeVideos;
+            }
+          }
+        }
+        setRoadmapVideosByTopic(videoIndex);
+      })
+      .catch(() => {});
+
     apiFetch('/api/progress/state')
       .then((res) => (res.ok ? res.json() : null))
       .then((state) => {
@@ -464,15 +526,68 @@ export default function App() {
         }
         const normalizedProblems = normalizeProblemNotesFromState(state);
         serverProblemStateRef.current = normalizedProblems;
-        const attemptsMap = normalizeQuizAttemptsFromState(state.quizAttempts);
+        const attemptsMap = normalizeQuizAttemptsFromState(state.quizAttempts, 'arena');
+        const videoMap = normalizeQuizAttemptsFromState(state.videoQuizAttempts, 'video');
+        const postMap = normalizeQuizAttemptsFromState(
+          state.postExerciseQuizAttempts,
+          'post_exercise'
+        );
         setQuizAttempts((prev) => ({ ...attemptsMap, ...prev }));
+        setVideoQuizAttempts((prev) => ({ ...videoMap, ...prev }));
+        setPostExerciseQuizAttempts((prev) => ({ ...postMap, ...prev }));
       })
       .catch(() => {});
 
+    const catalogPromise = loadArenaCatalog(activeArena, selectedTrack);
     refreshTelemetry();
-    loadArenaCatalog(activeArena, selectedTrack);
+
+    Promise.all([healthPromise, catalogPromise])
+      .catch((err) => {
+        setStartupError(
+          `No se pudo conectar con el servidor backend (${err?.message || 'Timeout / Red'}).`
+        );
+      })
+      .finally(() => {
+        clearTimeout(slowTimer);
+        setSlowColdStart(false);
+        setBackendConnecting(false);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Initial startup: health, arenas, tracks, topics, roadmap videos, progress/state, telemetry
+  useEffect(() => {
+    runStartupLoad();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Fetch 3-Step Module Flow whenever activeArena + currentTopic changes
+  useEffect(() => {
+    if (
+      !activeArena ||
+      !currentTopic?.id ||
+      (currentTopic.arena && currentTopic.arena !== activeArena) ||
+      !topics.some((t) => t.id === currentTopic.id)
+    ) {
+      setModuleFlow(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingModuleFlow(true);
+    fetchModuleFlow(activeArena, currentTopic.id)
+      .then((flow) => {
+        if (!cancelled) setModuleFlow(flow);
+      })
+      .catch(() => {
+        if (!cancelled) setModuleFlow(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingModuleFlow(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeArena, currentTopic?.id, currentTopic?.arena, topics]);
 
   const handleSelectTopView = (nextView) => {
     setTopView(nextView);
@@ -481,6 +596,10 @@ export default function App() {
 
   const handleSelectArena = async (nextArena) => {
     if (nextArena === activeArena && topView === 'arena') return;
+    if (nextArena !== activeArena) {
+      setCurrentTopic(null);
+      setModuleFlow(null);
+    }
     setActiveArena(nextArena);
     localStorage.setItem(ACTIVE_ARENA_KEY, nextArena);
     if (nextArena !== 'dsa' && leftTab === 'notebooks') {
@@ -510,6 +629,10 @@ export default function App() {
 
       setTopView('arena');
       localStorage.setItem(TOP_VIEW_KEY, 'arena');
+      if (targetArena !== activeArena) {
+        setCurrentTopic(null);
+        setModuleFlow(null);
+      }
       setActiveArena(targetArena);
       localStorage.setItem(ACTIVE_ARENA_KEY, targetArena);
 
@@ -556,7 +679,7 @@ export default function App() {
         });
       }
     },
-    [loadArenaCatalog, selectedTrack]
+    [activeArena, loadArenaCatalog, selectedTrack]
   );
 
   const handleSelectTrack = async (nextTrack) => {
@@ -747,8 +870,13 @@ export default function App() {
         });
         const data = await res.json();
         setResult(data);
-        if (data.persisted === false || data.accessMode === 'visitor') {
+        if (res.status === 401 || data.persisted === false || data.accessMode === 'visitor') {
           setLastWritePersisted(false);
+          if (actionLabel === 'Submit') {
+            setVisitorNotice(
+              'Visitor Mode: tu envío fue evaluado en vivo pero no guardado en Neon DB. Abre el menú ⋯ para ingresar tu ARENA_WRITE_KEY.'
+            );
+          }
         } else if (actionLabel === 'Submit') {
           setLastWritePersisted(true);
         }
@@ -787,13 +915,114 @@ export default function App() {
     [executeEndpoint]
   );
 
+  const handleVisitorBlocked = useCallback((sourceLabel = '') => {
+    setLastWritePersisted(false);
+    setVisitorNotice(
+      `Visitor Mode (401${sourceLabel ? ` · ${sourceLabel}` : ''}): tu avance se evaluó localmente pero no se persistió en Neon DB. Abre el menú ⋯ arriba a la derecha para desbloquear tu Owner Key.`
+    );
+  }, []);
+
   const handleQuizSubmitted = (questionId, attemptInfo) => {
     setQuizAttempts((prev) => ({
       ...prev,
       [questionId]: attemptInfo,
     }));
     if (attemptInfo.persisted === false) {
-      setLastWritePersisted(false);
+      handleVisitorBlocked('quiz');
+    }
+    refreshTelemetry();
+  };
+
+  const handleToggleReadingCompleted = async (nextVal) => {
+    if (!activeArena || !currentTopic?.id || savingReading) return;
+    setSavingReading(true);
+    try {
+      const res = await saveModuleProgress({
+        arena: activeArena,
+        topicId: currentTopic.id,
+        readingCompleted: nextVal,
+      });
+      if (!res.ok || res.persisted === false) {
+        if (res.status === 401 || res.persisted === false) {
+          handleVisitorBlocked('lectura');
+        }
+        return;
+      }
+      setModuleFlow((prev) => ({
+        ...(prev || { arena: activeArena, topicId: currentTopic.id }),
+        readingCompleted: Boolean(res.progress?.readingCompleted ?? nextVal),
+      }));
+      refreshTelemetry();
+    } catch (err) {
+      console.error('Failed to save reading progress:', err);
+    } finally {
+      setSavingReading(false);
+    }
+  };
+
+  const handleToggleVideoCompleted = async (nextVal) => {
+    if (!activeArena || !currentTopic?.id || savingVideo) return;
+    setSavingVideo(true);
+    try {
+      const res = await saveModuleProgress({
+        arena: activeArena,
+        topicId: currentTopic.id,
+        videoCompleted: nextVal,
+      });
+      if (!res.ok || res.persisted === false) {
+        if (res.status === 401 || res.persisted === false) {
+          handleVisitorBlocked('video');
+        }
+        return;
+      }
+      setModuleFlow((prev) => ({
+        ...(prev || { arena: activeArena, topicId: currentTopic.id }),
+        videoCompleted: Boolean(res.progress?.videoCompleted ?? nextVal),
+      }));
+      refreshTelemetry();
+    } catch (err) {
+      console.error('Failed to save video progress:', err);
+    } finally {
+      setSavingVideo(false);
+    }
+  };
+
+  const handleVideoQuizSubmitted = (questionId, attemptInfo) => {
+    setVideoQuizAttempts((prev) => ({
+      ...prev,
+      [questionId]: attemptInfo,
+    }));
+    if (attemptInfo.isCorrect) {
+      setModuleFlow((prev) => {
+        if (!prev) return prev;
+        const existing = Array.isArray(prev.videoQuizPassedIds) ? prev.videoQuizPassedIds : [];
+        return existing.includes(questionId)
+          ? prev
+          : { ...prev, videoQuizPassedIds: [...existing, questionId] };
+      });
+    }
+    if (attemptInfo.persisted === false) {
+      handleVisitorBlocked('mini-quiz video');
+    }
+    refreshTelemetry();
+  };
+
+  const handlePostExerciseSubmitted = (questionId, attemptInfo) => {
+    setPostExerciseQuizAttempts((prev) => ({
+      ...prev,
+      [questionId]: attemptInfo,
+    }));
+    if (attemptInfo.isCorrect) {
+      setModuleFlow((prev) => {
+        if (!prev) return prev;
+        const existing = Array.isArray(prev.postQuizPassedIds) ? prev.postQuizPassedIds : [];
+        return existing.includes(questionId)
+          ? prev
+          : { ...prev, postQuizPassedIds: [...existing, questionId] };
+      });
+    }
+    if (attemptInfo.persisted === false) {
+      handleVisitorBlocked('consolidación');
     }
     refreshTelemetry();
   };
@@ -802,6 +1031,7 @@ export default function App() {
     setArenaWriteKey(key);
     setOwnerUnlocked(true);
     setLastWritePersisted(true);
+    setVisitorNotice(null);
     refreshTelemetry();
   };
 
@@ -813,7 +1043,12 @@ export default function App() {
   const handleExportBitacora = async () => {
     try {
       const res = await apiFetch('/api/export/bitacora?format=md');
-      if (!res.ok) return;
+      if (!res.ok) {
+        setVisitorNotice(
+          `No se pudo exportar la bitácora (HTTP ${res.status}). Verifica la conexión con el servidor.`
+        );
+        return;
+      }
       const md = await res.text();
       const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -825,7 +1060,7 @@ export default function App() {
       a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      console.error('Failed to export bitacora:', err);
+      setVisitorNotice(`Error de red al exportar bitácora: ${err.message}`);
     }
   };
 
@@ -837,6 +1072,70 @@ export default function App() {
     currentProblem && telemetrySummary?.solvedProblems?.includes(currentProblem.id)
   );
   const isVisitorReadOnly = (writeProtected && !ownerUnlocked) || !lastWritePersisted;
+
+  const enrichedTopic = useMemo(() => {
+    if (!currentTopic) return null;
+    const roadmapVideos = roadmapVideosByTopic[`${activeArena}:${currentTopic.id}`];
+    if (Array.isArray(currentTopic.youtubeVideos) && currentTopic.youtubeVideos.length > 0) {
+      return currentTopic;
+    }
+    return {
+      ...currentTopic,
+      youtubeVideos: Array.isArray(roadmapVideos) ? roadmapVideos : [],
+    };
+  }, [currentTopic, roadmapVideosByTopic, activeArena]);
+
+  const moduleStepSummary = useMemo(() => {
+    const readingDone = Boolean(moduleFlow?.readingCompleted);
+    const videoQuizzes = Array.isArray(moduleFlow?.videoMiniQuizzes)
+      ? moduleFlow.videoMiniQuizzes
+      : [];
+    const videoQuizDoneCount = videoQuizzes.filter((q) => {
+      const live = videoQuizAttempts[q.id];
+      return live !== undefined ? Boolean(live.isCorrect) : Boolean(q.lastCorrect);
+    }).length;
+    const videoDone =
+      Boolean(moduleFlow?.videoCompleted) &&
+      (videoQuizzes.length === 0 || videoQuizDoneCount >= videoQuizzes.length);
+
+    const topicItems = isQuizArena
+      ? quizzes.filter((q) => !currentTopic?.id || q.topicId === currentTopic.id)
+      : problems.filter((p) => !currentTopic?.id || p.topicId === currentTopic.id);
+    const solvedSet = new Set(telemetrySummary?.solvedProblems || []);
+    const itemsDoneCount = topicItems.filter((it) => {
+      if (isQuizArena) {
+        const att = quizAttempts[it.id];
+        return att !== undefined ? Boolean(att.isCorrect) : Boolean(it.lastCorrect);
+      }
+      return solvedSet.has(it.id);
+    }).length;
+
+    return {
+      readingDone,
+      videoWatched: Boolean(moduleFlow?.videoCompleted),
+      videoQuizDoneCount,
+      videoQuizTotal: videoQuizzes.length,
+      videoDone,
+      itemsDoneCount,
+      itemsTotal: topicItems.length,
+    };
+  }, [
+    moduleFlow,
+    videoQuizAttempts,
+    isQuizArena,
+    quizzes,
+    problems,
+    currentTopic?.id,
+    telemetrySummary?.solvedProblems,
+    quizAttempts,
+  ]);
+
+  const activeItemId = isQuizArena ? currentQuiz?.id : currentProblem?.id;
+  const currentPostExerciseQuiz =
+    (activeItemId && moduleFlow?.postExerciseQuizzes?.[activeItemId]) || null;
+  const currentPostExerciseAttempt = currentPostExerciseQuiz
+    ? postExerciseQuizAttempts[currentPostExerciseQuiz.id] || null
+    : null;
 
   return (
     <div className="flex flex-col h-dvh lg:h-screen w-full bg-slate-950 text-slate-100 overflow-hidden font-sans">
@@ -871,6 +1170,48 @@ export default function App() {
         onClearOwnerKey={handleClearOwnerKey}
       />
 
+      {/* Render Cold-Start (~45s) & Startup Retry Banners */}
+      {backendConnecting && slowColdStart && (
+        <div className="px-4 py-1.5 bg-sky-950/70 border-b border-sky-700/60 text-xs font-mono text-sky-200 flex items-center justify-center gap-2 shrink-0">
+          <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-300 shrink-0" />
+          <span>Conectando con el servidor backend (Render cold-start ~30–45s)...</span>
+        </div>
+      )}
+
+      {startupError && (
+        <div className="px-4 py-2 bg-rose-950/75 border-b border-rose-700/60 text-xs font-mono text-rose-200 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>{startupError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={runStartupLoad}
+            className="px-2.5 py-1 rounded bg-rose-800/80 hover:bg-rose-700 text-white font-semibold cursor-pointer shrink-0"
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
+
+      {/* Non-blocking Visitor Mode (401 / persisted: false) Banner */}
+      {visitorNotice && (
+        <div className="px-4 py-1.5 bg-amber-950/70 border-b border-amber-700/60 text-[11px] font-mono text-amber-200 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="truncate">{visitorNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setVisitorNotice(null)}
+            aria-label="Cerrar aviso de Visitor Mode"
+            className="p-0.5 text-amber-300 hover:text-white cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {topView === 'roadmap' ? (
         <RoadmapView
           telemetrySummary={telemetrySummary}
@@ -885,6 +1226,91 @@ export default function App() {
         />
       ) : (
         <>
+          {/* 3-Step Module Progress Strip (Non-Blocking Soft Guidance) */}
+          {currentTopic && (
+            <div className="px-3.5 py-1.5 bg-slate-900/75 border-b border-slate-800/90 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isQuizArena) setLeftTab('guide');
+                    setMobilePane('primary');
+                  }}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono border transition cursor-pointer ${
+                    moduleStepSummary.readingDone
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                      : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-indigo-500/50'
+                  }`}
+                >
+                  {moduleStepSummary.readingDone ? (
+                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                  ) : (
+                    <Circle className="w-3 h-3 text-slate-500" />
+                  )}
+                  <span>1. Teoría</span>
+                </button>
+
+                <span className="text-slate-600">·</span>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isQuizArena) setLeftTab('guide');
+                    setMobilePane('primary');
+                  }}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono border transition cursor-pointer ${
+                    moduleStepSummary.videoDone
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                      : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-rose-500/50'
+                  }`}
+                >
+                  {moduleStepSummary.videoDone ? (
+                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                  ) : (
+                    <Circle className="w-3 h-3 text-slate-500" />
+                  )}
+                  <span>
+                    2. Video &amp; Mini-Quiz
+                    {moduleStepSummary.videoQuizTotal > 0
+                      ? ` (${moduleStepSummary.videoQuizDoneCount}/${moduleStepSummary.videoQuizTotal})`
+                      : ''}
+                  </span>
+                </button>
+
+                <span className="text-slate-600">·</span>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isQuizArena) {
+                      setLeftTab('problem');
+                      setMobilePane('primary');
+                    } else {
+                      setMobilePane('secondary');
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono border transition cursor-pointer ${
+                    moduleStepSummary.itemsTotal > 0 &&
+                    moduleStepSummary.itemsDoneCount >= moduleStepSummary.itemsTotal
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                      : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-teal-500/50'
+                  }`}
+                >
+                  <span>
+                    3. Ejercicios &amp; Consolidación {moduleStepSummary.itemsDoneCount}/
+                    {moduleStepSummary.itemsTotal}
+                  </span>
+                </button>
+              </div>
+
+              {(!moduleStepSummary.readingDone || !moduleStepSummary.videoWatched) && (
+                <span className="hidden xl:inline text-[10px] font-mono text-slate-400">
+                  Guía sugerida: revisa Teoría + Video cuando quieras reforzar la base, bro.
+                </span>
+              )}
+            </div>
+          )}
+
           {/* Mobile / Tablet (< lg) Ergonomic Pane Switcher */}
           <div className="lg:hidden px-3 h-9 bg-slate-900/95 border-b border-slate-800 flex items-center gap-1.5 shrink-0">
             <button
@@ -953,7 +1379,21 @@ export default function App() {
                   </div>
                 </div>
                 <div className="flex-1 min-h-0 overflow-hidden select-text">
-                  <StudyGuide topic={currentTopic} />
+                  <StudyGuide
+                    arena={activeArena}
+                    topic={enrichedTopic}
+                    moduleFlow={moduleFlow}
+                    loadingFlow={loadingModuleFlow}
+                    savingReading={savingReading}
+                    savingVideo={savingVideo}
+                    onToggleReadingCompleted={handleToggleReadingCompleted}
+                    onToggleVideoCompleted={handleToggleVideoCompleted}
+                    onVideoQuizSubmitted={handleVideoQuizSubmitted}
+                    videoQuizAttempts={videoQuizAttempts}
+                    writeProtected={writeProtected}
+                    ownerUnlocked={ownerUnlocked}
+                    onVisitorBlocked={handleVisitorBlocked}
+                  />
                 </div>
               </section>
 
@@ -969,6 +1409,10 @@ export default function App() {
                   onSelectQuestion={handleSelectQuiz}
                   quizAttempts={quizAttempts}
                   onQuizSubmitted={handleQuizSubmitted}
+                  postExerciseQuiz={currentPostExerciseQuiz}
+                  postExerciseAttempt={currentPostExerciseAttempt}
+                  onPostExerciseSubmitted={handlePostExerciseSubmitted}
+                  onVisitorBlocked={handleVisitorBlocked}
                   writeProtected={writeProtected}
                   ownerUnlocked={ownerUnlocked}
                 />
@@ -1050,7 +1494,23 @@ export default function App() {
                       isVisitorReadOnly={isVisitorReadOnly}
                     />
                   )}
-                  {leftTab === 'guide' && <StudyGuide topic={currentTopic} />}
+                  {leftTab === 'guide' && (
+                    <StudyGuide
+                      arena={activeArena}
+                      topic={enrichedTopic}
+                      moduleFlow={moduleFlow}
+                      loadingFlow={loadingModuleFlow}
+                      savingReading={savingReading}
+                      savingVideo={savingVideo}
+                      onToggleReadingCompleted={handleToggleReadingCompleted}
+                      onToggleVideoCompleted={handleToggleVideoCompleted}
+                      onVideoQuizSubmitted={handleVideoQuizSubmitted}
+                      videoQuizAttempts={videoQuizAttempts}
+                      writeProtected={writeProtected}
+                      ownerUnlocked={ownerUnlocked}
+                      onVisitorBlocked={handleVisitorBlocked}
+                    />
+                  )}
                   {leftTab === 'notebooks' && activeArena === 'dsa' && (
                     <NotebookViewer onLoadCode={handleLoadNotebookCode} />
                   )}
@@ -1080,14 +1540,38 @@ export default function App() {
                   />
                 </div>
 
-                <div className="h-2/5 min-h-0 bg-slate-950 select-text">
-                  <ConsoleOutput
-                    result={result}
-                    loading={executing}
-                    arena={activeArena}
-                    lastAction={lastAction}
-                    sqlDialect={sqlDialect}
-                  />
+                <div className="h-2/5 min-h-0 bg-slate-950 select-text flex flex-col overflow-y-auto">
+                  <div
+                    className={
+                      result?.status === 'ACCEPTED' && currentPostExerciseQuiz
+                        ? 'shrink-0 min-h-[160px]'
+                        : 'flex-1 min-h-0'
+                    }
+                  >
+                    <ConsoleOutput
+                      result={result}
+                      loading={executing}
+                      arena={activeArena}
+                      lastAction={lastAction}
+                      sqlDialect={sqlDialect}
+                    />
+                  </div>
+                  {result?.status === 'ACCEPTED' && currentPostExerciseQuiz && (
+                    <div className="shrink-0">
+                      <PostExerciseQuizModal
+                        quiz={currentPostExerciseQuiz}
+                        arena={activeArena}
+                        topicId={currentProblem?.topicId || currentTopic?.id || ''}
+                        parentId={currentProblem?.id || ''}
+                        mode="console"
+                        attemptInfo={currentPostExerciseAttempt}
+                        onSubmitted={handlePostExerciseSubmitted}
+                        writeProtected={writeProtected}
+                        ownerUnlocked={ownerUnlocked}
+                        onVisitorBlocked={handleVisitorBlocked}
+                      />
+                    </div>
+                  )}
                 </div>
               </section>
             </main>

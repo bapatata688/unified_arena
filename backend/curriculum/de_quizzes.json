@@ -8,15 +8,35 @@
     "scenario": "A team has 25 raw OLTP tables ingested into BigQuery/DuckDB. Engineers are querying `source('raw', 'orders')` directly inside 14 BI marts, causing repeated column renames and duplicated cleaning logic whenever the upstream schema shifts.",
     "question": "Which dbt Core layering rule fixes this architectural problem?",
     "options": [
-      { "id": "A", "text": "Keep all transformations inside a single ephemeral mart model" },
-      { "id": "B", "text": "Reference `source()` strictly inside 1:1 `staging/` models (materialized as views), and consume `ref()` downstream in intermediate/marts" },
-      { "id": "C", "text": "Duplicate the raw tables into 14 separate staging tables with custom business logic" },
-      { "id": "D", "text": "Disable `ref()` and hardcode physical table names across marts" }
+      {
+        "id": "A",
+        "text": "Consolidate all raw sources and BI aggregations directly into one `ephemeral` mart model per dashboard"
+      },
+      {
+        "id": "B",
+        "text": "Duplicate `source()` references across 14 separate staging models, embedding custom per-dashboard KPI filters inside each"
+      },
+      {
+        "id": "C",
+        "text": "Keep `source()` strictly in 1:1 `staging/` views and consume `ref()` downstream in intermediate/marts"
+      },
+      {
+        "id": "D",
+        "text": "Bypass `ref()` in marts and hardcode fully qualified warehouse table names to avoid DAG compilation overhead"
+      }
     ],
-    "correctOptionIds": ["B"],
-    "explanation": "Using 1:1 staging models (`stg_*`) as the sole entry point for `source()` isolates renaming, casting, and basic normalization to a single place. All intermediate and mart models consume `ref()` so upstream changes require only one edit.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["dbt", "architecture", "staging-marts"]
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Restricting `source()` to 1:1 `staging/` views centralizes column renaming, type casting, and timezone normalization in one place so downstream `ref()` models remain immune to upstream schema renames (C). Ephemeral marts bloat CTEs (A), duplicating `source()` multiplies drift (B), and hardcoding names breaks dbt’s DAG lineage and environment isolation (D).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "dbt",
+      "architecture",
+      "staging-marts"
+    ]
   },
   {
     "id": "de-dbt-mod-q2",
@@ -27,15 +47,35 @@
     "scenario": "An incremental `fct_orders` model uses `WHERE event_ts > (SELECT MAX(event_ts) FROM {{ this }})` with `incremental_strategy = 'append'`. Finance reports that orders arriving 4 hours late due to webhook retries are permanently missing from the mart.",
     "question": "Which change makes `fct_orders` resilient to late-arriving data and safe on reruns?",
     "options": [
-      { "id": "A", "text": "Switch to a 3-day lookback window with `>=`, define `unique_key='order_id'`, and use `merge` (or `insert_overwrite` on partition)" },
-      { "id": "B", "text": "Keep `append` and run the DAG twice per day" },
-      { "id": "C", "text": "Change `>` to `<` inside the `is_incremental()` block" },
-      { "id": "D", "text": "Materialize `fct_orders` as `ephemeral` so no rows are stored" }
+      {
+        "id": "A",
+        "text": "Use `>=` with a 3-day lookback window, declare `unique_key=\"order_id\"`, and set `merge` (or `insert_overwrite`)"
+      },
+      {
+        "id": "B",
+        "text": "Keep `incremental_strategy=\"append\"` and schedule the dbt run twice daily to catch delayed webhook payloads"
+      },
+      {
+        "id": "C",
+        "text": "Flip `>` to `<` inside the `is_incremental()` predicate so historical partitions re-append on every scheduled run"
+      },
+      {
+        "id": "D",
+        "text": "Materialize `fct_orders` as `ephemeral` so BI queries scan raw source tables directly without incremental state"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "A strict `> MAX(event_ts)` with `append` permanently drops ties and late-arriving rows. Combining a bounded lookback window (e.g., 3 days) with `unique_key` and `merge` or partitioned `insert_overwrite` captures late events idempotently without duplicating existing records.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["dbt", "incremental", "idempotency"]
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Strict `> MAX(event_ts)` with `append` drops timestamp ties and late events; a bounded 3-day lookback with `>=`, `unique_key`, and `merge`/`insert_overwrite` idempotently absorbs late arrivals without duplicates (A). Running `append` twice duplicates in-window rows (B), `<` skips new rows (C), and `ephemeral` re-computes full history on every query (D).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "dbt",
+      "incremental",
+      "idempotency"
+    ]
   },
   {
     "id": "de-dbt-mod-q3",
@@ -46,15 +86,35 @@
     "scenario": "Your 36 TB partitioned `fct_events` table adds ~100 GB/day. After switching to `materialized='incremental'` with `unique_key='event_id'` and `merge`, daily BigQuery On-Demand costs stay almost as high as a full refresh.",
     "question": "What is the most likely root cause and best fix?",
     "options": [
-      { "id": "A", "text": "The `is_incremental()` filter only pruned the source query, not the target table during `MERGE`; switch to `insert_overwrite` by partition or add `incremental_predicates`" },
-      { "id": "B", "text": "`view` materialization should be used for 36 TB analytical fact tables" },
-      { "id": "C", "text": "Remove `partition_by` so BigQuery scans sequentially" },
-      { "id": "D", "text": "Disable `is_incremental()` and rely on `dbt test`" }
+      {
+        "id": "A",
+        "text": "Materialize the 36 TB `fct_events` fact table as a `view` so BigQuery avoids storing incremental segments"
+      },
+      {
+        "id": "B",
+        "text": "Remove `partition_by` from `config()` so BigQuery executes sequential Capacitor scans across the entire table"
+      },
+      {
+        "id": "C",
+        "text": "Disable `is_incremental()` in `fct_events.sql` and enforce daily delta pruning exclusively via singular `dbt test` SQL checks"
+      },
+      {
+        "id": "D",
+        "text": "Target side of `MERGE` was unpruned; use partitioned `insert_overwrite` or `incremental_predicates`"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "Without `incremental_predicates` or `insert_overwrite` on a partitioned column, `MERGE INTO {{ this }}` can scan all partitions in the target table to search for `unique_key` matches. Pruning the target partition range drops daily scan costs by >95%.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["dbt", "finops", "merge-pruning"]
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Without `incremental_predicates` or partitioned `insert_overwrite`, `MERGE INTO {{ this }}` scans all 36 TB of target partitions to match `unique_key` (D). A `view` (A) or removing `partition_by` (B) forces full 36 TB scans on every read, and `dbt test` runs post-build without pruning `MERGE` (C).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "dbt",
+      "finops",
+      "merge-pruning"
+    ]
   },
   {
     "id": "de-dbt-mod-q4",
@@ -65,15 +125,35 @@
     "scenario": "A SaaS billing team needs to reconstruct the exact historical `plan_tier` each customer held on any past date, even though the source PostgreSQL table overwrites `plan_tier` in place and occasionally hard-deletes churned rows.",
     "question": "How should you configure a dbt Snapshot for full SCD Type 2 fidelity?",
     "options": [
-      { "id": "A", "text": "Materialize `dim_customers` as a view querying raw `customers`" },
-      { "id": "B", "text": "Use `strategy='check'`, `check_cols=['plan_tier']` (or `'all'`), and `invalidate_hard_deletes=true` inside `snapshots/`" },
-      { "id": "C", "text": "Use `materialized='incremental'` with `append` and no `valid_to` column" },
-      { "id": "D", "text": "Run `dbt snapshot --full-refresh` every morning to wipe history" }
+      {
+        "id": "A",
+        "text": "Use `strategy=\"check\"`, `check_cols=[\"plan_tier\"]`, and `invalidate_hard_deletes=true` inside `snapshots/`"
+      },
+      {
+        "id": "B",
+        "text": "Materialize `dim_customers` as a `view` over raw `customers` so every BI query reflects the live source state"
+      },
+      {
+        "id": "C",
+        "text": "Build `dim_customers` with `materialized=\"incremental\"` and `append`, relying on `updated_at` without `valid_to`"
+      },
+      {
+        "id": "D",
+        "text": "Schedule `dbt snapshot --full-refresh` every morning to rebuild the snapshot table cleanly from current rows"
+      }
     ],
-    "correctOptionIds": ["B"],
-    "explanation": "dbt Snapshots automatically maintain `dbt_valid_from` and `dbt_valid_to` for SCD Type 2. Using `strategy='check'` detects changes even without a reliable `updated_at` timestamp, and `invalidate_hard_deletes=true` closes out records removed from the source.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["dbt", "snapshots", "scd2"]
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "dbt Snapshots maintain SCD Type 2 intervals (`dbt_valid_from`/`dbt_valid_to`); `strategy=\"check\"` catches in-place overwrites without reliable `updated_at`, and `invalidate_hard_deletes=true` closes deleted rows (A). Views lose history (B), append lacks interval closing (C), and `--full-refresh` wipes historical versions (D).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "dbt",
+      "snapshots",
+      "scd2"
+    ]
   },
   {
     "id": "de-dbt-mod-q5",
@@ -84,15 +164,35 @@
     "scenario": "Engineers add a new `currency_code` column to `stg_orders` and deploy. The downstream incremental `fct_orders` model keeps default `on_schema_change` settings, and the next scheduled run succeeds green—yet `currency_code` is missing from production `fct_orders`.",
     "question": "Why did this happen and what config prevents silent schema drift?",
     "options": [
-      { "id": "A", "text": "Default `on_schema_change='ignore'` silently skips new columns on incremental runs; set `'append_new_columns'` or `'fail'` explicitly" },
-      { "id": "B", "text": "dbt only supports string columns in incremental models" },
-      { "id": "C", "text": "`currency_code` must be put in a separate `dbt seed` file" },
-      { "id": "D", "text": "Incremental models never allow new columns even with `--full-refresh`" }
+      {
+        "id": "A",
+        "text": "dbt incremental models automatically ignore new `STRING` columns unless declared inside `dbt seed` mappings"
+      },
+      {
+        "id": "B",
+        "text": "Default `on_schema_change=\"ignore\"` skips new columns silently; set `\"append_new_columns\"` or `\"fail\"`"
+      },
+      {
+        "id": "C",
+        "text": "Incremental models reject schema additions permanently in dbt Core even when executed with `--full-refresh`"
+      },
+      {
+        "id": "D",
+        "text": "BigQuery `MERGE` blocks adding nullable columns to partitioned tables unless `partition_by` is temporarily removed first"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "The default `on_schema_change='ignore'` skips added columns on incremental executions without failing. Setting `'append_new_columns'` evolves the table safely, while `'fail'` enforces strict contracts until a deliberate migration or full refresh runs.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["dbt", "schema-evolution", "incremental"]
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "By default, `on_schema_change=\"ignore\"` leaves the target schema unchanged and drops new columns on incremental runs without error; set `\"append_new_columns\"` or `\"fail\"` to prevent silent drift (B). A, C, and D misstate dbt incremental behavior and warehouse DDL capabilities.",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "dbt",
+      "schema-evolution",
+      "incremental"
+    ]
   },
   {
     "id": "de-dbt-ci-q1",
@@ -103,15 +203,35 @@
     "scenario": "A pipeline runs `dbt run` followed by `dbt test`. A duplicate `order_id` enters `stg_orders`, yet downstream marts `fct_orders` and `rpt_revenue` still get rebuilt with corrupted revenue before `dbt test` alerts.",
     "question": "Which command stops bad data from propagating downstream during execution?",
     "options": [
-      { "id": "A", "text": "`dbt compile --select +rpt_revenue`" },
-      { "id": "B", "text": "`dbt build` (runs and tests each node in DAG order before executing its children)" },
-      { "id": "C", "text": "`dbt docs generate`" },
-      { "id": "D", "text": "`dbt seed --full-refresh`" }
+      {
+        "id": "A",
+        "text": "`dbt compile --select +rpt_revenue` before running downstream BI extracts in the orchestrator"
+      },
+      {
+        "id": "B",
+        "text": "`dbt docs generate` followed by `dbt run --fail-fast` across all staging and mart layers"
+      },
+      {
+        "id": "C",
+        "text": "`dbt build`, which runs and tests each node in DAG order before running children"
+      },
+      {
+        "id": "D",
+        "text": "`dbt seed --full-refresh` paired with `store_failures: true` in `dbt_project.yml` after completing `dbt run`"
+      }
     ],
-    "correctOptionIds": ["B"],
-    "explanation": "`dbt build` interleaves execution and testing in topological DAG order. When a test with `severity: error` fails on `stg_orders`, dbt skips dependent downstream marts—preventing silent corruption and saving compute.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["dbt", "dbt-build", "data-quality"]
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "`dbt build` interleaves model runs and data tests node-by-node in topological order: an `error`-severity failure on `stg_orders` immediately halts `fct_orders` and `rpt_revenue` (C). `compile` (A), `docs generate` (B), and post-run `store_failures` (D) do not stop corrupted upstream data from rebuilding children.",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "dbt",
+      "dbt-build",
+      "data-quality"
+    ]
   },
   {
     "id": "de-dbt-ci-q2",
@@ -122,15 +242,35 @@
     "scenario": "Your team runs 180 dbt models and CI takes 35 minutes on every Pull Request because GitHub Actions rebuilds the entire project into a temporary PR schema.",
     "question": "Which dbt pattern cuts CI runtime and warehouse cost by ~90% without duplicating production tables?",
     "options": [
-      { "id": "A", "text": "Disable all data tests on Pull Requests and test only on Sundays" },
-      { "id": "B", "text": "Slim CI: `dbt build --select state:modified+ --defer --favor-state --state ./prod_artifacts`" },
-      { "id": "C", "text": "Convert every mart model into `ephemeral`" },
-      { "id": "D", "text": "Run `dbt run --full-refresh` against the production schema directly inside the PR" }
+      {
+        "id": "A",
+        "text": "Skip data tests on Pull Requests and run the full `dbt test` suite once weekly during Sunday maintenance"
+      },
+      {
+        "id": "B",
+        "text": "Convert all 180 intermediate and mart models into `ephemeral` CTEs so CI creates zero physical tables"
+      },
+      {
+        "id": "C",
+        "text": "Run `dbt run --full-refresh` directly against the live production schema during PR checks to save space"
+      },
+      {
+        "id": "D",
+        "text": "Slim CI: `dbt build --select state:modified+ --defer --favor-state --state ./prod_artifacts`"
+      }
     ],
-    "correctOptionIds": ["B"],
-    "explanation": "Slim CI compares the PR against production's `manifest.json`. `state:modified+` builds/tests only changed models and their descendants, while `--defer` resolves unchanged upstream parents directly from production schemas.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["dbt", "slim-ci", "github-actions"]
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Slim CI compares against production `manifest.json`: `state:modified+` builds/tests only changed models and descendants while `--defer --favor-state` reads unchanged parents directly from production (D). Skipping PR tests (A), making marts ephemeral (B), and mutating prod in PRs (C) break quality and safety.",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "dbt",
+      "slim-ci",
+      "github-actions"
+    ]
   },
   {
     "id": "de-dbt-ci-q3",
@@ -141,15 +281,35 @@
     "scenario": "A developer alters a SQL expression in `fct_transactions`, accidentally changing `net_amount` from `NUMERIC` to `FLOAT64`. Downstream financial models break due to precision rounding.",
     "question": "Which dbt Core governance feature catches exact column name and data type drift at build time before publishing?",
     "options": [
-      { "id": "A", "text": "Exposures" },
-      { "id": "B", "text": "Model Contracts (`config: { contract: { enforced: true } }`) with explicit `data_type` definitions" },
-      { "id": "C", "text": "`store_failures: false`" },
-      { "id": "D", "text": "Ephemeral materialization" }
+      {
+        "id": "A",
+        "text": "dbt Exposures declaring downstream dashboard owners and `depends_on` references in YAML"
+      },
+      {
+        "id": "B",
+        "text": "Model Contracts (`contract: { enforced: true }`) validating column names and `data_type`s"
+      },
+      {
+        "id": "C",
+        "text": "Setting `store_failures: false` globally on `unique` and `not_null` generic tests in `dbt_project.yml`"
+      },
+      {
+        "id": "D",
+        "text": "Switching `fct_transactions` to `materialized=\"ephemeral\"` so columns dynamically cast safely at BI read time"
+      }
     ],
-    "correctOptionIds": ["B"],
-    "explanation": "When `contract: { enforced: true }` is enabled on a model, dbt verifies at build time that the compiled SQL output matches every declared column name, `data_type`, and constraint (`not_null`). Any mismatch fails the build immediately.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["dbt", "data-contracts", "governance"]
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Enforced Model Contracts validate column names, exact `data_type`s, and constraints at build time, failing the build before `FLOAT64` precision drift reaches production (B). Exposures track lineage (A), `store_failures` toggles audit tables (C), and ephemeral models skip physical contract DDL (D).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "dbt",
+      "data-contracts",
+      "governance"
+    ]
   },
   {
     "id": "de-dbt-ci-q4",
@@ -160,15 +320,35 @@
     "scenario": "A custom Jinja macro calls `run_query('SELECT DISTINCT region FROM raw_regions')` at the top level of a model file. `dbt parse` and CI compilation crash with `'NoneType' object has no attribute 'columns'`.",
     "question": "Why does the macro crash during parsing and how do you fix it?",
     "options": [
-      { "id": "A", "text": "Wrap the `run_query()` call and result handling inside `{% if execute %} ... {% endif %}` because dbt evaluates Jinja during the parse phase without live query results" },
-      { "id": "B", "text": "Rename the macro file from `.sql` to `.jinja`" },
-      { "id": "C", "text": "Disable `ref()` inside macros" },
-      { "id": "D", "text": "Replace `SELECT DISTINCT` with `SELECT *`" }
+      {
+        "id": "A",
+        "text": "Wrap `run_query()` in `{% if execute %} ... {% endif %}` since parse-time lacks live results"
+      },
+      {
+        "id": "B",
+        "text": "Rename the macro extension from `.sql` to `.jinja` so dbt defers Jinja expansion until worker execution"
+      },
+      {
+        "id": "C",
+        "text": "Replace `SELECT DISTINCT` with `SELECT *` and remove `ref()` calls inside the macro to simplify parsing"
+      },
+      {
+        "id": "D",
+        "text": "Move the `run_query()` call into `dbt_project.yml` `vars:` so Jinja evaluates live warehouse queries before `dbt parse`"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "During parse/compile passes, `execute` is `False` so `run_query()` does not hit the warehouse and returns `None`. Guarding warehouse introspection with `{% if execute %}` prevents parse-time crashes while running cleanly at execution time.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["dbt", "jinja", "macros"]
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "During `dbt parse`/`compile`, `execute` is `False` so `run_query()` returns `None`; guarding warehouse introspection with `{% if execute %}` prevents parse-time `AttributeError` (A). Extension renaming (B), query edits (C), and `vars:` (D) do not bypass dbt’s two-pass parse/execute lifecycle.",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "dbt",
+      "jinja",
+      "macros"
+    ]
   },
   {
     "id": "de-dbt-ci-q5",
@@ -179,15 +359,36 @@
     "scenario": "You want to validate complex tax-calculation SQL edge cases (null discounts, negative refunds, rounding halves) without inserting fake records into production, AND know which BI dashboards depend on `fct_orders`.",
     "question": "Select ALL dbt Core features that directly solve these two needs.",
     "options": [
-      { "id": "A", "text": "dbt Unit Tests (mocked input/output rows in YAML)" },
-      { "id": "B", "text": "dbt Exposures referencing `ref('fct_orders')` for downstream dashboard lineage" },
-      { "id": "C", "text": "`dbt source freshness` to mock unit test rows" },
-      { "id": "D", "text": "Dropping `unique` tests from `schema.yml`" }
+      {
+        "id": "A",
+        "text": "dbt Unit Tests (mocked YAML input/expected rows) to test edge-case SQL logic safely offline"
+      },
+      {
+        "id": "B",
+        "text": "`dbt source freshness` configured with mocked YAML timestamps to simulate edge-case tax rows"
+      },
+      {
+        "id": "C",
+        "text": "Removing `unique` and `not_null` generic tests from `schema.yml` so mocked edge cases never block CI"
+      },
+      {
+        "id": "D",
+        "text": "dbt Exposures referencing `ref(\"fct_orders\")` to map downstream BI dashboards in the DAG"
+      }
     ],
-    "correctOptionIds": ["A", "B"],
-    "explanation": "dbt Unit Tests validate transformation logic with mocked input/expected rows prior to production data, while Exposures document downstream BI/ML consumers in the DAG for impact analysis (`+exposure:...`).",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["dbt", "unit-tests", "exposures"]
+    "correctOptionIds": [
+      "A",
+      "D"
+    ],
+    "explanation": "dbt Unit Tests verify SQL transformations against mocked input/output rows before touching production (A), while Exposures register downstream BI/ML consumers for impact analysis (`+exposure:...`, D). `source freshness` monitors landing SLAs (B), and removing schema tests degrades data quality (C).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "dbt",
+      "unit-tests",
+      "exposures"
+    ]
   },
   {
     "id": "de-spark-cat-q1",
@@ -198,15 +399,35 @@
     "scenario": "A PySpark job writes a `filter('event_date >= \"2026-11-01\"')`, `select('user_id', 'amt')`, and finally `groupBy('user_id').sum('amt')` on a 500 GB Parquet dataset.",
     "question": "Which optimization step inside Catalyst ensures Spark reads only 2 columns and skips older Parquet row groups?",
     "options": [
-      { "id": "A", "text": "Logical Optimization (Predicate Pushdown + Column Pruning)" },
-      { "id": "B", "text": "Calling `.collect()` on the Driver before filtering" },
-      { "id": "C", "text": "Disabling Tungsten off-heap memory" },
-      { "id": "D", "text": "Converting the DataFrame into a Python RDD first" }
+      {
+        "id": "A",
+        "text": "Logical Optimization (Predicate Pushdown + Column Pruning) pushing filters and schema to Parquet readers"
+      },
+      {
+        "id": "B",
+        "text": "Calling `.collect()` on the Driver first so Python filters unused columns before executors aggregate"
+      },
+      {
+        "id": "C",
+        "text": "Disabling Tungsten off-heap binary memory so JVM garbage collection compacts unused Parquet columns early"
+      },
+      {
+        "id": "D",
+        "text": "Converting the DataFrame into an untyped Python RDD before `.filter()` to bypass JVM schema analysis"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "Catalyst's rule-based Logical Optimizer pushes filter predicates down to the Parquet scanner (`PushedFilters`) and prunes unused columns (`ReadSchema`), dramatically shrinking disk and network I/O before execution begins.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["pyspark", "catalyst", "predicate-pushdown"]
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Catalyst’s Logical Optimizer pushes `WHERE` filters (`PushedFilters`) and column projections (`ReadSchema`) down to the Parquet reader, skipping row groups and unused columns (A). `.collect()` OOMs the Driver (B), disabling Tungsten slows execution (C), and RDDs lose Catalyst optimization (D).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "pyspark",
+      "catalyst",
+      "predicate-pushdown"
+    ]
   },
   {
     "id": "de-spark-cat-q2",
@@ -217,15 +438,35 @@
     "scenario": "After aggregating 200 GB into a tiny 30 MB daily summary across 200 shuffle partitions, Spark writes 200 Parquet files of ~150 KB each, slowing down downstream BI queries.",
     "question": "Which method reduces output files from 200 to 1 (or 2) right before `.write` with minimal or zero network shuffle?",
     "options": [
-      { "id": "A", "text": "`df.repartition(2000)`" },
-      { "id": "B", "text": "`df.coalesce(1)`" },
-      { "id": "C", "text": "`df.cache()` without unpersisting" },
-      { "id": "D", "text": "`df.distinct()`" }
+      {
+        "id": "A",
+        "text": "`df.repartition(2000)` before `.write.parquet()` to distribute small summaries evenly across executors"
+      },
+      {
+        "id": "B",
+        "text": "`df.cache()` without `.unpersist()` so Spark merges output blocks inside Storage memory automatically"
+      },
+      {
+        "id": "C",
+        "text": "`df.coalesce(1)` right before `.write`, merging local partitions with minimal or zero network shuffle"
+      },
+      {
+        "id": "D",
+        "text": "`df.distinct()` followed by `repartition(200)` to compact duplicate metadata headers prior to writing"
+      }
     ],
-    "correctOptionIds": ["B"],
-    "explanation": "`coalesce(n)` strictly decreases partition count by merging local partitions on existing executors without triggering a full shuffle—making it ideal right before writing small aggregated outputs. `repartition(n)` triggers a full shuffle (used when increasing partitions or rebalancing skew).",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["pyspark", "coalesce", "small-files"]
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "`coalesce(1)` reduces partitions without a full network shuffle by combining local partitions before writing the 30 MB output (C). `repartition(2000)` worsens small files with a shuffle (A), `.cache()` doesn’t change file count (B), and `distinct()` adds an unnecessary shuffle (D).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "pyspark",
+      "coalesce",
+      "small-files"
+    ]
   },
   {
     "id": "de-spark-cat-q3",
@@ -236,15 +477,35 @@
     "scenario": "A junior engineer replaces `F.upper(F.trim(F.col('email')))` with a standard `@F.udf('string')` Python function on 400M rows. Job duration jumps from 40 seconds to 19 minutes.",
     "question": "Why is the standard Python UDF so much slower than built-in `pyspark.sql.functions`?",
     "options": [
-      { "id": "A", "text": "Built-in expressions compile into JVM bytecode via Tungsten Whole-Stage Codegen, whereas standard Python UDFs serialize every row between JVM and Python processes via pickle" },
-      { "id": "B", "text": "Built-in functions skip reading data from disk" },
-      { "id": "C", "text": "Python UDFs automatically disable network encryption" },
-      { "id": "D", "text": "Catalyst only runs Python UDFs on Tuesdays" }
+      {
+        "id": "A",
+        "text": "Built-in functions skip reading Parquet files from disk by serving cached strings from the Driver catalog"
+      },
+      {
+        "id": "B",
+        "text": "Built-ins compile via Tungsten Codegen; Python UDFs pickle every row between JVM and Python"
+      },
+      {
+        "id": "C",
+        "text": "Standard Python UDFs disable TLS encryption between executors, forcing Spark into single-threaded fallback retries"
+      },
+      {
+        "id": "D",
+        "text": "Catalyst compiles Python UDFs into Hive MapReduce v1 stages instead of running inside Spark executors"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "Standard Python UDFs force row-by-row pickle serialization across the JVM↔Python boundary and break Catalyst optimizations and Whole-Stage Codegen. Use built-in `pyspark.sql.functions` first, or vectorized `@pandas_udf` (Apache Arrow) when custom Python is unavoidable.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["pyspark", "tungsten", "udf"]
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Built-in `pyspark.sql.functions` run natively inside the JVM with Tungsten Whole-Stage Codegen, whereas standard Python UDFs serialize every row via pickle between JVM and Python workers (B). A, C, and D fabricate non-existent Spark mechanics.",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "pyspark",
+      "tungsten",
+      "udf"
+    ]
   },
   {
     "id": "de-spark-cat-q4",
@@ -255,15 +516,35 @@
     "scenario": "An ETL script executes `rows = spark.read.parquet('s3://logs/180gb/').collect()` to iterate over records in Python on the Driver. The job crashes with `OutOfMemoryError: Java heap space` on the Driver while Executors remain mostly idle.",
     "question": "What caused the crash and what is the proper fix?",
     "options": [
-      { "id": "A", "text": "`.collect()` pulls the entire 180 GB distributed dataset into the single Driver's memory; keep transforms distributed and persist outputs directly with `.write.parquet()`" },
-      { "id": "B", "text": "Increase executor count from 10 to 100 while keeping `.collect()`" },
-      { "id": "C", "text": "Replace `.collect()` with `.toPandas()` on the full 180 GB dataset" },
-      { "id": "D", "text": "Call `.cache()` before `.collect()`" }
+      {
+        "id": "A",
+        "text": "Scale the cluster from 10 to 100 executors while keeping `.collect()` so distributed tasks stream faster to the Driver"
+      },
+      {
+        "id": "B",
+        "text": "Replace `.collect()` with `.toPandas()` over all 180 GB so Apache Arrow manages Driver memory cleanly"
+      },
+      {
+        "id": "C",
+        "text": "Call `.cache()` on the 180 GB DataFrame before `.collect()` so rows stream from executor Storage memory"
+      },
+      {
+        "id": "D",
+        "text": "`.collect()` pulls 180 GB onto the single Driver JVM; persist directly via `.write.parquet()`"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "Both `.collect()` and `.toPandas()` materialize all partitions onto the single Driver JVM/Python process. Never call them on large datasets; perform filtering/aggregation in Spark and write directly from executors to distributed storage.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["pyspark", "driver-oom", "architecture"]
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Both `.collect()` and `.toPandas()` pull every partition into the single Driver node, causing Driver OOM regardless of executor count (A, B) or `.cache()` (C); persist large datasets directly from executors via `.write.parquet()` (D).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "pyspark",
+      "driver-oom",
+      "architecture"
+    ]
   },
   {
     "id": "de-spark-cat-q5",
@@ -274,15 +555,37 @@
     "scenario": "You are reviewing a PySpark DAG execution plan using `df.explain(mode='formatted')` before shipping to production.",
     "question": "Which statements accurately distinguish Narrow vs Wide transformations and Stage boundaries?",
     "options": [
-      { "id": "A", "text": "`filter`, `select`, and `withColumn` are Narrow transformations that execute within a single Stage with no Shuffle" },
-      { "id": "B", "text": "`groupBy`, `join` (non-broadcast), and `repartition` are Wide transformations that introduce an `Exchange` (Shuffle) boundary between Stages" },
-      { "id": "C", "text": "`coalesce(1)` always creates a full network shuffle Stage" },
-      { "id": "D", "text": "Each Task in a Stage processes one partition" }
+      {
+        "id": "A",
+        "text": "`filter`, `select`, and `withColumn` are Narrow transforms pipelined inside one Stage without a Shuffle"
+      },
+      {
+        "id": "B",
+        "text": "`groupBy`, non-broadcast `join`, and `repartition` are Wide transforms creating `Exchange` Stage boundaries"
+      },
+      {
+        "id": "C",
+        "text": "`coalesce(1)` always inserts a full all-to-all network `Exchange` Stage identical to `repartition(1)`"
+      },
+      {
+        "id": "D",
+        "text": "Within any Spark Stage, each Task processes exactly one partition on an executor core slot"
+      }
     ],
-    "correctOptionIds": ["A", "B", "D"],
-    "explanation": "Narrow transforms operate locally on one partition per task without network redistribution; Wide transforms trigger `Exchange` shuffles across executors defining new Stage boundaries. `coalesce(n)` avoids a full shuffle when decreasing partitions.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["pyspark", "dag", "shuffle"]
+    "correctOptionIds": [
+      "A",
+      "B",
+      "D"
+    ],
+    "explanation": "Narrow transforms stay 1-to-1 within a Stage (A), Wide transforms trigger `Exchange` shuffles that cut Stages (B), and 1 Task = 1 partition (D). By contrast, `coalesce(1)` merges local partitions without a full shuffle (C fails).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "pyspark",
+      "dag",
+      "shuffle"
+    ]
   },
   {
     "id": "de-spark-join-q1",
@@ -293,15 +596,35 @@
     "scenario": "You join a 600 GB `fct_events` table against a 3 MB `dim_countries` reference table on `country_code`.",
     "question": "Which join strategy avoids shuffling the 600 GB fact table?",
     "options": [
-      { "id": "A", "text": "Broadcast Hash Join (BHJ)" },
-      { "id": "B", "text": "Sort-Merge Join (SMJ) with 2,000 shuffle partitions" },
-      { "id": "C", "text": "Cartesian Cross Join" },
-      { "id": "D", "text": "Broadcast Nested Loop Join" }
+      {
+        "id": "A",
+        "text": "Sort-Merge Join (SMJ) with `spark.sql.shuffle.partitions = 2000` to spread 600 GB across more tasks"
+      },
+      {
+        "id": "B",
+        "text": "Broadcast Hash Join (BHJ), replicating the 3 MB dimension table to every executor for local map-side joins"
+      },
+      {
+        "id": "C",
+        "text": "Cartesian Cross Join followed by a post-join `.filter()` on `country_code` using Tungsten off-heap buffers"
+      },
+      {
+        "id": "D",
+        "text": "Broadcast Nested Loop Join scanning every row pair across all partitions of `fct_events` and `dim_countries`"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "With a 3 MB dimension table (well under the 10 MB default `autoBroadcastJoinThreshold`), Spark broadcasts a hash table of `dim_countries` to every executor so `fct_events` is joined locally with zero shuffle.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["pyspark", "broadcast-join", "optimization"]
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Since 3 MB is well under the 10 MB `autoBroadcastJoinThreshold`, BHJ broadcasts `dim_countries` to all executors so `fct_events` joins locally with zero shuffle (B). SMJ shuffles 600 GB (A), while Cross Join (C) and Nested Loop Join (D) explode into O(N * M) comparisons.",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "pyspark",
+      "broadcast-join",
+      "optimization"
+    ]
   },
   {
     "id": "de-spark-join-q2",
@@ -312,15 +635,35 @@
     "scenario": "In Spark UI, a Sort-Merge Join stage shows `199/200` tasks finish in 3 seconds, while `1` task runs for 22 minutes with 38 GB of Shuffle Read and massive Disk Spill before failing with OOM.",
     "question": "What is happening and what is the canonical fix if a single hot key (`NULL` or `guest_id`) dominates?",
     "options": [
-      { "id": "A", "text": "Data Skew: filter/isolate `NULL`/dummy keys before joining, enable AQE `spark.sql.adaptive.skewJoin.enabled`, or apply Key Salting" },
-      { "id": "B", "text": "Increase `spark.sql.shuffle.partitions` from 200 to 2,000 — that alone splits the identical `guest_id` key across multiple tasks" },
-      { "id": "C", "text": "Switch from Parquet to uncompressed CSV" },
-      { "id": "D", "text": "Call `.coalesce(1)` before the join" }
+      {
+        "id": "A",
+        "text": "Raise `spark.sql.shuffle.partitions` from 200 to 2,000 so Spark splits the identical `guest_id` key across tasks"
+      },
+      {
+        "id": "B",
+        "text": "Convert the storage format from Parquet to uncompressed CSV so tasks avoid columnar decompression overhead"
+      },
+      {
+        "id": "C",
+        "text": "Data Skew: isolate `NULL`/dummy keys early, enable AQE `skewJoin.enabled`, or apply composite Key Salting"
+      },
+      {
+        "id": "D",
+        "text": "Call `.coalesce(1)` before the join so all 200 tasks combine into one sequential high-memory executor slot"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "Raising `shuffle.partitions` does NOT split a single hot key because `hash(key) % N` still hashes every row with the same key into the same partition! Isolating NULLs, enabling AQE skew join handling, or manually salting the key spreads the hot key across multiple tasks.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["pyspark", "data-skew", "salting"]
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "One hot key (`NULL`/`guest_id`) routes millions of rows to 1 reducer partition; isolating NULLs, enabling AQE skewJoin, or salting spreads that key across tasks (C). Raising `shuffle.partitions` hashes the same key to 1 bucket anyway (A), CSV increases I/O (B), and `coalesce(1)` worsens OOM (D).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "pyspark",
+      "data-skew",
+      "salting"
+    ]
   },
   {
     "id": "de-spark-join-q3",
@@ -331,15 +674,35 @@
     "scenario": "You run a targeted backfill for only `event_date = '2026-11-05'` using `df.write.mode('overwrite').partitionBy('event_date').parquet('s3://silver/events/')` with default Spark settings. Afterward, every other date in the historical table has vanished.",
     "question": "Which Spark configuration prevents wiping unrelated partitions?",
     "options": [
-      { "id": "A", "text": "`spark.sql.sources.partitionOverwriteMode = 'dynamic'`" },
-      { "id": "B", "text": "`spark.sql.shuffle.partitions = 1`" },
-      { "id": "C", "text": "`mode('append')` with no deduplication" },
-      { "id": "D", "text": "`option('compression', 'gzip')`" }
+      {
+        "id": "A",
+        "text": "Set `spark.sql.shuffle.partitions = 1` so Spark writes a single atomic file per partition directory"
+      },
+      {
+        "id": "B",
+        "text": "Use `mode(\"append\")` without deduplication or partition checks so prior dates remain untouched on retries"
+      },
+      {
+        "id": "C",
+        "text": "Set `.option(\"compression\", \"gzip\")` instead of Snappy/ZSTD during `.write.partitionBy(\"event_date\")`"
+      },
+      {
+        "id": "D",
+        "text": "Set `spark.sql.sources.partitionOverwriteMode = \"dynamic\"` so only present partitions are overwritten"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "By default (`static`), `mode('overwrite')` deletes the entire root table directory before writing new partitions. Setting `partitionOverwriteMode='dynamic'` instructs Spark to overwrite only the partition directories actually present in the DataFrame being written.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["pyspark", "parquet", "idempotency"]
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Default `static` overwrite wipes the entire table root before writing; `partitionOverwriteMode=\"dynamic\"` replaces only the `event_date` partitions present in the DataFrame (D). `shuffle.partitions=1` (A) and `compression` (C) don’t alter overwrite scope, and `append` (B) breaks idempotency.",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "pyspark",
+      "parquet",
+      "idempotency"
+    ]
   },
   {
     "id": "de-spark-join-q4",
@@ -350,15 +713,35 @@
     "scenario": "An engineer proposes partitioning a 2 TB event lakehouse by `user_id` (4 million distinct users) in plain Parquet on cloud object storage.",
     "question": "Why will this design fail in production and what should replace it?",
     "options": [
-      { "id": "A", "text": "High-cardinality `partitionBy('user_id')` creates millions of tiny files/prefixes and stalls metadata listing; partition by low-cardinality `event_date` (or use Iceberg hidden partitioning / bucketing)" },
-      { "id": "B", "text": "Parquet forbids integer partition columns" },
-      { "id": "C", "text": "Object storage limits buckets to 10 folders total" },
-      { "id": "D", "text": "Plain Parquet automatically compacts tiny files every night" }
+      {
+        "id": "A",
+        "text": "Parquet specification strictly forbids integer-typed columns inside `partitionBy()` directory hierarchies"
+      },
+      {
+        "id": "B",
+        "text": "Cloud object storage enforces a hard platform limit of 10 top-level partition directories per bucket prefix path"
+      },
+      {
+        "id": "C",
+        "text": "High-cardinality `partitionBy(\"user_id\")` spawns millions of tiny files; partition by `event_date`"
+      },
+      {
+        "id": "D",
+        "text": "Plain Parquet automatically runs background compaction every midnight, making high-cardinality folders redundant"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "Directory-based partitioning requires low cardinality so files remain ~128–256 MB. Partitioning by 4M user IDs explodes metadata listings and creates tiny unreadable files. Use `event_date` partitions and Iceberg/Delta bucketing or Z-ordering/clustering for `user_id`.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["pyspark", "partitioning", "iceberg"]
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Partitioning by 4M distinct `user_id` values creates millions of tiny files and stalls S3/GCS metadata listing; partition coarsely by `event_date` (~128–256 MB files) and use Iceberg hidden partitioning/bucketing or Z-ordering for `user_id` (C). A, B, and D are false.",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "pyspark",
+      "partitioning",
+      "iceberg"
+    ]
   },
   {
     "id": "de-spark-join-q5",
@@ -369,15 +752,35 @@
     "scenario": "Your team writes `a.join(b, on=(a.email == b.email) | (a.backup_email == b.email))` between two 50M-row DataFrames. Spark chooses `BroadcastNestedLoopJoin` and times out.",
     "question": "How do you refactor this join back into scalable equi-joins?",
     "options": [
-      { "id": "A", "text": "Split the `OR` condition into two separate equi-joins (`email == email` and `backup_email == email`), then combine with `unionByName` and deduplicate" },
-      { "id": "B", "text": "Force `F.broadcast(b)` on the 50M-row table" },
-      { "id": "C", "text": "Convert both tables to JSON strings before joining" },
-      { "id": "D", "text": "Add a third `OR` clause to help Catalyst" }
+      {
+        "id": "A",
+        "text": "Force `F.broadcast(b)` on the 50M-row DataFrame so `BroadcastNestedLoopJoin` runs entirely inside Driver RAM"
+      },
+      {
+        "id": "B",
+        "text": "Split the `OR` into two equi-joins (`email`, `backup_email`), then `unionByName` + deduplicate"
+      },
+      {
+        "id": "C",
+        "text": "Serialize both 50M-row tables into JSON strings before joining so Catalyst skips nested-loop planning"
+      },
+      {
+        "id": "D",
+        "text": "Append a third `OR` fallback clause inside the join expression so AQE converts it into a Sort-Merge Join"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "Disjunctions (`OR`) prevent hash/sort-merge equi-join execution, forcing an `O(N × M)` nested-loop join. Splitting into two equi-joins restores `O(N + M)` Sort-Merge/Hash Join scaling followed by union and deduplication.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["pyspark", "joins", "catalyst"]
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Disjunctive `OR` join conditions prevent hash/sort-merge equi-joins and degrade to `O(N * M)` nested loops; splitting into two equi-joins followed by `unionByName` and deduplication restores `O(N + M)` scaling (B). Broadcasting 50M rows OOMs (A), and JSON/more ORs don’t enable equi-joins (C, D).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "pyspark",
+      "joins",
+      "catalyst"
+    ]
   },
   {
     "id": "de-af-dag-q1",
@@ -385,18 +788,38 @@
     "topicId": "de-airflow-dags-idempotency",
     "difficulty": "Easy",
     "type": "single_choice",
-    "scenario": "An `@daily` Airflow DAG covers the interval from `2027-01-04 00:00` to `2027-01-05 00:00`. A task inside it uses `datetime.now().strftime('%Y-%m-%d')` to query the database for daily orders.",
+    "scenario": "An `@daily` Airflow DAG covers the interval from `2027-01-04 12:00 AM` to `2027-01-05 12:00 AM`. A task inside it uses `datetime.now().strftime('%Y-%m-%d')` to query the database for daily orders.",
     "question": "What goes wrong when you backfill `2027-01-04` two weeks later on `2027-01-18`?",
     "options": [
-      { "id": "A", "text": "The task ignores `2027-01-04` and extracts `2027-01-18` data, corrupting history; use the logical date `{{ ds }}` / `data_interval_start` instead" },
-      { "id": "B", "text": "Airflow automatically rewrites `datetime.now()` to match the historical date" },
-      { "id": "C", "text": "Nothing goes wrong; `datetime.now()` is idempotent by default" },
-      { "id": "D", "text": "Airflow blocks backfills for Python tasks" }
+      {
+        "id": "A",
+        "text": "Airflow automatically rewrites `datetime.now()` expressions at runtime to match the historical `data_interval_start`"
+      },
+      {
+        "id": "B",
+        "text": "Nothing breaks: `datetime.now()` is deterministic and idempotent inside `TaskFlow` `@task` Python decorators"
+      },
+      {
+        "id": "C",
+        "text": "Airflow blocks historical CLI backfills for any Python task that does not declare `catchup=True` on the DAG"
+      },
+      {
+        "id": "D",
+        "text": "It queries `2027-01-18` instead of `2027-01-04`, corrupting history; use `{{ ds }}` / `data_interval_start`"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "`datetime.now()` makes tasks non-idempotent and breaks historical backfills. Always derive query windows and output partition paths from Airflow's logical context (`ds`, `data_interval_start`, `data_interval_end`).",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["airflow", "idempotency", "backfill"]
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Using wall-clock `datetime.now()` breaks temporal idempotency and pulls today’s rows during historical backfills; always derive intervals and partition paths from Airflow’s logical date `ds` / `data_interval_start` (D). A, B, and C are false.",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "airflow",
+      "idempotency",
+      "backfill"
+    ]
   },
   {
     "id": "de-af-dag-q2",
@@ -407,15 +830,35 @@
     "scenario": "After adding a new DAG file that calls `Variable.get('api_config')` and `requests.get('https://api.internal/tables')` at the top level (outside any `@task`), CPU on Airflow's Metadata PostgreSQL database spikes to 95% and other DAGs stop scheduling.",
     "question": "Why did this single DAG destabilize the entire Scheduler?",
     "options": [
-      { "id": "A", "text": "The Scheduler re-parses every DAG file every few seconds, executing top-level DB/HTTP calls continuously; move them inside task functions or Jinja templates" },
-      { "id": "B", "text": "Airflow cannot run Python files longer than 100 lines" },
-      { "id": "C", "text": "`requests` is incompatible with PostgreSQL" },
-      { "id": "D", "text": "Top-level calls only run once a year, so it must be unrelated" }
+      {
+        "id": "A",
+        "text": "Airflow Scheduler rejects or throttles Python DAG files exceeding 100 lines during periodic Metadata DB synchronization"
+      },
+      {
+        "id": "B",
+        "text": "The `requests` library holds an open PostgreSQL transaction lock whenever imported in the same environment"
+      },
+      {
+        "id": "C",
+        "text": "Scheduler parses DAGs every few seconds, flooding DB/HTTP; move `Variable.get()` inside tasks"
+      },
+      {
+        "id": "D",
+        "text": "Top-level module statements execute only once per year on initial deploy, so the DB spike must be unrelated"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "Top-level code in `dags/*.py` executes on every Scheduler parse cycle (every few seconds). Network calls, heavy imports, and `Variable.get()` belong inside task execution functions (or Jinja `{{ var.value.* }}` template fields).",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["airflow", "scheduler", "best-practices"]
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "The Scheduler parses every `.py` file in `dags/` every few seconds, so top-level `Variable.get()` and `requests.get()` execute continuously and overload Postgres/APIs; move them inside `@task`/operators or Jinja templates (C). A, B, and D are false.",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "airflow",
+      "scheduler",
+      "best-practices"
+    ]
   },
   {
     "id": "de-af-dag-q3",
@@ -426,15 +869,35 @@
     "scenario": "A TaskFlow `@task` returns a 600 MB Pandas DataFrame so the next `@task` can read it directly via XCom.",
     "question": "Why is this an anti-pattern and what is the production solution?",
     "options": [
-      { "id": "A", "text": "Default XCom stores serialized payloads inside Airflow's Metadata DB; write the DataFrame to Parquet in object storage and return only the small URI path via XCom" },
-      { "id": "B", "text": "XCom can only transfer integer values between tasks" },
-      { "id": "C", "text": "Disable XCom and paste the DataFrame inside a DAG `tags` list" },
-      { "id": "D", "text": "Store the 600 MB DataFrame in an Airflow `Variable`" }
+      {
+        "id": "A",
+        "text": "Default XCom stores payloads in Metadata DB; write Parquet to object storage and return its URI"
+      },
+      {
+        "id": "B",
+        "text": "Airflow XCom strictly rejects all types except scalar integers and timestamps between TaskFlow `@task` steps"
+      },
+      {
+        "id": "C",
+        "text": "Disable XCom and serialize the 600 MB DataFrame JSON inside the DAG `tags` metadata array between downstream tasks"
+      },
+      {
+        "id": "D",
+        "text": "Store the 600 MB DataFrame inside an Airflow `Variable` key so workers read it without touching XCom tables"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "XCom is backed by the Metadata DB (PostgreSQL) and designed for tiny metadata (<1 MB). Passing giant DataFrames bloats/crashes the DB and Webserver. Persist intermediate data to Parquet in GCS/S3/object storage and pass only its URI (or use a custom XCom backend).",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["airflow", "xcom", "taskflow"]
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Standard XCom persists serialized objects in Airflow’s Metadata DB, crashing Postgres/Webserver on 600 MB DataFrames; write Parquet to GCS/S3 and pass only the URI string (or use a custom Object Storage XCom backend, A). XCom supports JSON/primitives (B), and `tags`/`Variable` also hit the Metadata DB (C, D).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "airflow",
+      "xcom",
+      "taskflow"
+    ]
   },
   {
     "id": "de-af-dag-q4",
@@ -445,15 +908,35 @@
     "scenario": "You deploy a new `@daily` DAG on `2027-02-01` with `start_date=pendulum.datetime(2026, 1, 1)` and forget to set `catchup=False`. Within minutes, 396 historical DAG runs trigger simultaneously and rate-limit the source API.",
     "question": "What is the recommended production configuration for historical backfills?",
     "options": [
-      { "id": "A", "text": "Set `catchup=False` (and `max_active_runs=1` when needed), keep the DAG idempotent with `ds`, and run controlled backfills explicitly via CLI when required" },
-      { "id": "B", "text": "Use `start_date=datetime.now()` so no runs ever start" },
-      { "id": "C", "text": "Set `catchup=True` with `retries=50`" },
-      { "id": "D", "text": "Delete the Metadata DB after each run" }
+      {
+        "id": "A",
+        "text": "Set `start_date=datetime.now()` on every production DAG so the Scheduler never schedules past intervals"
+      },
+      {
+        "id": "B",
+        "text": "Set `catchup=False` (`max_active_runs=1`), keep tasks `ds`-idempotent, and run bounded CLI backfills"
+      },
+      {
+        "id": "C",
+        "text": "Keep `catchup=True` with `retries=50` so all 396 historical DAG runs keep retrying until the source API recovers"
+      },
+      {
+        "id": "D",
+        "text": "Truncate the Airflow Metadata DB `dag_run` table after each deployment to clear unwanted historical schedules"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "Defaulting `catchup=False` prevents accidental run storms on deploy or unpause. Keep your DAG parameterized by `ds` so you can deliberately backfill date ranges with `airflow dags backfill` and bounded concurrency.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["airflow", "catchup", "backfill"]
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Defaulting `catchup=False` prevents 396-run deploy storms while `ds`-parameterized tasks enable deliberate, rate-controlled `airflow dags backfill` runs (B). Dynamic `datetime.now()` `start_date` breaks scheduling (A), `catchup=True` + 50 retries DDoSes APIs (C), and wiping `dag_run` destroys audit state (D).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "airflow",
+      "catchup",
+      "backfill"
+    ]
   },
   {
     "id": "de-af-dag-q5",
@@ -464,15 +947,35 @@
     "scenario": "Which statement accurately describes when Airflow's `KubernetesExecutor` excels compared to a static `LocalExecutor`?",
     "question": "Choose the strongest architectural match for `KubernetesExecutor`.",
     "options": [
-      { "id": "A", "text": "Tasks need isolated Python dependency images per task, dynamic pod sizing, and scale-to-zero idle compute cost" },
-      { "id": "B", "text": "You want 50 sub-second micro-tasks running inside a single laptop process" },
-      { "id": "C", "text": "You need to bypass using any Metadata DB" },
-      { "id": "D", "text": "Tasks must share in-memory Python global variables directly" }
+      {
+        "id": "A",
+        "text": "You need 50 sub-second micro-tasks running inside one shared laptop process with minimal container startup delay"
+      },
+      {
+        "id": "B",
+        "text": "You want Airflow to execute DAGs without maintaining any PostgreSQL Metadata Database connection"
+      },
+      {
+        "id": "C",
+        "text": "Tasks need isolated per-task Docker dependency images, dynamic pod resource limits, and scale-to-zero idle cost"
+      },
+      {
+        "id": "D",
+        "text": "Tasks must share mutable in-memory Python global variables directly across steps without XCom or external storage"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "`KubernetesExecutor` launches an ephemeral pod per task instance, allowing custom Docker images, strict resource limits (`requests/limits`), task isolation, and zero idle worker cost when the cluster isn't running tasks.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["airflow", "executors", "kubernetes"]
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "`KubernetesExecutor` spins up an ephemeral pod per task instance, delivering dependency isolation, custom CPU/RAM limits, and zero idle worker cost (C). Pod startup (~seconds) hurts sub-second micro-tasks (A), Metadata DB is always required (B), and separate pods cannot share in-process globals (D).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "airflow",
+      "executors",
+      "kubernetes"
+    ]
   },
   {
     "id": "de-af-ops-q1",
@@ -483,15 +986,35 @@
     "scenario": "Twelve DAGs wait up to 6 hours each for partner files using sensors configured with `mode='poke'`. All 12 worker slots stay pinned at 2% CPU, starving urgent production ETL tasks.",
     "question": "Which configuration frees the worker slots completely while waiting for external files?",
     "options": [
-      { "id": "A", "text": "Use `deferrable=True` (with the `Triggerer` service running `asyncio`) — or `mode='reschedule'` if no Triggerer exists" },
-      { "id": "B", "text": "Lower `poke_interval` from 60s to 1s" },
-      { "id": "C", "text": "Remove timeouts from all sensors" },
-      { "id": "D", "text": "Move `time.sleep(21600)` into a `PythonOperator`" }
+      {
+        "id": "A",
+        "text": "Lower `poke_interval` from 60s to 1s so each sensor checks faster and finishes earlier within the worker slot"
+      },
+      {
+        "id": "B",
+        "text": "Enable `deferrable=True` (async Triggerer `asyncio` loop) — or `mode=\"reschedule\"` if no Triggerer runs"
+      },
+      {
+        "id": "C",
+        "text": "Remove `timeout` parameters from all sensors so waiting tasks stay queued safely without failing pipelines"
+      },
+      {
+        "id": "D",
+        "text": "Replace sensors with `time.sleep(21600)` inside a `PythonOperator` to avoid polling Metadata DB state"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "Deferrable operators/sensors suspend execution, release the worker slot immediately, and offload lightweight async waiting to the `Triggerer` process. If Triggerer isn't deployed, `mode='reschedule'` releases the slot between checks.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["airflow", "deferrable", "sensors"]
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "`deferrable=True` suspends the task and frees the worker slot immediately while the lightweight async Triggerer monitors completion (`mode=\"reschedule\"` is the fallback without Triggerer, B). Lowering `poke_interval` (A), removing timeouts (C), and `time.sleep` (D) still pin worker slots.",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "airflow",
+      "deferrable",
+      "sensors"
+    ]
   },
   {
     "id": "de-af-ops-q2",
@@ -502,15 +1025,35 @@
     "scenario": "You enable `deferrable=True` on an async cloud sensor inside your local `docker-compose.yml`, which runs `webserver`, `scheduler`, and `worker`. Every task enters the `deferred` state and hangs indefinitely.",
     "question": "What component is missing from your deployment?",
     "options": [
-      { "id": "A", "text": "The `airflow triggerer` service daemon required to run async triggers and wake deferred tasks" },
-      { "id": "B", "text": "A second Redis queue" },
-      { "id": "C", "text": "Enabling `catchup=True`" },
-      { "id": "D", "text": "Setting `mode='poke'` alongside `deferrable=True`" }
+      {
+        "id": "A",
+        "text": "A second dedicated Redis Celery broker queue exclusively for deferred operator callbacks"
+      },
+      {
+        "id": "B",
+        "text": "Enabling `catchup=True` on the DAG so the Scheduler wakes deferred sensor tasks every interval"
+      },
+      {
+        "id": "C",
+        "text": "The `airflow triggerer` daemon service needed to run async triggers and wake deferred tasks"
+      },
+      {
+        "id": "D",
+        "text": "Setting `mode=\"poke\"` alongside `deferrable=True` so Celery workers poll the Triggerer queue locally every minute"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "Deferred tasks wait on events evaluated by the separate `airflow triggerer` process. Without a healthy Triggerer daemon running, deferred tasks remain paused indefinitely.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["airflow", "triggerer", "operations"]
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Deferred tasks hand off async waiting to the separate `airflow triggerer` daemon; without it running, tasks remain stuck in `deferred` forever (C). Adding Redis queues (A), `catchup=True` (B), or `mode=\"poke\"` (D) does not run `asyncio` triggers.",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "airflow",
+      "triggerer",
+      "operations"
+    ]
   },
   {
     "id": "de-af-ops-q3",
@@ -521,15 +1064,35 @@
     "scenario": "A Dynamic Task Mapping DAG (`process_file.expand(path=list_files())`) worked smoothly with 8 files in staging. One morning, a partner uploads a backlog of 6,500 files, crashing the task with `TooManyMappedTasks` and bogging down the Grid UI.",
     "question": "How should you redesign the mapped step for production resilience?",
     "options": [
-      { "id": "A", "text": "Group the discovered file paths into bounded chunks (e.g., 100 files per chunk) before `.expand()`, and set `max_active_tis_per_dag`" },
-      { "id": "B", "text": "Turn off logging in Airflow" },
-      { "id": "C", "text": "Hardcode 6,500 separate Python tasks inside the DAG file" },
-      { "id": "D", "text": "Pass all 6,500 file contents inside one XCom string" }
+      {
+        "id": "A",
+        "text": "Batch file paths into bounded chunks before `.expand()`, and cap `max_active_tis_per_dag`"
+      },
+      {
+        "id": "B",
+        "text": "Disable task logging in `airflow.cfg` so 6,500 mapped tasks write zero files and bypass `max_map_length`"
+      },
+      {
+        "id": "C",
+        "text": "Generate 6,500 static Python tasks in a top-level loop inside the DAG file to bypass Dynamic Task Mapping limits"
+      },
+      {
+        "id": "D",
+        "text": "Concatenate all 6,500 raw file contents into one XCom JSON string processed by a single downstream task"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "Unbounded dynamic mapping creates a fan-out explosion in the Metadata DB and hits `max_map_length` (default 1,024). Batching items into bounded chunks plus setting `max_active_tis_per_dag` keeps scheduling predictable even under large backlogs.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["airflow", "dynamic-task-mapping", "scaling"]
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Unbounded `.expand()` hits `max_map_length` (1,024) and floods the Metadata DB; grouping paths into bounded chunks with `max_active_tis_per_dag` keeps scheduling scalable (A). Disabling logs doesn’t raise `max_map_length` (B), 6,500 static tasks freeze parsing (C), and giant XComs crash Postgres (D).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "airflow",
+      "dynamic-task-mapping",
+      "scaling"
+    ]
   },
   {
     "id": "de-af-ops-q4",
@@ -540,15 +1103,35 @@
     "scenario": "Eight different Airflow DAGs all query a fragile legacy OLTP replica. At 2:00 AM they overlap and exhaust the replica's max database connections.",
     "question": "Which Airflow primitive enforces a shared concurrency cap across all 8 DAGs without rewriting their schedules?",
     "options": [
-      { "id": "A", "text": "An Airflow `Pool` (e.g., `legacy_oltp_pool` with `slots=2`) assigned to the extraction tasks" },
-      { "id": "B", "text": "Adding `tags=['legacy']` to each DAG" },
-      { "id": "C", "text": "Increasing `retries` to 10" },
-      { "id": "D", "text": "Switching `catchup=True`" }
+      {
+        "id": "A",
+        "text": "Assign `tags=[\"legacy\"]` across all 8 DAGs so Airflow’s Scheduler automatically serializes tagged runs"
+      },
+      {
+        "id": "B",
+        "text": "Increase `retries=10` with fixed 30s delay on every extraction task so failed DB connections keep retrying"
+      },
+      {
+        "id": "C",
+        "text": "An Airflow `Pool` (e.g., `legacy_oltp_pool` with `slots=2`) assigned to extraction tasks across all 8 DAGs"
+      },
+      {
+        "id": "D",
+        "text": "Switch all 8 DAGs to `catchup=True` so historical runs stagger DB queries sequentially by logical date"
+      }
     ],
-    "correctOptionIds": ["A"],
-    "explanation": "Airflow Pools act as global concurrency semaphores across multiple DAGs. Assigning `pool='legacy_oltp_pool'` (e.g., 2 slots) caps simultaneous connections cleanly without brittle manual cron staggering.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["airflow", "pools", "concurrency"]
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Airflow Pools enforce cross-DAG concurrency semaphores (`slots=2`), capping concurrent connections to the legacy replica cleanly (C). `tags` are UI/filtering labels only (A), blind retries worsen DB load (B), and `catchup=True` triggers more runs (D).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "airflow",
+      "pools",
+      "concurrency"
+    ]
   },
   {
     "id": "de-af-ops-q5",
@@ -559,14 +1142,37 @@
     "scenario": "You are adding a CI quality gate for `dags/` in GitHub Actions plus moving away from fragile time-offset crons between a producer DAG and a downstream consumer DAG.",
     "question": "Select ALL best practices you should implement.",
     "options": [
-      { "id": "A", "text": "Load `DagBag(dag_folder='dags/', include_examples=False)` in CI and assert zero `import_errors`, valid `tags`, `retries >= 1`, and `catchup == False`" },
-      { "id": "B", "text": "Replace blind cron offsets between producer and consumer with Airflow Data-Aware Scheduling (`Datasets`/`Assets`)" },
-      { "id": "C", "text": "Allow DAGs to execute unguarded `SELECT COUNT(*)` against production during CI import" },
-      { "id": "D", "text": "Configure `execution_timeout`, `dagrun_timeout`, and `on_failure_callback` alerts" }
+      {
+        "id": "A",
+        "text": "Run `DagBag(include_examples=False)` in CI asserting zero `import_errors`, `tags`, `retries >= 1`, and `catchup == False`"
+      },
+      {
+        "id": "B",
+        "text": "Replace brittle cron offsets between producer and consumer DAGs with Data-Aware Scheduling (`Datasets`/`Assets`)"
+      },
+      {
+        "id": "C",
+        "text": "Execute unguarded `SELECT COUNT(*)` queries against production tables during `DagBag` CI import checks"
+      },
+      {
+        "id": "D",
+        "text": "Set `execution_timeout`, `dagrun_timeout`, and `on_failure_callback` alerts to catch hangs and failures early"
+      }
     ],
-    "correctOptionIds": ["A", "B", "D"],
-    "explanation": "Fast `DagBag` validation catches syntax/import errors and policy drift before deploy; Datasets/Assets trigger downstream DAGs cleanly when upstream outputs actually finish; timeouts + failure callbacks eliminate silent hangs and late incident discovery.",
-    "certTracks": ["data-eng-modern"],
-    "tags": ["airflow", "testing", "datasets", "observability"]
+    "correctOptionIds": [
+      "A",
+      "B",
+      "D"
+    ],
+    "explanation": "`DagBag` CI validation catches syntax/policy regressions before merge (A), `Datasets`/`Assets` trigger consumers only when upstream data lands (B), and timeouts + failure callbacks eliminate silent hangs (D). Top-level prod queries during CI import break isolation and Scheduler health (C fails).",
+    "certTracks": [
+      "data-eng-modern"
+    ],
+    "tags": [
+      "airflow",
+      "testing",
+      "datasets",
+      "observability"
+    ]
   }
 ]

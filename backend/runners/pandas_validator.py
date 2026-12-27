@@ -70,20 +70,60 @@ def deserialize_pandas_arg(value: Any) -> Any:
     return value
 
 
-def _contains_row_indexing_or_iter(node: ast.AST) -> Optional[str]:
-    """Inspects an AST subtree for row-iteration methods or .iloc/.loc/.at/.iat indexing."""
+def _contains_row_indexing_or_iter(
+    node: ast.AST,
+    *,
+    in_while: bool = False,
+    row_buffer_vars: Optional[set] = None,
+) -> Optional[str]:
+    """Inspects an AST subtree for row-iteration methods or .iloc/.loc/.at/.iat/.values indexing."""
+    buf_vars = row_buffer_vars or set()
     for child in ast.walk(node):
         if isinstance(child, ast.Attribute) and child.attr in ("iterrows", "itertuples", "iteritems"):
             return f"Forbidden row iteration method '.{child.attr}()' detected."
+        if in_while:
+            if isinstance(child, ast.Attribute) and child.attr == "values":
+                return "Forbidden row-by-row '.values' access inside while loop detected."
+            if (
+                isinstance(child, ast.Call)
+                and isinstance(child.func, ast.Attribute)
+                and child.func.attr in ("to_numpy", "tolist", "to_dict")
+            ):
+                return f"Forbidden row-by-row '.{child.func.attr}()' access inside while loop detected."
         if isinstance(child, ast.Subscript):
             val = child.value
             if isinstance(val, ast.Attribute) and val.attr in ("iloc", "loc", "at", "iat"):
                 return f"Row-by-row DataFrame indexing '.{val.attr}[...]' inside loop/comprehension is forbidden."
+            if isinstance(val, ast.Attribute) and val.attr == "values":
+                return "Row-by-row '.values[...]' indexing inside loop/comprehension is forbidden."
+            if (
+                isinstance(val, ast.Call)
+                and isinstance(val.func, ast.Attribute)
+                and val.func.attr in ("to_numpy", "tolist", "to_dict")
+            ):
+                return f"Row-by-row '.{val.func.attr}()[...]' indexing inside loop/comprehension is forbidden."
+            if isinstance(val, ast.Name) and val.id in buf_vars:
+                return f"Row-by-row indexing '{val.id}[...]' on extracted array/list inside loop/comprehension is forbidden."
     return None
 
 
-def _is_row_loop_iter(iter_node: ast.AST) -> Optional[str]:
-    """Detects `for i in range(len(df))`, `for idx in df.index`, `for r in df.to_dict('records')`, `zip(df[...])`."""
+def _is_row_loop_iter(
+    iter_node: ast.AST,
+    *,
+    row_buffer_vars: Optional[set] = None,
+    len_vars: Optional[set] = None,
+) -> Optional[str]:
+    """Detects row-based iteration over DataFrames/Series/arrays."""
+    buf_vars = row_buffer_vars or set()
+    l_vars = len_vars or set()
+
+    if isinstance(iter_node, ast.Name) and iter_node.id in buf_vars:
+        return f"Forbidden iteration over extracted row/column buffer '{iter_node.id}' detected. Use vectorized operations."
+
+    if isinstance(iter_node, ast.Subscript):
+        if not (isinstance(iter_node.value, ast.Attribute) and iter_node.value.attr == "columns"):
+            return "Forbidden row/element loop 'for x in df[col]' detected. Use vectorized operations."
+
     if isinstance(iter_node, ast.Call):
         func = iter_node.func
         if isinstance(func, ast.Name) and func.id == "range":
@@ -91,29 +131,217 @@ def _is_row_loop_iter(iter_node: ast.AST) -> Optional[str]:
                 for sub in ast.walk(arg):
                     if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name) and sub.func.id == "len":
                         return "Forbidden 'for i in range(len(...))' row loop detected. Use vectorized operations."
+                    if isinstance(sub, ast.Attribute) and sub.attr == "shape":
+                        return "Forbidden 'for i in range(...shape...)' row loop detected. Use vectorized operations."
+                    if isinstance(sub, ast.Name) and sub.id in l_vars:
+                        return f"Forbidden 'for i in range({sub.id})' precomputed length row loop detected. Use vectorized operations."
         if isinstance(func, ast.Name) and func.id == "zip":
             for arg in iter_node.args:
                 if isinstance(arg, ast.Subscript):
                     return "Forbidden row-wise 'zip(df[col], ...)' iteration detected. Use vectorized column operations."
+                if isinstance(arg, ast.Name) and arg.id in buf_vars:
+                    return f"Forbidden row-wise 'zip({arg.id}, ...)' iteration detected. Use vectorized operations."
         if isinstance(func, ast.Attribute):
             if func.attr in ("iterrows", "itertuples", "iteritems"):
                 return f"Forbidden row iteration '.{func.attr}()' detected."
-            if func.attr == "to_dict":
-                return "Forbidden '.to_dict(...)' row-iteration pattern detected."
-    if isinstance(iter_node, ast.Attribute) and iter_node.attr == "index":
-        return "Forbidden iteration over '.index' detected. Use vectorized operations."
+            if func.attr in ("to_dict", "to_numpy", "tolist"):
+                return f"Forbidden '.{func.attr}(...)' row-iteration pattern detected."
+        # Also catch wrappers like enumerate(arr), list(df.iterrows()), etc.
+        for arg in iter_node.args:
+            for sub in ast.walk(arg):
+                if isinstance(sub, ast.Name) and sub.id in buf_vars:
+                    return f"Forbidden iteration over extracted buffer '{sub.id}' detected. Use vectorized operations."
+                if isinstance(sub, ast.Attribute) and sub.attr in ("iterrows", "itertuples", "iteritems", "values"):
+                    return f"Forbidden row iteration over '.{sub.attr}' detected. Use vectorized operations."
+                if (
+                    isinstance(sub, ast.Call)
+                    and isinstance(sub.func, ast.Attribute)
+                    and sub.func.attr in ("to_dict", "to_numpy", "tolist")
+                ):
+                    return f"Forbidden '.{sub.func.attr}(...)' row-iteration pattern detected."
+
+    if isinstance(iter_node, ast.Attribute) and iter_node.attr in ("index", "values"):
+        return f"Forbidden iteration over '.{iter_node.attr}' detected. Use vectorized operations."
     return None
+
+
+def _is_allowed_axis_expr(expr: ast.AST) -> bool:
+    if isinstance(expr, ast.Constant):
+        if isinstance(expr.value, bool):
+            return False
+        return expr.value in (0, "index")
+    return False
 
 
 def _is_row_axis_apply_call(call_node: ast.Call) -> bool:
     for kw in call_node.keywords:
-        if kw.arg == "axis" and isinstance(kw.value, ast.Constant):
-            if kw.value.value in (1, "columns"):
+        if kw.arg == "axis":
+            if not _is_allowed_axis_expr(kw.value):
                 return True
-    if len(call_node.args) >= 2 and isinstance(call_node.args[1], ast.Constant):
-        if call_node.args[1].value in (1, "columns"):
+    if len(call_node.args) >= 2:
+        if not _is_allowed_axis_expr(call_node.args[1]):
             return True
     return False
+
+
+def _extract_target_names(target: ast.AST) -> List[str]:
+    if isinstance(target, ast.Name):
+        return [target.id]
+    if isinstance(target, (ast.Tuple, ast.List)):
+        names: List[str] = []
+        for elt in target.elts:
+            names.extend(_extract_target_names(elt))
+        return names
+    if isinstance(target, ast.Starred):
+        return _extract_target_names(target.value)
+    return []
+
+
+def _collect_ast_bindings(tree: ast.AST) -> Dict[str, set]:
+    builtins_mods = {"builtins"}
+    operator_mods = {"operator"}
+    getattr_aliases = {"getattr"}
+    vars_aliases = {"vars"}
+    attrgetter_aliases = {"attrgetter"}
+    methodcaller_aliases = {"methodcaller"}
+    getattribute_aliases = {"__getattribute__"}
+    row_buffer_vars = set()
+    len_vars = set()
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                bound = alias.asname or alias.name.split(".")[0]
+                if alias.name == "builtins":
+                    builtins_mods.add(bound)
+                elif alias.name == "operator":
+                    operator_mods.add(bound)
+        elif isinstance(node, ast.ImportFrom):
+            mod = node.module or ""
+            for alias in node.names:
+                bound = alias.asname or alias.name
+                if mod == "builtins":
+                    if alias.name == "getattr":
+                        getattr_aliases.add(bound)
+                    elif alias.name == "vars":
+                        vars_aliases.add(bound)
+                elif mod == "operator":
+                    if alias.name == "attrgetter":
+                        attrgetter_aliases.add(bound)
+                    elif alias.name == "methodcaller":
+                        methodcaller_aliases.add(bound)
+
+    assignments: List[Tuple[List[str], ast.AST]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            names: List[str] = []
+            for t in node.targets:
+                names.extend(_extract_target_names(t))
+            if names:
+                assignments.append((names, node.value))
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            names = _extract_target_names(node.target)
+            if names:
+                assignments.append((names, node.value))
+        elif isinstance(node, ast.NamedExpr):
+            assignments.append(([node.target.id], node.value))
+
+    # Fixed-point propagation for aliases and extracted row/length buffers
+    changed = True
+    while changed:
+        changed = False
+        for names, value in assignments:
+            is_getattr = (
+                (isinstance(value, ast.Name) and value.id in getattr_aliases)
+                or (
+                    isinstance(value, ast.Attribute)
+                    and value.attr == "getattr"
+                    and isinstance(value.value, ast.Name)
+                    and value.value.id in builtins_mods
+                )
+            )
+            is_vars = (
+                (isinstance(value, ast.Name) and value.id in vars_aliases)
+                or (
+                    isinstance(value, ast.Attribute)
+                    and value.attr == "vars"
+                    and isinstance(value.value, ast.Name)
+                    and value.value.id in builtins_mods
+                )
+            )
+            is_attrgetter = (
+                (isinstance(value, ast.Name) and value.id in attrgetter_aliases)
+                or (
+                    isinstance(value, ast.Attribute)
+                    and value.attr == "attrgetter"
+                    and isinstance(value.value, ast.Name)
+                    and value.value.id in operator_mods
+                )
+            )
+            is_methodcaller = (
+                (isinstance(value, ast.Name) and value.id in methodcaller_aliases)
+                or (
+                    isinstance(value, ast.Attribute)
+                    and value.attr == "methodcaller"
+                    and isinstance(value.value, ast.Name)
+                    and value.value.id in operator_mods
+                )
+            )
+            is_getattribute = (
+                (isinstance(value, ast.Name) and value.id in getattribute_aliases)
+                or (isinstance(value, ast.Attribute) and value.attr == "__getattribute__")
+            )
+            is_len = any(
+                (isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name) and sub.func.id == "len")
+                or (isinstance(sub, ast.Attribute) and sub.attr == "shape")
+                for sub in ast.walk(value)
+            ) or (isinstance(value, ast.Name) and value.id in len_vars)
+
+            has_row_extract = any(
+                (isinstance(sub, ast.Attribute) and sub.attr in ("values", "iterrows", "itertuples", "iteritems"))
+                or (
+                    isinstance(sub, ast.Call)
+                    and isinstance(sub.func, ast.Attribute)
+                    and sub.func.attr in ("to_numpy", "tolist", "to_dict", "iterrows", "itertuples", "iteritems")
+                )
+                or (isinstance(sub, ast.Name) and sub.id in row_buffer_vars)
+                for sub in ast.walk(value)
+            )
+
+            for name in names:
+                if is_getattr and name not in getattr_aliases:
+                    getattr_aliases.add(name)
+                    changed = True
+                if is_vars and name not in vars_aliases:
+                    vars_aliases.add(name)
+                    changed = True
+                if is_attrgetter and name not in attrgetter_aliases:
+                    attrgetter_aliases.add(name)
+                    changed = True
+                if is_methodcaller and name not in methodcaller_aliases:
+                    methodcaller_aliases.add(name)
+                    changed = True
+                if is_getattribute and name not in getattribute_aliases:
+                    getattribute_aliases.add(name)
+                    changed = True
+                if is_len and name not in len_vars:
+                    len_vars.add(name)
+                    changed = True
+                if has_row_extract and name not in row_buffer_vars:
+                    row_buffer_vars.add(name)
+                    changed = True
+
+    return {
+        "builtins_mods": builtins_mods,
+        "operator_mods": operator_mods,
+        "getattr_aliases": getattr_aliases,
+        "vars_aliases": vars_aliases,
+        "attrgetter_aliases": attrgetter_aliases,
+        "methodcaller_aliases": methodcaller_aliases,
+        "getattribute_aliases": getattribute_aliases,
+        "row_buffer_vars": row_buffer_vars,
+        "len_vars": len_vars,
+    }
 
 
 def check_pandas_ast_antipatterns(user_code: str) -> Optional[str]:
@@ -127,78 +355,126 @@ def check_pandas_ast_antipatterns(user_code: str) -> Optional[str]:
     except SyntaxError:
         return None  # Let normal compile/exec report the SyntaxError cleanly
 
-    parent_map: Dict[int, ast.AST] = {}
-    for parent in ast.walk(tree):
-        for child in ast.iter_child_nodes(parent):
-            parent_map[id(child)] = parent
+    bindings = _collect_ast_bindings(tree)
+    getattr_aliases = bindings["getattr_aliases"]
+    vars_aliases = bindings["vars_aliases"]
+    attrgetter_aliases = bindings["attrgetter_aliases"]
+    methodcaller_aliases = bindings["methodcaller_aliases"]
+    getattribute_aliases = bindings["getattribute_aliases"]
+    row_buffer_vars = bindings["row_buffer_vars"]
+    len_vars = bindings["len_vars"]
+
+    dynamic_name_funcs = (
+        getattr_aliases
+        | vars_aliases
+        | attrgetter_aliases
+        | methodcaller_aliases
+        | getattribute_aliases
+    )
 
     for node in ast.walk(tree):
-        # 1. Any attribute access (inline OR aliased) to row-iteration methods
-        if isinstance(node, ast.Attribute) and node.attr in ("iterrows", "itertuples", "iteritems"):
+        # 1. Any attribute access (inline OR aliased) to row-iteration or dunder reflection attributes
+        if isinstance(node, ast.Attribute):
+            if node.attr in ("iterrows", "itertuples", "iteritems"):
+                return (
+                    f"Vectorization Guardrail: Forbidden '.{node.attr}' row iteration detected. "
+                    "Replace with vectorized Pandas/NumPy operations."
+                )
+            if node.attr in ("__getattribute__", "__dict__"):
+                return (
+                    f"Vectorization Guardrail: Forbidden dynamic attribute access '.{node.attr}' detected. "
+                    "Use explicit vectorized Pandas/NumPy operations."
+                )
+
+        # 2. Dynamic attribute / reflection bypasses (getattr, builtins.getattr, aliases, attrgetter, methodcaller, vars)
+        if isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Name) and func.id in dynamic_name_funcs:
+                return (
+                    f"Vectorization Guardrail: Forbidden dynamic attribute access '{func.id}(...)' detected. "
+                    "Use explicit vectorized Pandas/NumPy operations."
+                )
+            if isinstance(func, ast.Attribute) and func.attr in (
+                "getattr",
+                "vars",
+                "attrgetter",
+                "methodcaller",
+                "__getattribute__",
+            ):
+                return (
+                    f"Vectorization Guardrail: Forbidden dynamic attribute access '.{func.attr}(...)' detected. "
+                    "Use explicit vectorized Pandas/NumPy operations."
+                )
+
+        # 3. np.vectorize(...) / vectorize(...)
+        if isinstance(node, ast.Call) and (
+            (isinstance(node.func, ast.Attribute) and node.func.attr == "vectorize")
+            or (isinstance(node.func, ast.Name) and node.func.id == "vectorize")
+        ):
             return (
-                f"Vectorization Guardrail: Forbidden '.{node.attr}' row iteration detected. "
-                "Replace with vectorized Pandas/NumPy operations."
+                "Vectorization Guardrail: Forbidden 'np.vectorize(...)' Python loop wrapper detected. "
+                "Use true vectorized NumPy/Pandas column operations."
             )
 
-        # 2. getattr(df, "iterrows" | "itertuples" | "iteritems" | "apply") bypasses
-        if (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == "getattr"
-            and len(node.args) >= 2
-            and isinstance(node.args[1], ast.Constant)
-            and isinstance(node.args[1].value, str)
-        ):
-            attr_name = node.args[1].value
-            if attr_name in ("iterrows", "itertuples", "iteritems"):
-                return (
-                    f"Vectorization Guardrail: Forbidden dynamic getattr(..., '{attr_name}') "
-                    "row iteration detected. Replace with vectorized Pandas/NumPy operations."
+        # 4. map(lambda ..., df[...]) or map over DataFrame/Series subscripts or extracted buffers
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "map":
+            if len(node.args) >= 2:
+                has_df_subscript = any(
+                    isinstance(sub, ast.Subscript)
+                    or (isinstance(sub, ast.Attribute) and sub.attr in ("values", "index"))
+                    or (isinstance(sub, ast.Name) and sub.id in row_buffer_vars)
+                    for arg in node.args[1:]
+                    for sub in ast.walk(arg)
                 )
-            if attr_name == "apply":
-                parent = parent_map.get(id(node))
-                if not (
-                    isinstance(parent, ast.Call)
-                    and parent.func is node
-                    and not _is_row_axis_apply_call(parent)
-                ):
+                if isinstance(node.args[0], ast.Lambda) or has_df_subscript:
                     return (
-                        "Vectorization Guardrail: Forbidden dynamic getattr(..., 'apply') "
-                        "row-wise callback detected. Use vectorized operations instead."
+                        "Vectorization Guardrail: Forbidden Python 'map(...)' over DataFrame/Series detected. "
+                        "Use vectorized Series/NumPy operations."
                     )
 
-        # 3. Direct calls: .apply(..., axis=1) or positional .apply(fn, 1)
+        # 5. Direct calls: .apply(...) / .applymap(...) on DataFrame or Series
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            if node.func.attr == "apply" and _is_row_axis_apply_call(node):
+            if node.func.attr in ("apply", "applymap"):
                 return (
-                    "Vectorization Guardrail: Forbidden '.apply(..., axis=1)' row-wise Python callback detected. "
-                    "Use vectorized column arithmetic, np.where/np.select, or groupby transforms."
+                    f"Vectorization Guardrail: Forbidden '.{node.func.attr}(...)' Python callback detected. "
+                    "Use vectorized column arithmetic, np.where/np.select, .str/.dt accessors, or groupby transforms."
                 )
 
-        # 4. For loops: disallow range(len(...)), .index, .to_dict('records'), zip(df[...]), or body .iloc/.loc/.at/.iat
+        # 6. For loops: disallow row/buffer iterables or body .iloc/.loc/.at/.iat/.values/buffer indexing
         if isinstance(node, ast.For):
-            iter_err = _is_row_loop_iter(node.iter)
+            iter_err = _is_row_loop_iter(
+                node.iter, row_buffer_vars=row_buffer_vars, len_vars=len_vars
+            )
             if iter_err:
                 return f"Vectorization Guardrail: {iter_err}"
             for stmt in node.body:
-                body_err = _contains_row_indexing_or_iter(stmt)
+                body_err = _contains_row_indexing_or_iter(stmt, row_buffer_vars=row_buffer_vars)
                 if body_err:
                     return f"Vectorization Guardrail: {body_err}"
 
-        # 3. While loops with row indexing
+        # 7. While loops with row indexing or .values/.to_numpy()/.tolist()/buffer indexing
         if isinstance(node, ast.While):
+            test_err = _contains_row_indexing_or_iter(
+                node.test, in_while=True, row_buffer_vars=row_buffer_vars
+            )
+            if test_err:
+                return f"Vectorization Guardrail: {test_err}"
             for stmt in node.body:
-                body_err = _contains_row_indexing_or_iter(stmt)
+                body_err = _contains_row_indexing_or_iter(
+                    stmt, in_while=True, row_buffer_vars=row_buffer_vars
+                )
                 if body_err:
                     return f"Vectorization Guardrail: {body_err}"
 
-        # 4. Comprehensions with row indexing or iterators
+        # 8. Comprehensions with row indexing or iterators
         if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
             for gen in node.generators:
-                iter_err = _is_row_loop_iter(gen.iter)
+                iter_err = _is_row_loop_iter(
+                    gen.iter, row_buffer_vars=row_buffer_vars, len_vars=len_vars
+                )
                 if iter_err:
                     return f"Vectorization Guardrail: {iter_err}"
-            comp_err = _contains_row_indexing_or_iter(node)
+            comp_err = _contains_row_indexing_or_iter(node, row_buffer_vars=row_buffer_vars)
             if comp_err:
                 return f"Vectorization Guardrail: {comp_err}"
 
@@ -231,8 +507,10 @@ def normalize_scalar(val: Any) -> Any:
 
     if isinstance(val, (float, np.floating)):
         f = float(val)
-        if math.isnan(f) or math.isinf(f):
+        if math.isnan(f):
             return None
+        if math.isinf(f):
+            return ("__INF__", 1 if f > 0 else -1)
         if f.is_integer():
             return int(f)
         return round(f, 6)

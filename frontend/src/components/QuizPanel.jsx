@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { ARENA_MAP, TRACK_LABEL_MAP, getDifficultyBadgeClass } from '../constants/arenas.js';
 import { apiFetch } from '../lib/api.js';
+import PostExerciseQuizModal from './PostExerciseQuizModal.jsx';
 
 export default function QuizPanel({
   arena,
@@ -29,6 +30,10 @@ export default function QuizPanel({
   onSelectQuizId,
   quizAttempts = {},
   onQuizSubmitted,
+  postExerciseQuiz = null,
+  postExerciseAttempt = null,
+  onPostExerciseSubmitted,
+  onVisitorBlocked,
   writeProtected = false,
   ownerUnlocked = false,
 }) {
@@ -147,6 +152,7 @@ export default function QuizPanel({
         body: JSON.stringify({
           questionId: activeQuestion.id,
           selectedOptionIds,
+          quizKind: 'arena',
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         }),
       });
@@ -156,12 +162,17 @@ export default function QuizPanel({
         return;
       }
       setFeedback(data);
+      if (data.persisted === false) {
+        onVisitorBlocked?.('arena_quiz');
+      }
       onQuizSubmitted?.(activeQuestion.id, {
         isCorrect: Boolean(data.isCorrect),
         selectedOptionIds: [...selectedOptionIds],
         notes: notes.trim(),
         persisted: data.persisted,
         scoreSummary: data.scoreSummary,
+        quizKind: 'arena',
+        arena,
       });
     } catch (err) {
       setSubmitError(`Error de red al evaluar quiz: ${err.message}`);
@@ -424,10 +435,15 @@ export default function QuizPanel({
 
           {/* Optional Session Note */}
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-mono text-slate-400">
+            <label
+              htmlFor={`quiz-note-${activeQuestion.id}`}
+              className="block text-[11px] font-mono text-slate-400"
+            >
               Nota de bitácora / trade-off (opcional)
             </label>
             <input
+              id={`quiz-note-${activeQuestion.id}`}
+              name="quizSessionNote"
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -536,6 +552,22 @@ export default function QuizPanel({
                 </div>
               )}
             </div>
+          )}
+
+          {/* Step 3 Post-Exercise Consolidation Mini-Quiz (renders strictly BELOW explanation banner) */}
+          {feedback && postExerciseQuiz && (
+            <PostExerciseQuizModal
+              quiz={postExerciseQuiz}
+              arena={arena}
+              topicId={activeQuestion.topicId || ''}
+              parentId={activeQuestion.id}
+              mode="inline"
+              attemptInfo={postExerciseAttempt}
+              onSubmitted={onPostExerciseSubmitted}
+              writeProtected={writeProtected}
+              ownerUnlocked={ownerUnlocked}
+              onVisitorBlocked={onVisitorBlocked}
+            />
           )}
         </div>
       </div>

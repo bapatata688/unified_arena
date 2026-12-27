@@ -10,25 +10,25 @@
     "options": [
       {
         "id": "A",
-        "text": "~1,150 QPS avg, ~4,600 QPS peak, ~4.6 MB/s peak ingress"
+        "text": "~1,157 QPS avg, ~4,630 QPS peak, and ~4.63 MB/s (~37 Mbps) peak ingress bandwidth across edge collectors"
       },
       {
         "id": "B",
-        "text": "~11,574 QPS avg, ~46,300 QPS peak, ~46.3 MB/s (~370 Mbps) peak ingress"
+        "text": "~11,574 QPS avg, ~46,300 QPS peak, and ~46.3 Mbps (~5.8 MB/s) peak ingress bandwidth on the NIC"
       },
       {
         "id": "C",
-        "text": "~115,740 QPS avg, ~463,000 QPS peak, ~463 MB/s peak ingress"
+        "text": "~11,574 QPS avg, ~46,300 QPS peak, and ~46.3 MB/s (~370 Mbps) peak ingress bandwidth"
       },
       {
         "id": "D",
-        "text": "~11,574 QPS avg, ~46,300 QPS peak, ~46.3 Mbps peak ingress"
+        "text": "~115,740 QPS avg, ~463,000 QPS peak, and ~463 MB/s (~3.7 Gbps) peak ingress bandwidth across Kafka"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "C"
     ],
-    "explanation": "1B / 86,400 s ≈ 11,574 QPS average. With a 4x peak multiplier, peak QPS ≈ 46,296 req/s. At 1 KB/req, peak ingress ≈ 46.3 MB/s, which in bits is 46.3 * 8 ≈ 370 Mbps. Option D confuses MB/s with Mbps (off by 8x); A and C are off by 10x.",
+    "explanation": "10^9 events / 86,400 s ≈ 11,574 QPS average; multiplying by the 4x peak factor gives ~46,300 QPS peak and 46.3 MB/s (46.3 * 8 ≈ 370 Mbps) in C. A and D misplace the decimal by 10x (using 864,000 s or 8,640 s), while B confuses megabytes/sec with megabits/sec (8x error).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -49,25 +49,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Average concurrency is L = 138 (~92% pool saturation), pushing the M/M/1 queue into hyperbolic wait-time growth for tail requests"
+        "text": "Concurrency hits L = 138 (~92% saturation), driving the M/M/1 queue into hyperbolic tail-latency spikes"
       },
       {
         "id": "B",
-        "text": "Concurrency is only L = 23, so p99 remains flat until 15,000 QPS"
+        "text": "Doubling local vCPU cores cuts external DB network RTT in half, holding L well below 50 slots"
       },
       {
         "id": "C",
-        "text": "Little's Law guarantees linear latency scaling up to 100% pool utilization"
+        "text": "Little’s Law guarantees deterministic linear latency up to 99% pool occupancy before requests begin queuing"
       },
       {
         "id": "D",
-        "text": "Adding 2x CPU cores immediately halves W even if latency is network RTT to an external DB"
+        "text": "Average concurrency reaches L = 23 (~15% slot utilization), leaving ample headroom so p99 latency stays flat past 15,000 QPS"
       }
     ],
     "correctOptionIds": [
       "A"
     ],
-    "explanation": "By Little's Law, L = 2,300 * 0.060 = 138 active slots out of 150 (92% utilization). Above ~70–80% utilization in queuing theory (W = 1/(μ - λ)), variance in arrival bursts causes severe queuing delays and p99 spikes. Adding CPU does not reduce external network/DB I/O wait.",
+    "explanation": "By Little’s Law, L = 2,300 * 0.060 = 138 active slots out of 150 (92% utilization), matching A. Above ~70–80% utilization in M/M/1 queuing (W = 1/(μ - λ)), arrival variance triggers hyperbolic p99 wait spikes. D miscalculates L by 6x, B wrongly assumes CPU cores speed up network RTT, and C ignores queuing variance near saturation.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -88,25 +88,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Only 10% of keys remap; modulo hashing already isolates single-node failures"
+        "text": "~90% of keys remap, causing a DB stampede; prevented by Consistent Hashing with ~150 virtual nodes per node"
       },
       {
         "id": "B",
-        "text": "~90% of keys remap, triggering a DB stampede; prevented via Consistent Hashing with ~150 virtual nodes per physical node"
+        "text": "Only ~10% of keys remap because modulo hashing naturally isolates single-node failures to the crashed shard"
       },
       {
         "id": "C",
-        "text": "50% of keys remap; prevented by changing hash function from SHA-256 to MD5"
+        "text": "Exactly 50% of keys remap; prevented by switching the shard hash function from SHA-256 to Murmur3 or MD5"
       },
       {
         "id": "D",
-        "text": "0% remap if Redis persistence AOF is turned off"
+        "text": "0% of keys remap during node loss provided Redis AOF persistence is disabled and allkeys-lru eviction is active"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "A"
     ],
-    "explanation": "With hash(k) % N changing N from 10 to 9, keys only keep the same shard when hash(k) % 10 == hash(k) % 9 (roughly 1/10 of keys), meaning ~90% miss and stampede the origin DB. Consistent hashing with virtual nodes ensures removing 1 of 10 nodes remaps only ~1/10 (10%) of keys uniformly.",
+    "explanation": "Changing hash(k) % 10 to hash(k) % 9 preserves placement only when both remainders match (~10%), forcing ~90% cache misses and an origin DB stampede; Consistent Hashing with ~150 vnodes limits remapping to ~1/10 (A). B underestimates modulo churn, C mistakes hash algorithm speed for ring topology, and D confuses persistence settings with client key routing.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -127,25 +127,25 @@
     "options": [
       {
         "id": "A",
-        "text": "1% (p99 of the fan-out equals the p99 of each leaf)"
+        "text": "~1.0%, because parallel fan-out latency is bounded by the shared p99 SLA of each downstream leaf service"
       },
       {
         "id": "B",
-        "text": "0.04% (parallel execution averages out tail delays)"
+        "text": "~22.2% (1 - 0.99^25), meaning over 1 in 5 user requests suffers tail latency >= 80 ms"
       },
       {
         "id": "C",
-        "text": "~22.2% (1 - 0.99^25), meaning more than 1 in 5 user requests hits tail latency"
+        "text": "~0.04%, because running 25 independent RPCs concurrently averages out individual leaf tail-latency spikes"
       },
       {
         "id": "D",
-        "text": "25% exactly, because p99 adds linearly without bound"
+        "text": "~25.0% exactly, because independent p99 tail probabilities sum additively without upper-bound saturation"
       }
     ],
     "correctOptionIds": [
-      "C"
+      "B"
     ],
-    "explanation": "For all 25 independent parallel calls to finish below their p99, every single one must succeed fast: P(all fast) = 0.99^25 ≈ 0.7778. Thus P(at least one >= p99) = 1 - 0.7778 ≈ 22.2%. Mitigations include hedged requests, coarse-grained BFF aggregation, and deadline propagation.",
+    "explanation": "All-of-25 fan-out requires every leaf to finish below 80 ms: P(all fast) = 0.99^25 ≈ 0.7778, so P(at least one >= p99) = 1 - 0.7778 ≈ 22.2% (B). A ignores tail-latency amplification, C falsely treats max-of-N as an average, and D uses naive linear addition (which exceeds 100% beyond 100 leaves) instead of 1 - (1 - p)^N.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -166,26 +166,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Google Spanner is PC/EC: during partitions it preserves consistency, and even without partitions it pays consensus latency for external consistency"
+        "text": "CAP permits strong Consistency and full Availability during a partition if nodes use NVMe SSDs and 100 Gbps NICs"
       },
       {
         "id": "B",
-        "text": "CAP allows choosing both Consistency and Availability during a network partition if you use SSDs"
+        "text": "Google Spanner is PC/EC: during partitions it favors Consistency, and in healthy state pays consensus latency for external consistency"
       },
       {
         "id": "C",
-        "text": "Cassandra with ONE/LOCAL_ONE favors Availability during partitions and Low Latency over strict consistency in normal operation (PA/EL)"
+        "text": "Single-region PostgreSQL with async read replicas guarantees strict global linearizability across all replica reads"
       },
       {
         "id": "D",
-        "text": "A single-region PostgreSQL instance with asynchronous read replicas is strictly linearizable across replicas"
+        "text": "Cassandra with CL=ONE is PA/EL: it favors Availability during partitions and Low Latency over strict consistency normally"
       }
     ],
     "correctOptionIds": [
-      "A",
-      "C"
+      "B",
+      "D"
     ],
-    "explanation": "Spanner uses Paxos + TrueTime (PC/EC), trading commit RTT for external consistency even when healthy. Cassandra with CL=ONE is PA/EL. Hardware (SSDs) cannot bypass CAP network partitions (B fails), and async replicas lag behind the primary so reads can return stale state (D fails).",
+    "explanation": "Spanner uses Paxos + TrueTime (PC/EC, B) and Cassandra with CL=ONE prioritizes availability and low latency over linearizability (PA/EL, D). Fast NVMe/100GbE hardware cannot bypass CAP message-drop impossibility during partitions (A fails), and async replicas experience replication lag so reads can return stale state (C fails).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -206,25 +206,25 @@
     "options": [
       {
         "id": "A",
-        "text": "LSM-Trees convert random page mutations into sequential WAL + MemTable flushes to immutable SSTables, minimizing random write amplification"
+        "text": "LSM-Trees eliminate background disk I/O altogether because immutable SSTables never require compaction or key merging over time"
       },
       {
         "id": "B",
-        "text": "LSM-Trees never require background I/O or compaction"
+        "text": "B+ Trees cannot serve indexed point lookups or timestamp range scans efficiently on NVMe SSD storage"
       },
       {
         "id": "C",
-        "text": "B+ Trees cannot support point reads or range queries"
+        "text": "LSM-Trees convert random page edits into sequential WAL + MemTable flushes, cutting write amplification"
       },
       {
         "id": "D",
-        "text": "LSM-Trees avoid using memory entirely and write straight to HDD"
+        "text": "LSM-Trees bypass RAM caching entirely and stream every sensor write synchronously to unbuffered HDD sectors"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "C"
     ],
-    "explanation": "At 250k WPS, random B+ Tree leaf updates cause dirty 16 KB page writes and page splits (high write amplification). LSM-Trees append sequentially to WAL + MemTable and flush sorted SSTables sequentially. B is false (LSM requires compaction), C is false (B+ Trees excel at reads), D is false (MemTable lives in RAM).",
+    "explanation": "At 250k WPS, random B+ Tree updates dirty 16 KB pages and trigger splits; LSM-Trees append sequentially to WAL + MemTable and flush sorted SSTables sequentially (C). A is false (LSMs run background compaction), B is false (B+ Trees excel at point/range reads), and D is false (writes hit RAM MemTable + OS page cache first).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -245,25 +245,25 @@
     "options": [
       {
         "id": "A",
-        "text": "W = 1, R = 4"
+        "text": "W = 2, R = 4, because W + R = 6 > 5 guarantees quorum overlap while keeping write acks at 2 replicas"
       },
       {
         "id": "B",
-        "text": "W = 2, R = 4"
+        "text": "W = 2, R = 3, because majority read quorum R = 3 always intersects with W = 2 replicas under N = 5"
       },
       {
         "id": "C",
-        "text": "W = 2, R = 3"
+        "text": "W = 5, R = 1, because forcing synchronous writes to all 5 nodes guarantees minimum write p99 latency"
       },
       {
         "id": "D",
-        "text": "W = 5, R = 1"
+        "text": "W = 1, R = 4, because 1 + 4 = 5 matches the replication factor N and minimizes write coordination overhead"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "A"
     ],
-    "explanation": "Wait: check W + R > N (N=5 -> W+R >= 6). In A: 1+4=5 (NOT > 5, stale reads possible!). In C: 2+3=5 (NOT > 5!). In B: 2+4=6 > 5 (strong quorum, and W=2 waits for fewer replicas than W=5 in D, minimizing write latency!).",
+    "explanation": "Strong quorum requires W + R > N (here W + R >= 6). Only A (2 + 4 = 6 > 5) and C (5 + 1 = 6 > 5) satisfy strict overlap, and A minimizes write latency by waiting for 2 replicas instead of all 5 (C). Both D (1+4=5) and B (2+3=5) fail strict inequality W + R > N, allowing disjoint read/write sets.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -284,25 +284,25 @@
     "options": [
       {
         "id": "A",
-        "text": "B+ Tree page splits exhausted the InnoDB Buffer Pool"
+        "text": "LSM-Tree deletes write Tombstones; queue scans traverse millions of Tombstones until compaction clears them"
       },
       {
         "id": "B",
-        "text": "Deletes in LSM-Trees write Tombstone markers; range scans for pending jobs must read and discard millions of Tombstones until compaction clears them"
+        "text": "B+ Tree leaf page splits exhausted the InnoDB-style buffer pool and caused lock waits across pending task rows"
       },
       {
         "id": "C",
-        "text": "Bloom filters automatically delete all rows after 14 days"
+        "text": "Bloom filters automatically purge live SSTable partitions every 14 days, forcing full-cluster read-repair storms"
       },
       {
         "id": "D",
-        "text": "Consistent hashing rebalanced all tokens when rows were deleted"
+        "text": "Consistent hashing rebalances partition tokens across all cluster nodes whenever rows are deleted, triggering cross-DC streaming"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "A"
     ],
-    "explanation": "LSM-Tree deletes cannot mutate immutable SSTables in place—they append Tombstone records. Queue-style range scans traverse thousands of tombstones in memory before finding live rows, causing massive read amplification, heap pressure, and timeouts.",
+    "explanation": "LSM-Tree deletes write Tombstones into new SSTables rather than erasing immutable files in place; queue scans read past millions of tombstones until compaction runs, causing severe read amplification and GC pauses (A). B describes B+ Trees rather than Cassandra, C misstates Bloom filter function (read-skipping bitsets), and D confuses row deletes with node membership changes.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -323,25 +323,25 @@
     "options": [
       {
         "id": "A",
-        "text": "They store a compressed copy of all row payloads in RAM"
+        "text": "They hold a compressed copy of all 100M row values in RAM so SSTables only handle cold backup persistence"
       },
       {
         "id": "B",
-        "text": "At ~10 bits/key (~120 MB total for 1% false-positive rate), a Bloom Filter guarantees 'definitely not in SSTable' in O(1) RAM, skipping >99% of disk seeks"
+        "text": "They guarantee 0% false positives and 0% false negatives using exactly 1 bit per key in off-heap memory"
       },
       {
         "id": "C",
-        "text": "They guarantee 0% false negatives AND 0% false positives using 1 bit per key"
+        "text": "At ~10 bits/key (~120 MB at 1% FPR), they prove \"definitely absent\" in O(1) RAM, skipping >99% of disk seeks"
       },
       {
         "id": "D",
-        "text": "They replace the WAL for crash recovery"
+        "text": "They replace the Write-Ahead Log (WAL) on disk by persisting MemTable mutations inside crash-safe, lock-free bit arrays in RAM"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "C"
     ],
-    "explanation": "At p = 0.01, a Bloom Filter requires ~9.6 bits/key (~1.2 bytes/key -> ~120 MB for 100M keys). It has zero false negatives: if it says 'absent', the engine skips reading that SSTable from SSD completely.",
+    "explanation": "At p = 0.01, a Bloom Filter uses ~9.6 bits/key (~120 MB for 100M keys) with zero false negatives, safely skipping absent SSTables in O(1) RAM (C). A describes an in-memory cache rather than a probabilistic set, B violates information theory (1 bit/key cannot prevent false positives), and D confuses read filters with durability WALs.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -362,26 +362,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Pin reads for the modifying user_id to the Primary for a short TTL window (e.g., 5s) after a write via session/cookie state"
+        "text": "Disable WAL fsync on the Primary so dirty pages stream asynchronously to Read Replicas with lower delay"
       },
       {
         "id": "B",
-        "text": "Disable WAL on the Primary so replicas flush faster"
+        "text": "Pin reads for the modifying user_id to the Primary for a short TTL window (e.g., 5s) after a write via session state"
       },
       {
         "id": "C",
-        "text": "Return the write's LSN/GTID to the client and make the replica wait until its replay offset >= LSN before serving that read"
+        "text": "Provision 10 extra asynchronous Read Replicas behind a round-robin L4 load balancer to absorb read traffic"
       },
       {
         "id": "D",
-        "text": "Add 10 more asynchronous Read Replicas"
+        "text": "Return the write LSN/GTID to the client and have the replica wait until its replay offset >= LSN before serving"
       }
     ],
     "correctOptionIds": [
-      "A",
-      "C"
+      "B",
+      "D"
     ],
-    "explanation": "Time-window pinning for the writer (A) and LSN/GTID causal barrier waits (C) are canonical Read-Your-Own-Writes patterns. Disabling WAL breaks durability (B), and adding more async replicas does not eliminate replication lag (D).",
+    "explanation": "Short-window Primary pinning for the writer (B) and LSN/GTID causal barrier waits (D) guarantee Read-Your-Own-Writes without routing all global traffic to the Primary. Disabling WAL fsync compromises durability (A), and adding more async replicas does not eliminate replication lag per replica (C).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -397,30 +397,30 @@
     "topicId": "sd-caching-cdn",
     "difficulty": "Medium",
     "type": "single_choice",
-    "scenario": "A viral homepage config key in Redis expires at 12:00:00. Within 200 ms, 8,000 concurrent API workers experience a cache miss and all launch identical heavy aggregation queries against PostgreSQL, crashing the DB.",
+    "scenario": "A viral homepage config key in Redis expires at 12:00:00 PM. Within 200 ms, 8,000 concurrent API workers experience a cache miss and all launch identical heavy aggregation queries against PostgreSQL, crashing the DB.",
     "question": "What is this failure mode called, and which mechanism eliminates it without a single-point lock bottleneck?",
     "options": [
       {
         "id": "A",
-        "text": "Cache Penetration; solved by setting TTL=0"
+        "text": "Cache Stampede (Thundering Herd); mitigated via Singleflight coalescing and Probabilistic Early Refresh (XFetch)"
       },
       {
         "id": "B",
-        "text": "Cache Stampede (Thundering Herd); mitigated via in-process Singleflight coalescing plus Probabilistic Early Expiration (XFetch)"
+        "text": "Write-Back Drift; resolved by changing Redis maxmemory-policy from allkeys-lru to allkeys-random eviction"
       },
       {
         "id": "C",
-        "text": "Write-Back Drift; solved by switching Redis to allkeys-random"
+        "text": "Cache Avalanche; mitigated by permanently disabling TTL expiration on hot Redis keys regardless of downstream staleness"
       },
       {
         "id": "D",
-        "text": "Cache Avalanche; solved by removing TTL from all keys forever"
+        "text": "Cache Penetration; resolved by setting TTL = 0 so expired entries refresh synchronously on every read"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "A"
     ],
-    "explanation": "Simultaneous misses on a hot expired key cause a Cache Stampede. Singleflight collapses concurrent in-process misses into 1 DB call, and XFetch triggers probabilistic early refresh by a single reader before expiry. Penetration is querying non-existent keys; Avalanche is many keys expiring at the same wall-clock time.",
+    "explanation": "Concurrent misses on one hot expired key cause a Cache Stampede; Singleflight collapses in-process misses into 1 DB call while XFetch refreshes probabilistically before expiry (A). Penetration targets non-existent keys (D), Write-Back Drift is async DB lag (B), and Avalanche is mass synchronized TTL expiry—nor is removing all TTLs safe for dynamic data (C).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -441,25 +441,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Put a compact Bloom Filter of valid product IDs in front of Redis AND cache negative/null lookups with a short TTL (e.g., 60s)"
+        "text": "Place a Bloom Filter of valid IDs before Redis AND cache missing/null lookups with a short TTL (e.g., 60s)"
       },
       {
         "id": "B",
-        "text": "Increase PostgreSQL max_connections to 50,000"
+        "text": "Raise PostgreSQL max_connections to 50,000 with PgBouncer transaction pooling so uncached lookups execute without queuing"
       },
       {
         "id": "C",
-        "text": "Switch Redis eviction from allkeys-lru to volatile-ttl"
+        "text": "Switch Redis eviction policy from allkeys-lru to volatile-ttl so missing keys stay pinned in memory longer"
       },
       {
         "id": "D",
-        "text": "Enable Write-Back caching"
+        "text": "Enable Write-Back caching in Redis so failed GET lookups batch asynchronously into PostgreSQL every 5 seconds"
       }
     ],
     "correctOptionIds": [
       "A"
     ],
-    "explanation": "Cache Penetration bypasses cache because non-existent keys are never stored. A Bloom Filter rejects invalid IDs in O(1) RAM before hitting Redis/DB, and short-TTL null caching absorbs bursts of missed lookups for valid-format missing IDs.",
+    "explanation": "Cache Penetration bypasses cache because missing IDs never populate Redis; a Bloom Filter rejects bogus IDs in O(1) RAM while short-TTL null caching absorbs bursts of valid-format missing IDs (A). Raising max_connections to 50k thrashes Postgres CPU/RAM (B), volatile-ttl only affects eviction order (C), and Write-Back applies to writes, not GET misses (D).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -480,25 +480,25 @@
     "options": [
       {
         "id": "A",
-        "text": "LRU has zero scan resistance—the cold sequential scan evicts the entire hot working set; W-TinyLFU (Window + Count-Min Sketch admission) blocks one-hit wonders from evicting frequent keys"
+        "text": "FIFO eviction protects hot dashboard widgets from sequential scans better than frequency-aware admission filters like W-TinyLFU"
       },
       {
         "id": "B",
-        "text": "FIFO protects hot keys better than W-TinyLFU"
+        "text": "LRU failed because Redis executes eviction across multiple worker threads without synchronizing linked-list pointers"
       },
       {
         "id": "C",
-        "text": "LRU failed because Redis is multi-threaded"
+        "text": "LRU lacks scan resistance; W-TinyLFU (Window + Count-Min Sketch) blocks one-hit scan eviction"
       },
       {
         "id": "D",
-        "text": "Write-Through caching eliminates eviction completely"
+        "text": "Enabling Write-Through caching prevents sequential batch reads from ever passing through the cache admission layer"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "C"
     ],
-    "explanation": "Pure LRU treats a one-time sequential scan as 'most recently used', flushing the entire hot cache. W-TinyLFU filters admissions into the main SLRU via a frequency sketch, rejecting single-access scan keys.",
+    "explanation": "Pure LRU promotes every one-time scanned key to MRU, flushing the hot working set; W-TinyLFU filters admissions via a Count-Min Sketch frequency check against the victim (C). FIFO is even weaker on hot keys (A), Redis command execution is single-threaded (B), and Write-Through governs writes, not read-scan pollution (D).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -519,25 +519,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Write-Through"
+        "text": "Write-Through caching updating Redis and PostgreSQL synchronously on every player position update"
       },
       {
         "id": "B",
-        "text": "Write-Behind (Write-Back) batching asynchronous flushes to the DB"
+        "text": "Read-Through caching with read-only cache population and direct synchronous SQL inserts for writes"
       },
       {
         "id": "C",
-        "text": "Read-Through with no write path"
+        "text": "Write-Behind (Write-Back) absorbing writes in memory and batching asynchronous flushes to the DB"
       },
       {
         "id": "D",
-        "text": "2-Phase Commit across Redis and PostgreSQL"
+        "text": "Two-Phase Commit (2PC) coordinating atomic locks across Redis Cluster and PostgreSQL on every tick"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "C"
     ],
-    "explanation": "Write-Behind absorbs 200k WPS in memory and coalesces/batches periodic writes to the DB (e.g., 200k increments into 1,000 batch updates/sec). Write-Through still hits the DB synchronously on every write.",
+    "explanation": "Write-Behind buffers 200k WPS in memory and coalesces periodic batch flushes to the DB, trading a small crash-loss window for massive write throughput (C). Write-Through (A), Read-Through + direct SQL (B), and 2PC (D) still hit the DB synchronously at 200k TPS, saturating disk IOPS.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -557,26 +557,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Origin Shield (an intermediate regional caching tier collapsing 120 PoP misses into 1 origin fetch)"
+        "text": "Disable HTTP Keep-Alive between Edge PoPs and origin so every cache miss opens a fresh isolated TCP socket"
       },
       {
         "id": "B",
-        "text": "Disabling HTTP Keep-Alive between Edge and Origin"
+        "text": "Origin Shield (an intermediate regional caching tier collapsing 120 PoP misses into a single origin fetch)"
       },
       {
         "id": "C",
-        "text": "Stale-While-Revalidate (serving slightly expired edge cache in ~15 ms while asynchronously refreshing from origin)"
+        "text": "Set Cache-Control: no-store on all public media assets so Edge PoPs verify freshness directly with origin"
       },
       {
         "id": "D",
-        "text": "Setting Cache-Control: no-store on all public assets"
+        "text": "Stale-While-Revalidate (serving slightly expired edge content in ~15 ms while refreshing asynchronously)"
       }
     ],
     "correctOptionIds": [
-      "A",
-      "C"
+      "B",
+      "D"
     ],
-    "explanation": "Origin Shield collapses concurrent PoP misses into a single origin request (A), and Stale-While-Revalidate prevents user-facing latency spikes during revalidation (C). Disabling Keep-Alive hurts throughput and no-store disables caching entirely.",
+    "explanation": "Origin Shield collapses simultaneous PoP misses into 1 origin fetch (B), and Stale-While-Revalidate hides revalidation latency from end users (D). Disabling Keep-Alive increases TCP/TLS handshake overhead (A), and no-store disables caching completely, hammering origin (C).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -597,25 +597,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Reverse the order: send to Kafka first, then commit PostgreSQL"
+        "text": "Transactional Outbox + CDC: write business + outbox row in one ACID TX, then stream via Debezium"
       },
       {
         "id": "B",
-        "text": "Transactional Outbox + CDC: write business row and outbox_events row in the same local ACID transaction, then stream outbox via Debezium reading the WAL"
+        "text": "Reverse execution order: publish to Kafka first and then commit PostgreSQL so failed Kafka calls abort DB writes"
       },
       {
         "id": "C",
-        "text": "Set Kafka acks=0 so sends never throw exceptions"
+        "text": "Configure Kafka producer acks=0 and retries=0 so transient network blips never block or raise exceptions after db.commit()"
       },
       {
         "id": "D",
-        "text": "Use RabbitMQ instead of Kafka"
+        "text": "Replace Kafka with RabbitMQ AMQP confirms inside the HTTP request handler after committing the PostgreSQL row"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "A"
     ],
-    "explanation": "Reversing the order just flips the bug (phantom Kafka events for rolled-back DB transactions). Writing to an outbox table in the exact same local ACID transaction guarantees atomicity; Debezium CDC tails the WAL reliably to publish to Kafka.",
+    "explanation": "Transactional Outbox + Debezium CDC achieves atomic event emission using one local DB transaction without slow 2PC (A). Reversing order emits phantom events when DB rolls back (B), acks=0 silently drops messages even faster (C), and RabbitMQ after commit still suffers the same dual-write crash window (D).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -636,25 +636,25 @@
     "options": [
       {
         "id": "A",
-        "text": "All 18 pods consume concurrently via round-robin; writes continue with 1 broker"
+        "text": "All 18 pods consume concurrently via round-robin dispatch; Partition 4 keeps accepting writes on the single surviving broker"
       },
       {
         "id": "B",
-        "text": "12 pods consume (1 partition each) while 6 pods sit idle; writes to Partition 4 fail with NotEnoughReplicasException because ISR < 2"
+        "text": "6 pods consume 2 partitions each to balance memory; Partition 4 writes silently downgrade from acks=all to acks=1"
       },
       {
         "id": "C",
-        "text": "6 pods consume 2 partitions each; writes silently downgrade to acks=1"
+        "text": "12 pods consume (1 partition each) and 6 sit idle; writes to Partition 4 fail with NotEnoughReplicasException (ISR < 2)"
       },
       {
         "id": "D",
-        "text": "12 pods consume; Kafka auto-creates 6 extra partitions to utilize idle pods"
+        "text": "12 pods consume initially while Kafka automatically splits Partition 4 into 18 partitions to utilize the remaining 6 pods"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "C"
     ],
-    "explanation": "In a Kafka Consumer Group, each partition is assigned to at most 1 consumer instance at a time, so max consumer parallelism equals partition count (12 active, 6 idle). With min.insync.replicas=2 and acks=all, losing 2 of 3 replicas leaves ISR=1 < 2, rejecting writes to preserve durability.",
+    "explanation": "A Kafka partition maps to at most 1 consumer per Consumer Group (so 12 pods are active and 6 sit idle); with min.insync.replicas=2 and acks=all, 1 surviving replica violates ISR >= 2 and rejects writes (C). A, B, and D violate Kafka’s partition-consumer assignment and ISR durability invariants.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -675,25 +675,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Partition 3 freezes completely; exceeding max.poll.interval.ms triggers continuous Consumer Group Rebalance Storms across all workers"
+        "text": "Kafka automatically skips and purges the malformed payload after 30 seconds once consumer retries exceed 5 attempts"
       },
       {
         "id": "B",
-        "text": "Kafka automatically deletes the malformed message after 30 seconds"
+        "text": "Only the single malformed record blocks while newer valid messages in Partition 3 commit their offsets independently"
       },
       {
         "id": "C",
-        "text": "Only that single message is skipped while newer events in Partition 3 commit"
+        "text": "Kafka dynamically migrates the failing offset from Partition 3 to Partition 0 so Partition 3 consumers keep advancing"
       },
       {
         "id": "D",
-        "text": "Kafka moves the message to Partition 0"
+        "text": "Partition 3 stalls completely; exceeding max.poll.interval.ms triggers endless Consumer Group Rebalance Storms"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "D"
     ],
-    "explanation": "Blocking the poll loop exceeds max.poll.interval.ms (default 5 min), causing the coordinator to kick the consumer out and trigger group rebalancing, only for the next consumer to pick up the same poison pill and repeat the storm. Route unparseable messages immediately to a Dead-Letter Queue (DLQ).",
+    "explanation": "Blocking inside the poll loop freezes Partition 3 and exceeds max.poll.interval.ms (default 5 min), causing the coordinator to evict the consumer and trigger repeated Rebalance Storms across the group; route poison pills to a DLQ (D). Kafka never auto-skips uncommitted offsets (A), commits are per-partition high-water marks (B), and records never move partitions automatically (C).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -714,25 +714,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Traditional queues delete messages upon ACK and do not retain an immutable replayable log by offset per consumer group"
+        "text": "Kafka eliminates disk storage entirely by pinning 7 days of order events strictly inside broker JVM heap buffers"
       },
       {
         "id": "B",
-        "text": "Kafka guarantees zero disk usage by holding 7 days purely in JVM heap"
+        "text": "RabbitMQ cannot deliver messages to more than one subscriber process even when configured with fanout exchanges and queues"
       },
       {
         "id": "C",
-        "text": "RabbitMQ cannot deliver messages to more than 1 process"
+        "text": "Traditional queues delete on ACK, while Kafka retains an immutable log with independent group offsets"
       },
       {
         "id": "D",
-        "text": "Kafka requires no partitioning keys for strict global ordering"
+        "text": "Kafka guarantees strict global ordering across all partitions simultaneously without requiring partition keys"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "C"
     ],
-    "explanation": "Kafka retains an immutable log on disk (leveraging OS Page Cache + zero-copy sendfile) where each Consumer Group tracks its own offset independently, enabling multi-subscriber fan-out and historical offset replay.",
+    "explanation": "Traditional queues discard messages on ACK, preventing historical replay; Kafka retains an immutable partitioned log (using OS Page Cache + zero-copy sendfile) where each Consumer Group tracks its own offset for replay (C). Kafka writes sequentially to disk (A), RabbitMQ fanout supports multiple queues (B), and Kafka orders only within a partition (D).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -753,26 +753,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Set Kafka partition_key = account_id (high cardinality) across 64+ partitions"
+        "text": "Enforce idempotent consumer writes (dedup by event_id / version) for effectively-once semantics under at-least-once delivery"
       },
       {
         "id": "B",
-        "text": "Use a 1-partition Kafka topic for the entire platform"
+        "text": "Use a single-partition Kafka topic so all 100,000 events/sec stay strictly ordered across one leader broker"
       },
       {
         "id": "C",
-        "text": "Enforce idempotent consumer writes (dedup by event_id / version) to achieve effectively-once semantics under at-least-once delivery"
+        "text": "Set partition_key = currency (\"USD\") so all dollar-denominated account events land sequentially on one partition"
       },
       {
         "id": "D",
-        "text": "Set partition_key = currency ('USD')"
+        "text": "Set Kafka partition_key = account_id (high cardinality) across 64+ partitions to preserve per-account order at scale"
       }
     ],
     "correctOptionIds": [
       "A",
-      "C"
+      "D"
     ],
-    "explanation": "Keying by high-cardinality account_id guarantees all events for a given account land in the same partition in order while spreading thousands of accounts across 64+ partitions (A). Idempotent sinks protect against re-deliveries (C). Single partition (B) and low-cardinality currency keys (D) destroy parallelism.",
+    "explanation": "Keying by high-cardinality account_id preserves per-account ordering across 64+ parallel partitions (D), and idempotent sinks prevent duplicate side effects under at-least-once retries (A). A single partition (B) and low-cardinality currency key (C) bottleneck throughput onto 1 broker/consumer.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -793,25 +793,25 @@
     "options": [
       {
         "id": "A",
-        "text": "They download all 50 TB to local disk and filter in Python"
+        "text": "Manifests prune partitions and skip files via max(amount); Range Requests read only 2 columns"
       },
       {
         "id": "B",
-        "text": "Manifest metadata prunes partitions and skips Parquet files where max(amount) <= 10000; HTTP Range Requests read only the `country` and `amount` column chunks"
+        "text": "Parquet converts columnar chunks back into row-oriented CSV buffers in memory during query planning"
       },
       {
         "id": "C",
-        "text": "Parquet converts columns back into CSV rows during planning"
+        "text": "Iceberg executes recursive S3/GCS LIST calls across all date prefixes to locate and download matching Parquet footers sequentially"
       },
       {
         "id": "D",
-        "text": "Iceberg calls S3/GCS LIST recursively on every subdirectory"
+        "text": "Iceberg downloads all 50 TB to local worker SSDs first and evaluates WHERE filters sequentially in Python"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "A"
     ],
-    "explanation": "Iceberg's manifest tree eliminates S3/GCS LIST calls and performs data skipping via file-level Min/Max stats (Predicate Pushdown), while Parquet's footer allows reading only the 2 projected columns via HTTP Range Requests (Projection Pushdown).",
+    "explanation": "Iceberg manifests eliminate object-store LIST calls and skip files via Min/Max stats (Predicate Pushdown), while Parquet footers let readers fetch only the 2 projected columns via HTTP Range Requests (A). D, B, and C contradict how Iceberg metadata and Parquet columnar layouts operate.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -832,25 +832,25 @@
     "options": [
       {
         "id": "A",
-        "text": "CoW rewrites entire 256 MB Parquet files for just 500 changed rows every 30s, causing massive write amplification; MoR writes tiny delete/delta files fast and compacts asynchronously"
+        "text": "Merge-on-Read disables ACID Snapshot Isolation, exposing partially written uncompacted Parquet blocks to concurrent BI readers"
       },
       {
         "id": "B",
-        "text": "MoR disables ACID snapshot isolation"
+        "text": "Copy-on-Write cannot execute SQL DELETE or MERGE statements on Iceberg tables backed by object storage"
       },
       {
         "id": "C",
-        "text": "CoW cannot execute DELETE statements"
+        "text": "CoW rewrites 256 MB Parquet files every 30s for 500 rows; MoR writes fast delta/delete files instead"
       },
       {
         "id": "D",
-        "text": "MoR stores data uncompressed in JSON"
+        "text": "Merge-on-Read stores deleted and updated rows as uncompressed JSON logs rather than positional/equality delete files"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "C"
     ],
-    "explanation": "In CoW, touching 1 row in a 256 MB Parquet file rewrites all 256 MB—fatal for 30-second streaming CDC. MoR writes small positional/equality delete files in seconds and schedules periodic compaction to keep read performance healthy.",
+    "explanation": "CoW incurs massive write amplification by rewriting entire 256 MB Parquet files every 30s for tiny scattered updates; MoR writes compact positional/equality delete files quickly and merges them asynchronously via compaction (C). MoR preserves Snapshot Isolation (A), CoW supports DELETEs (B), and MoR uses Avro/Parquet delete files (D).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -871,25 +871,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Small Files Explosion + Metadata Bloat; partition coarsely by `days(event_ts)` and apply Z-Ordering / Clustering on `user_id`"
+        "text": "Parquet Zstd compression is too CPU-intensive for planning; switch Bronze and Silver tables to uncompressed JSON"
       },
       {
         "id": "B",
-        "text": "Parquet compression is too strong; switch to uncompressed JSON"
+        "text": "Small Files Explosion + Metadata Bloat; partition coarsely by `days(event_ts)` + Z-Order on `user_id`"
       },
       {
         "id": "C",
-        "text": "Add `minute` to the partition key to split files further"
+        "text": "Add `minute` to the partition hierarchy so each Spark executor scans smaller isolated sub-directories per scheduled batch task"
       },
       {
         "id": "D",
-        "text": "Disable Snapshot Isolation"
+        "text": "Disable Iceberg Snapshot Isolation and remove manifest statistics so the planner skips reading metadata headers"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "B"
     ],
-    "explanation": "High-cardinality partitioning creates tens of millions of tiny KB files, overwhelming catalog/manifest planning and S3/GCS GET calls. Coarse time partitioning (~128–512 MB files) + Z-Ordering/Clustering co-locates `user_id` ranges inside large Parquet files without exploding file count.",
+    "explanation": "Partitioning by hour + 200k user_ids spawns millions of tiny KB files, stalling catalog/manifest planning; coarse daily partitions (~128–512 MB files) plus Z-Ordering/Clustering on `user_id` preserves data skipping without file explosion (B). JSON (A), minute partitions (C), and disabling snapshots (D) worsen I/O and correctness.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -910,25 +910,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Bronze stores append-only raw source payloads untouched by business transforms, enabling deterministic replay into Silver/Gold"
+        "text": "Bronze automatically executes dbt schema tests against upstream OLTP primaries before accepting raw records"
       },
       {
         "id": "B",
-        "text": "Bronze automatically runs dbt tests on source databases"
+        "text": "Gold tables retain full uncompressed JSON copies of every Bronze event inside hidden audit columns for regulatory replay"
       },
       {
         "id": "C",
-        "text": "Gold tables store raw JSON copies of every Bronze event"
+        "text": "VACUUM RETAIN 0 HOURS automatically rolls back corrupted Silver Parquet partitions to the previous month"
       },
       {
         "id": "D",
-        "text": "VACUUM RETAIN 0 HOURS recovers deleted files"
+        "text": "Bronze keeps append-only raw source payloads untouched, enabling deterministic Silver/Gold replay"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "D"
     ],
-    "explanation": "Keeping Bronze raw and append-only preserves the original source of truth with ingestion metadata, so fixing the Silver transformation and replaying the 45-day window restores Gold cleanly.",
+    "explanation": "Immutability in Bronze preserves raw source truth with ingestion metadata, enabling full deterministic replay of the 45-day window once the Silver timezone bug is fixed (D). Bronze doesn’t test OLTP primaries (A), Gold stores aggregated marts (B), and VACUUM 0 HOURS destroys rollback capability (C).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -949,26 +949,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Active readers on Snapshot N-1 fail with FileNotFoundException when referenced Parquet files are deleted mid-query"
+        "text": "Parquet column dictionary encoding degrades into uncompressed row-based CSV blocks after snapshot expiration"
       },
       {
         "id": "B",
-        "text": "Time Travel rollback capability to recent snapshots is destroyed"
+        "text": "Active readers on Snapshot N-1 fail with FileNotFoundException when referenced Parquet files are deleted mid-query"
       },
       {
         "id": "C",
-        "text": "Parquet dictionary encoding turns into row-based CSV"
+        "text": "Time Travel rollback capability to recent historical snapshots is permanently destroyed"
       },
       {
         "id": "D",
-        "text": "Fix: enforce >= 7 days (or >> max job runtime) retention before expiring snapshots and removing orphan files"
+        "text": "Snapshot expiration forces Spark executors to bypass Catalyst and fall back to single-node Python loops"
       }
     ],
     "correctOptionIds": [
-      "A",
-      "B"
+      "B",
+      "C"
     ],
-    "explanation": "Wait: let's make sure options cleanly distinguish consequences vs fix—question asks 'Which TWO production issues result from 0-hour retention?' -> A (FileNotFoundException for active readers) and B (Time Travel destroyed)! D is a fix, not an issue, and C is false.",
+    "explanation": "Purging unreferenced Parquet files with 0-hour retention breaks running queries still reading Snapshot N-1 (FileNotFoundException, B) and destroys Time Travel history (C); always retain >= 7 days (or >> max job runtime). A and D are false claims about physical file formats and execution engines.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -989,25 +989,25 @@
     "options": [
       {
         "id": "A",
-        "text": "It collects the 4 TB fact table to the Driver"
+        "text": "Driver broadcasts the 45 MB dim table to executors so each fact partition joins locally without shuffling 4 TB"
       },
       {
         "id": "B",
-        "text": "The Driver broadcasts the 45 MB dimension table to every executor so each partition of `fact_clicks` joins locally in RAM with zero fact-table shuffle"
+        "text": "Spark sorts `fact_clicks` twice on local executor NVMe scratch disks before streaming matching buckets across the network"
       },
       {
         "id": "C",
-        "text": "It sorts `fact_clicks` twice on disk before joining"
+        "text": "The Driver collects the 4 TB `fact_clicks` table into Driver JVM heap and broadcasts each row individually"
       },
       {
         "id": "D",
-        "text": "It converts the join into a Python UDF loop"
+        "text": "Spark converts the join into a Python UDF nested loop evaluated row-by-row inside the Driver process"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "A"
     ],
-    "explanation": "Broadcasting the 45 MB table to each executor turns a Wide Sort-Merge Join into a Narrow map-side Hash Join: the 4 TB fact table never moves over the network and requires no external sort.",
+    "explanation": "Broadcasting the small 45 MB dimension table to every executor turns a Wide Sort-Merge Join into a Narrow map-side Hash Join, eliminating the 4 TB network shuffle and external sort (A). Collecting 4 TB crashes the Driver (C), double-sorting is Sort-Merge (B), and Python UDFs destroy performance (D).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -1028,25 +1028,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Run `repartition(1)` before the join"
+        "text": "Filter/isolate NULL join keys early and apply Salting (composite key + explode sequence) or Spark AQE Skew Join"
       },
       {
         "id": "B",
-        "text": "Filter out/separate NULL join keys early and apply Salting (composite key + explode sequence on the small table) or Spark AQE Skew Join optimization"
+        "text": "Execute `repartition(1)` before the join so all tasks merge into a single sequential executor with higher memory"
       },
       {
         "id": "C",
-        "text": "Reduce `spark.sql.shuffle.partitions` from 400 to 10"
+        "text": "Reduce `spark.sql.shuffle.partitions` from 400 to 10 so each reducer merges more balanced non-null keys together"
       },
       {
         "id": "D",
-        "text": "Call `.collect()` before `.join()`"
+        "text": "Call `.collect()` on `fact` and `dim` before `.join()` so the Driver performs an in-memory Python dictionary lookup"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "A"
     ],
-    "explanation": "Nulls and whale keys route millions of rows to a single reducer partition. Filtering NULLs prior to inner joins and salting skewed keys (or enabling AQE `spark.sql.adaptive.skewJoin.enabled=true`) splits the hot partition across multiple tasks.",
+    "explanation": "NULLs and mega-merchants hash to one reducer partition; isolating NULLs before inner joins and salting skewed keys (or enabling AQE skewJoin) distributes the hot key across parallel tasks (A). `repartition(1)` (B), lowering partitions (C), and `.collect()` (D) worsen OOM and destroy parallelism.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -1067,25 +1067,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Catalyst loses Predicate Pushdown / Partition Pruning (reading 100% of Parquet blocks) AND rows serialize JVM <-> Python process via Pickle"
+        "text": "Standard Python UDFs run faster than JVM Tungsten bytecode by bypassing Spark serialization checks"
       },
       {
         "id": "B",
-        "text": "Python UDFs run faster than JVM Tungsten bytecode"
+        "text": "Catalyst loses Predicate Pushdown / Partition Pruning AND every row serializes JVM <-> Python via Pickle"
       },
       {
         "id": "C",
-        "text": "Parquet files automatically recompress into ORC"
+        "text": "Invoking a Python UDF causes Spark to rewrite all underlying Parquet files into Apache ORC before filtering"
       },
       {
         "id": "D",
-        "text": "Broadcast joins convert into MapReduce v1"
+        "text": "Using `@F.udf` automatically downgrades Broadcast Hash Joins into legacy Hadoop MapReduce v1 shuffles"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "B"
     ],
-    "explanation": "Python UDFs are opaque black boxes to Spark's Catalyst optimizer, breaking Parquet Min/Max pushdown and forcing expensive row-by-row JVM-to-Python serialization instead of Tungsten whole-stage codegen.",
+    "explanation": "Standard Python UDFs are opaque to Catalyst, disabling Parquet Min/Max pushdown/pruning and paying row-by-row JVM↔Python Pickle serialization instead of Tungsten codegen (B). A, C, and D contradict Spark’s execution model.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -1106,25 +1106,25 @@
     "options": [
       {
         "id": "A",
-        "text": "4 Stages (one per operator)"
+        "text": "4 Stages (one dedicated Stage per DataFrame operator) separated by local disk checkpoints"
       },
       {
         "id": "B",
-        "text": "1 Stage, because all operators are Narrow Dependencies pipelined in memory without a Shuffle boundary"
+        "text": "200 Stages matching the default `spark.sql.shuffle.partitions = 200` configuration value"
       },
       {
         "id": "C",
-        "text": "200 Stages matching `shuffle.partitions`"
+        "text": "0 Stages, because Narrow transformations execute lazily inside the Driver JVM without touching executors"
       },
       {
         "id": "D",
-        "text": "0 Stages (runs exclusively on the Driver)"
+        "text": "1 Stage, because all operators are Narrow Dependencies pipelined in memory without a Shuffle boundary"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "D"
     ],
-    "explanation": "Narrow transformations (`filter`, `select`, `withColumn`) have 1-to-1 partition lineage and are fused into a single Stage via Whole-Stage Codegen without network/disk shuffle.",
+    "explanation": "Narrow transformations (`filter`, `withColumn`, `select`) have 1-to-1 partition lineage and fuse into a single Stage via Whole-Stage Codegen with zero network/disk shuffle (D). Stages split only at Wide boundaries (`Exchange`), not per operator (A) or shuffle partition count (B), and actions always run on executors (C).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -1145,26 +1145,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Checkpoint barriers flow inline with data records; when an operator aligns barriers from all input channels, it snapshots RocksDB state asynchronously to durable storage"
+        "text": "Flink pauses the entire cluster for a global stop-the-world barrier window during every RocksDB snapshot cycle"
       },
       {
         "id": "B",
-        "text": "Flink pauses the entire cluster for 10 minutes on every checkpoint"
+        "text": "Checkpoint barriers flow inline; after barrier alignment across inputs, operators snapshot RocksDB state asynchronously"
       },
       {
         "id": "C",
-        "text": "Incremental RocksDB checkpoints upload only newly flushed SSTables since the prior checkpoint rather than copying gigabytes every cycle"
+        "text": "Checkpoints discard in-flight Kafka consumer offsets and rely on downstream sinks to replay the full topic"
       },
       {
         "id": "D",
-        "text": "Checkpoints require losing all in-flight Kafka offsets"
+        "text": "Incremental RocksDB checkpoints upload only newly flushed SSTables since the prior checkpoint rather than full gigabytes"
       }
     ],
     "correctOptionIds": [
-      "A",
-      "C"
+      "B",
+      "D"
     ],
-    "explanation": "Flink injects lightweight barriers into the stream (Chandy-Lamport) and snapshots RocksDB asynchronously/incrementally (only new SSTables), avoiding stop-the-world pauses while keeping Kafka offsets and operator state consistent.",
+    "explanation": "Chandy-Lamport checkpoint barriers align input streams and trigger async snapshots (B), while incremental RocksDB checkpoints upload only new SSTables (D), preserving Kafka offsets without cluster pauses. Stop-the-world pauses (A) and dropping Kafka offsets (C) violate Flink’s design.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -1185,25 +1185,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Burn Rate = 200x (exhausts the entire 30-day budget in ~3.6 hours); burn-rate alerts directly measure user-visible SLO impact rather than noisy infrastructure utilization"
+        "text": "Burn Rate = 200x (exhausts 30-day budget in ~3.6h); burn-rate alerts track real SLO impact directly"
       },
       {
         "id": "B",
-        "text": "Burn Rate = 10x; CPU > 80% always guarantees user errors"
+        "text": "Burn Rate = 10x; alerting on CPU > 80% reliably guarantees user-facing 5xx errors are occurring"
       },
       {
         "id": "C",
-        "text": "Burn Rate = 0.05x; you have 200 days before exhausting the budget"
+        "text": "Burn Rate = 0.05x; the service still retains 200 days of remaining error budget before breaching the 30-day availability SLO"
       },
       {
         "id": "D",
-        "text": "Burn Rate is unrelated to error budget"
+        "text": "Burn Rate is independent of Error Budget because SLOs track latency p50 rather than error rates"
       }
     ],
     "correctOptionIds": [
       "A"
     ],
-    "explanation": "Burn Rate = actual_error_rate / error_budget_rate = 0.10 / 0.0005 = 200x! At 200x, 720 hours / 200 = 3.6 hours until the full 30-day budget is gone. Multi-window burn-rate alerting avoids alert fatigue and catches real user pain immediately.",
+    "explanation": "Burn Rate = 0.10 / 0.0005 = 200x, exhausting 720 hours of monthly budget in 720 / 200 = 3.6 hours; multi-window burn-rate alerts catch real user impact without CPU alert noise (A). B and C miscalculate the ratio, and D ignores availability SLO error budgets.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -1224,25 +1224,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Check-then-act race condition lets concurrent pods bypass the limit; execute Token Bucket / Sliding Window atomically inside a single Redis Lua script"
+        "text": "Redis INCR is not atomic across concurrent TCP sockets within Redis’s command loop"
       },
       {
         "id": "B",
-        "text": "Redis INCR is not thread-safe inside Redis"
+        "text": "Fixed Window counters never suffer boundary bursts even when requests cluster heavily around 12:59 PM and 1:00 PM locally"
       },
       {
         "id": "C",
-        "text": "Fixed Window never suffers from boundary bursts"
+        "text": "Check-then-act race lets concurrent pods exceed 100; run Token/Sliding Window atomically in Redis Lua"
       },
       {
         "id": "D",
-        "text": "Store rate limit counters in PostgreSQL with SERIALIZABLE isolation"
+        "text": "Move rate-limit counters into PostgreSQL using SERIALIZABLE row locks on every incoming API request"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "C"
     ],
-    "explanation": "Separate GET + INCR round-trips allow 20 concurrent requests at count=99 to all pass `< 100`. A Redis Lua script executes atomically in Redis's single command thread using server TIME.",
+    "explanation": "Separate GET and INCR round-trips allow concurrent pods at count=99 to all pass `< 100`; an atomic Redis Lua script using server TIME eliminates the race condition (C). Redis INCR is atomic per command (A), Fixed Windows suffer 2x boundary bursts (B), and SERIALIZABLE Postgres per request bottlenecks throughput (D).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -1263,25 +1263,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Cardinality explosion creates millions of time series in RAM causing Prometheus OOM; keep metric labels bounded (<100 values) and put `user_id`/`trace_id` in structured logs and OpenTelemetry traces"
+        "text": "Prometheus automatically deduplicates unique UUID labels into a single compressed time series in TSDB blocks"
       },
       {
         "id": "B",
-        "text": "Prometheus automatically compresses unique UUID labels into 1 series"
+        "text": "High-cardinality labels accelerate PromQL `rate()` aggregations by pre-sharding series per individual request"
       },
       {
         "id": "C",
-        "text": "High-cardinality labels speed up PromQL queries"
+        "text": "OpenTelemetry traces forbid attaching `user_id` or `request_uuid` attributes because W3C `traceparent` headers limit payload size"
       },
       {
         "id": "D",
-        "text": "OpenTelemetry traces cannot store user_id"
+        "text": "Cardinality explosion OOMs Prometheus; cap metric labels (<100 values) and put IDs in logs/OTel traces"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "D"
     ],
-    "explanation": "Time-series databases index every unique label combination in memory. Unbounded labels like UUID or user_id blow up TSDB memory. Metrics = low-cardinality aggregates; Logs & Distributed Traces = high-cardinality debugging context.",
+    "explanation": "TSDB indexes every unique label tuple in RAM, so unbounded `user_id`/`request_uuid` labels crash Prometheus; keep metrics low-cardinality and emit IDs to structured logs and OTel traces (D). A, B, and C invert how Prometheus and OpenTelemetry handle cardinality.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -1302,25 +1302,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Circuit Breaker (fails fast to fallback in OPEN state) + Bulkhead (isolates Recommendations thread/connection pool from Payments)"
+        "text": "Increase Recommendations HTTP timeout from 30s to 120s so slow downstream calls eventually succeed cleanly"
       },
       {
         "id": "B",
-        "text": "Increasing timeout from 30s to 120s"
+        "text": "Circuit Breaker (fail-fast OPEN state) + Bulkhead (isolated Recommendations thread/connection pool)"
       },
       {
         "id": "C",
-        "text": "Retrying 10 times without backoff"
+        "text": "Configure 10 immediate synchronous retries without backoff so transient downstream slowdowns resolve faster across worker threads"
       },
       {
         "id": "D",
-        "text": "Removing /healthz/ready probes"
+        "text": "Remove `/healthz/ready` readiness probes so Kubernetes never pulls degraded pods out of the service load balancer"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "B"
     ],
-    "explanation": "Bulkhead caps how many resources a degraded dependency can consume, and Circuit Breaker trips OPEN when failure/timeout rates spike, returning a cached/static fallback immediately in <1 ms instead of blocking threads.",
+    "explanation": "Bulkhead bounds the threads/connections Recommendations can consume, while Circuit Breaker opens under high failure/timeout rates to fail fast in <1 ms with a fallback (B). Raising timeouts (A), immediate retries (C), and removing readiness probes (D) worsen thread exhaustion.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -1341,26 +1341,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Liveness failures cause kubelet to kill and restart all 40 pods simultaneously, creating a cold-start thundering herd against the recovering DB"
+        "text": "Liveness probes should execute heavy multi-table DB joins every second so Kubernetes detects slow SQL early"
       },
       {
         "id": "B",
-        "text": "Check external DB connectivity ONLY in `/healthz/ready` (readinessProbe) to stop routing traffic without killing healthy app processes"
+        "text": "Liveness failures kill and restart all 40 pods simultaneously, causing a cold-start thundering herd on the recovering DB"
       },
       {
         "id": "C",
-        "text": "Liveness probes should run heavy end-to-end DB joins every 1 second"
+        "text": "Disable readiness probes globally so kube-proxy continues routing live traffic to pods during DB failover"
       },
       {
         "id": "D",
-        "text": "Disable readiness probes completely"
+        "text": "Check DB connectivity ONLY in `/healthz/ready` (readinessProbe) to pause traffic without killing healthy app processes"
       }
     ],
     "correctOptionIds": [
-      "A",
-      "B"
+      "B",
+      "D"
     ],
-    "explanation": "Liveness probes must test only whether the process event loop is alive (not deadlocked). Putting DB checks in liveness turns a brief DB blip into a simultaneous CrashLoopBackOff of the entire fleet; DB checks belong in readinessProbe.",
+    "explanation": "Putting DB checks in liveness turns a brief failover into a fleet-wide CrashLoopBackOff thundering herd (B); external dependency checks belong in readinessProbe so pods pause traffic without restarting (D). Heavy liveness joins (A) and disabling readiness (C) worsen outages.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -1381,25 +1381,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Two-Stage Salted Aggregation: Stage 1 keys by `(ad_id, hash(user_id) % K)` for parallel local window pre-aggregation; Stage 2 strips the salt and sums the K partial counts per `ad_id`"
+        "text": "Reduce Kafka topic partitions from 200 to 1 so all ad campaigns share sequential ordering on a single broker"
       },
       {
         "id": "B",
-        "text": "Reduce Kafka partitions from 200 to 1 so all ads share the same node"
+        "text": "Switch from Event-Time watermarks to Processing-Time windows so Flink drops late mobile click bursts without buffering state"
       },
       {
         "id": "C",
-        "text": "Switch from Event-Time to Processing-Time windows"
+        "text": "Two-Stage Salted Aggregation: Stage 1 keys by `(ad_id, hash(uid)%K)`, Stage 2 sums K partials"
       },
       {
         "id": "D",
-        "text": "Write every click individually to PostgreSQL via synchronous UPDATE"
+        "text": "Bypass Kafka/Flink for viral campaigns and execute synchronous `UPDATE ad_counts` per click in PostgreSQL"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "C"
     ],
-    "explanation": "Salting into K buckets (e.g., K=32 or 64) spreads the 350k/s load across K parallel subtasks; Stage 2 only has to sum K pre-aggregated numbers per window per ad_id—completely eliminating the single-node bottleneck.",
+    "explanation": "Salting into K buckets spreads the 350k/s hot ad_id across K parallel Flink subtasks, and Stage 2 merges just K partial aggregates per window (C). A single partition (A) and direct Postgres updates (D) collapse immediately, while Processing-Time breaks late-click accuracy (B).",
     "certTracks": [
       "system-design-faang"
     ],
@@ -1420,25 +1420,25 @@
     "options": [
       {
         "id": "A",
-        "text": "~3.52 trillion combinations; each API server leases disjoint numeric ID blocks (e.g., 100k IDs) from etcd/ZooKeeper in RAM and encodes them in Base62"
+        "text": "~3.52 million combinations; use a single-node PostgreSQL `AUTO_INCREMENT` sequence for global coordination"
       },
       {
         "id": "B",
-        "text": "~3.52 million combinations; use PostgreSQL AUTO_INCREMENT on a single node"
+        "text": "~3.52 trillion combinations; API nodes lease disjoint ID blocks from etcd/ZK and Base62-encode in RAM"
       },
       {
         "id": "C",
-        "text": "~3.52 billion combinations; take the first 7 chars of MD5 without checking collisions"
+        "text": "~3.52 billion combinations; hash the long URL with MD5 and take the first 7 hex characters without checking collisions"
       },
       {
         "id": "D",
-        "text": "Use UUIDv4 truncated to 7 hex characters"
+        "text": "~268 million combinations; generate random UUIDv4 strings and truncate to the first 7 characters on every write"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "B"
     ],
-    "explanation": "62^7 ≈ 3.52 × 10^12 (>3.5 trillion; at 1k/s ≈ 31.5B/year, lasts >110 years). Block allocation via etcd/ZK lets each server generate guaranteed-unique sequential IDs in memory at nanoseconds without network coordination per write.",
+    "explanation": "62^7 ≈ 3.52 trillion (over 110 years at 1k writes/s), and leasing numeric ID blocks from etcd/ZK lets API servers encode unique Base62 IDs in RAM with zero per-write coordination (B). A, C, and D miscalculate 62^7 and introduce DB bottlenecks or birthday-paradox collisions.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -1459,25 +1459,25 @@
     "options": [
       {
         "id": "A",
-        "text": "301 is cached indefinitely by browsers, bypassing the shortener server on repeat clicks (breaking analytics and destination edits); 302 ensures requests hit the server"
+        "text": "HTTP 301 Permanent Redirects do not support HTTPS TLS termination or custom query parameter forwarding"
       },
       {
         "id": "B",
-        "text": "301 does not support HTTPS"
+        "text": "HTTP 302 responses automatically compress the destination payload by 10x using Brotli edge framing"
       },
       {
         "id": "C",
-        "text": "302 compresses the response body by 10x"
+        "text": "301 caches indefinitely in browsers, blinding analytics & edits; 302 keeps hits hitting your server"
       },
       {
         "id": "D",
-        "text": "301 returns 404 on mobile browsers"
+        "text": "HTTP 301 returns 404 Not Found on mobile Safari and Chrome whenever the destination domain differs from the shortener host domain"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "C"
     ],
-    "explanation": "Browsers persist 301 permanent redirects locally and go straight to the target URL on subsequent visits, blinding click analytics and preventing URL target updates. 302/307 with `Cache-Control: private, no-store` preserves telemetry.",
+    "explanation": "Browsers cache 301 permanently and bypass the shortener on future visits, blinding click tracking and blocking URL updates; 302/307 with `Cache-Control: private, no-store` ensures redirects pass through your server (C). A, B, and D are false claims about HTTP 301/302.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -1498,25 +1498,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Acquire row locks (`FOR UPDATE`) in deterministic ascending `account_id` order AND record immutable double-entry integer-cent postings summing to 0 per `transaction_id`"
+        "text": "Store account balances as IEEE-754 FLOAT and acquire `FOR UPDATE` row locks in caller-request arrival order"
       },
       {
         "id": "B",
-        "text": "Store balances as IEEE-754 FLOAT and lock accounts in random order"
+        "text": "Use READ UNCOMMITTED isolation and overwrite a single balance column in place without recording immutable posting audit rows"
       },
       {
         "id": "C",
-        "text": "Use READ UNCOMMITTED isolation and overwrite balances in place without audit rows"
+        "text": "Offload balance mutations to Write-Back Redis cache with asynchronous PostgreSQL flushes every 30 seconds"
       },
       {
         "id": "D",
-        "text": "Move the balance mutation to Write-Back Redis cache"
+        "text": "Lock rows (`FOR UPDATE`) in ascending `account_id` order + immutable double-entry integer-cent postings"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "D"
     ],
-    "explanation": "Canonical lock ordering (`MIN(a,b)` then `MAX(a,b)`) eliminates circular-wait deadlocks. Double-entry integer-cent postings (`SUM(amount_minor) == 0` per `transaction_id`) guarantee exact auditability with zero floating-point drift.",
+    "explanation": "Canonical ascending `account_id` locking eliminates circular-wait deadlocks, while immutable double-entry integer-cent postings (`SUM == 0` per `transaction_id`) prevent floating-point rounding drift (D). FLOAT/random locking (A), READ UNCOMMITTED without audit logs (B), and Write-Back Redis (C) violate financial ACID invariants.",
     "certTracks": [
       "system-design-faang"
     ],
@@ -1537,26 +1537,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Capture WAL/binlog changes via CDC (Debezium/Datastream) into append-only Bronze and merge idempotently into Silver Iceberg/BigQuery tables"
+        "text": "Query all 200 OLTP production primaries directly every 60 seconds with `SELECT *` to avoid CDC connector setup"
       },
       {
         "id": "B",
-        "text": "Run a daily/hourly batch reconciliation check comparing Silver/Gold totals against Bronze raw logs to catch ultra-late events or pipeline anomalies"
+        "text": "Capture WAL/binlog via CDC (Debezium/Datastream) to immutable Bronze and merge idempotently into Silver Iceberg/BQ"
       },
       {
         "id": "C",
-        "text": "Query the 200 OLTP production primaries directly with `SELECT *` every 60 seconds"
+        "text": "Drop any billing event arriving more than 5 seconds after its event timestamp without logging to Bronze"
       },
       {
         "id": "D",
-        "text": "Drop events that arrive more than 5 seconds late without logging"
+        "text": "Run an hourly/daily batch reconciliation comparing Silver/Gold totals against raw Bronze logs to catch anomalies"
       }
     ],
     "correctOptionIds": [
-      "A",
-      "B"
+      "B",
+      "D"
     ],
-    "explanation": "CDC offloads OLTP primaries with <2 min latency (A), and a reconciliation layer over immutable Bronze guarantees financial auditability even if streaming jobs drop or receive ultra-late events (B). Querying 200 primaries directly cripples OLTP (C).",
+    "explanation": "WAL/binlog CDC achieves <2 min freshness without impacting OLTP primaries (B), and batch reconciliation against immutable Bronze guarantees 100% billing auditability for ultra-late events (D). Direct `SELECT *` polling cripples OLTP (A), and dropping >5s late events loses revenue (C).",
     "certTracks": [
       "system-design-faang"
     ],

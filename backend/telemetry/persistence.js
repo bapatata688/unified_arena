@@ -35,6 +35,7 @@ function createEmptyLocalState() {
     quizAttempts: [],
     dailySessions: {},
     milestones: {},
+    moduleProgress: {},
   };
 }
 
@@ -49,6 +50,8 @@ function readLocalState(baseDir) {
       dailySessions:
         raw?.dailySessions && typeof raw.dailySessions === 'object' ? raw.dailySessions : {},
       milestones: raw?.milestones && typeof raw.milestones === 'object' ? raw.milestones : {},
+      moduleProgress:
+        raw?.moduleProgress && typeof raw.moduleProgress === 'object' ? raw.moduleProgress : {},
     };
   } catch {
     return createEmptyLocalState();
@@ -222,25 +225,38 @@ export async function fetchSubmissionsPg(arena) {
 }
 
 export async function recordQuizAttempt(
-  { questionId, arena, topicId = '', selectedOptionIds = [], isCorrect = false, notes = '' },
+  {
+    questionId,
+    arena,
+    topicId = '',
+    quizKind = 'arena',
+    parentId = '',
+    selectedOptionIds = [],
+    isCorrect = false,
+    notes = '',
+  },
   baseDir
 ) {
   const normalizedSelected = Array.isArray(selectedOptionIds)
     ? selectedOptionIds.map(String)
     : [];
+  const normKind = ['arena', 'video', 'post_exercise'].includes(quizKind) ? quizKind : 'arena';
+  const normParentId = String(parentId || '');
   const createdAt = new Date().toISOString();
 
   if (shouldUsePostgres(baseDir)) {
     await ensureAppSchema();
     const res = await query(
       `INSERT INTO public.arena_quiz_attempts (
-        question_id, arena, topic_id, selected_option_ids, is_correct, notes
-      ) VALUES ($1,$2,$3,$4::jsonb,$5,$6)
-      RETURNING id, question_id, arena, topic_id, selected_option_ids, is_correct, notes, created_at`,
+        question_id, arena, topic_id, quiz_kind, parent_id, selected_option_ids, is_correct, notes
+      ) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8)
+      RETURNING id, question_id, arena, topic_id, quiz_kind, parent_id, selected_option_ids, is_correct, notes, created_at`,
       [
         questionId,
         arena,
         topicId || '',
+        normKind,
+        normParentId,
         JSON.stringify(normalizedSelected),
         Boolean(isCorrect),
         String(notes || ''),
@@ -252,6 +268,8 @@ export async function recordQuizAttempt(
       questionId: r.question_id,
       arena: r.arena,
       topicId: r.topic_id,
+      quizKind: r.quiz_kind || 'arena',
+      parentId: r.parent_id || '',
       selectedOptionIds: Array.isArray(r.selected_option_ids) ? r.selected_option_ids : [],
       isCorrect: Boolean(r.is_correct),
       notes: r.notes || '',
@@ -265,6 +283,8 @@ export async function recordQuizAttempt(
     questionId,
     arena,
     topicId: topicId || '',
+    quizKind: normKind,
+    parentId: normParentId,
     selectedOptionIds: normalizedSelected,
     isCorrect: Boolean(isCorrect),
     notes: String(notes || ''),
@@ -275,7 +295,10 @@ export async function recordQuizAttempt(
   return attempt;
 }
 
-export async function getQuizAttempts({ arena, topicId, questionId } = {}, baseDir) {
+export async function getQuizAttempts(
+  { arena, topicId, questionId, quizKind = 'arena', parentId } = {},
+  baseDir
+) {
   let attempts = [];
   if (shouldUsePostgres(baseDir)) {
     await ensureAppSchema();
@@ -293,9 +316,17 @@ export async function getQuizAttempts({ arena, topicId, questionId } = {}, baseD
       params.push(questionId);
       clauses.push(`question_id = $${params.length}`);
     }
+    if (quizKind && quizKind !== 'all') {
+      params.push(quizKind);
+      clauses.push(`quiz_kind = $${params.length}`);
+    }
+    if (parentId) {
+      params.push(parentId);
+      clauses.push(`parent_id = $${params.length}`);
+    }
     const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const res = await query(
-      `SELECT id, question_id, arena, topic_id, selected_option_ids, is_correct, notes, created_at
+      `SELECT id, question_id, arena, topic_id, quiz_kind, parent_id, selected_option_ids, is_correct, notes, created_at
        FROM public.arena_quiz_attempts ${whereSql} ORDER BY created_at ASC, id ASC`,
       params
     );
@@ -304,6 +335,8 @@ export async function getQuizAttempts({ arena, topicId, questionId } = {}, baseD
       questionId: r.question_id,
       arena: r.arena,
       topicId: r.topic_id,
+      quizKind: r.quiz_kind || 'arena',
+      parentId: r.parent_id || '',
       selectedOptionIds: Array.isArray(r.selected_option_ids) ? r.selected_option_ids : [],
       isCorrect: Boolean(r.is_correct),
       notes: r.notes || '',
@@ -311,14 +344,161 @@ export async function getQuizAttempts({ arena, topicId, questionId } = {}, baseD
     }));
   } else {
     const state = readLocalState(baseDir);
-    attempts = state.quizAttempts.filter((a) => {
-      if (arena && a.arena !== arena) return false;
-      if (topicId && a.topicId !== topicId) return false;
-      if (questionId && a.questionId !== questionId) return false;
-      return true;
-    });
+    attempts = state.quizAttempts
+      .filter((a) => {
+        if (arena && a.arena !== arena) return false;
+        if (topicId && a.topicId !== topicId) return false;
+        if (questionId && a.questionId !== questionId) return false;
+        if (quizKind && quizKind !== 'all' && (a.quizKind || 'arena') !== quizKind) return false;
+        if (parentId && (a.parentId || '') !== parentId) return false;
+        return true;
+      })
+      .map((a) => ({
+        ...a,
+        quizKind: a.quizKind || 'arena',
+        parentId: a.parentId || '',
+      }));
   }
   return attempts;
+}
+
+export async function getModuleProgress({ arena, topicId } = {}, baseDir) {
+  const map = {};
+  if (shouldUsePostgres(baseDir)) {
+    await ensureAppSchema();
+    const clauses = [];
+    const params = [];
+    if (arena) {
+      params.push(arena);
+      clauses.push(`arena = $${params.length}`);
+    }
+    if (topicId) {
+      params.push(topicId);
+      clauses.push(`topic_id = $${params.length}`);
+    }
+    const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const res = await query(
+      `SELECT arena, topic_id, reading_completed, reading_completed_at, video_completed, video_completed_at, updated_at
+       FROM public.arena_module_progress ${whereSql}`,
+      params
+    );
+    for (const r of res.rows) {
+      const key = `${r.arena}:${r.topic_id}`;
+      map[key] = {
+        arena: r.arena,
+        topicId: r.topic_id,
+        readingCompleted: Boolean(r.reading_completed),
+        readingCompletedAt: r.reading_completed_at ? String(r.reading_completed_at) : null,
+        videoCompleted: Boolean(r.video_completed),
+        videoCompletedAt: r.video_completed_at ? String(r.video_completed_at) : null,
+        updatedAt: r.updated_at ? String(r.updated_at) : null,
+      };
+    }
+    return map;
+  }
+
+  const state = readLocalState(baseDir);
+  for (const [key, entry] of Object.entries(state.moduleProgress || {})) {
+    if (!entry) continue;
+    if (arena && entry.arena !== arena) continue;
+    if (topicId && entry.topicId !== topicId) continue;
+    map[key] = {
+      arena: entry.arena,
+      topicId: entry.topicId,
+      readingCompleted: Boolean(entry.readingCompleted),
+      readingCompletedAt: entry.readingCompletedAt || null,
+      videoCompleted: Boolean(entry.videoCompleted),
+      videoCompletedAt: entry.videoCompletedAt || null,
+      updatedAt: entry.updatedAt || null,
+    };
+  }
+  return map;
+}
+
+export async function saveModuleProgress(
+  { arena, topicId, readingCompleted, videoCompleted },
+  baseDir
+) {
+  const hasReading = typeof readingCompleted === 'boolean';
+  const hasVideo = typeof videoCompleted === 'boolean';
+  const readingParam = hasReading ? readingCompleted : null;
+  const videoParam = hasVideo ? videoCompleted : null;
+  const nowIso = new Date().toISOString();
+
+  if (shouldUsePostgres(baseDir)) {
+    await ensureAppSchema();
+    const res = await query(
+      `INSERT INTO public.arena_module_progress (
+        arena, topic_id, reading_completed, reading_completed_at, video_completed, video_completed_at, updated_at
+      ) VALUES (
+        $1, $2,
+        COALESCE($3::boolean, FALSE),
+        CASE WHEN $3::boolean IS TRUE THEN NOW() ELSE NULL END,
+        COALESCE($4::boolean, FALSE),
+        CASE WHEN $4::boolean IS TRUE THEN NOW() ELSE NULL END,
+        NOW()
+      )
+      ON CONFLICT (arena, topic_id) DO UPDATE SET
+        reading_completed = COALESCE($3::boolean, public.arena_module_progress.reading_completed),
+        reading_completed_at = CASE
+          WHEN $3::boolean IS TRUE THEN COALESCE(public.arena_module_progress.reading_completed_at, NOW())
+          WHEN $3::boolean IS FALSE THEN NULL
+          ELSE public.arena_module_progress.reading_completed_at
+        END,
+        video_completed = COALESCE($4::boolean, public.arena_module_progress.video_completed),
+        video_completed_at = CASE
+          WHEN $4::boolean IS TRUE THEN COALESCE(public.arena_module_progress.video_completed_at, NOW())
+          WHEN $4::boolean IS FALSE THEN NULL
+          ELSE public.arena_module_progress.video_completed_at
+        END,
+        updated_at = NOW()
+      RETURNING arena, topic_id, reading_completed, reading_completed_at, video_completed, video_completed_at, updated_at`,
+      [arena, topicId, readingParam, videoParam]
+    );
+    const r = res.rows[0];
+    return {
+      arena: r.arena,
+      topicId: r.topic_id,
+      readingCompleted: Boolean(r.reading_completed),
+      readingCompletedAt: r.reading_completed_at ? String(r.reading_completed_at) : null,
+      videoCompleted: Boolean(r.video_completed),
+      videoCompletedAt: r.video_completed_at ? String(r.video_completed_at) : null,
+      updatedAt: r.updated_at ? String(r.updated_at) : null,
+    };
+  }
+
+  const state = readLocalState(baseDir);
+  const key = `${arena}:${topicId}`;
+  const prev = state.moduleProgress[key] || {
+    arena,
+    topicId,
+    readingCompleted: false,
+    readingCompletedAt: null,
+    videoCompleted: false,
+    videoCompletedAt: null,
+  };
+  const nextReading = hasReading ? readingCompleted : Boolean(prev.readingCompleted);
+  const nextVideo = hasVideo ? videoCompleted : Boolean(prev.videoCompleted);
+  const record = {
+    arena,
+    topicId,
+    readingCompleted: nextReading,
+    readingCompletedAt: hasReading
+      ? nextReading
+        ? prev.readingCompletedAt || nowIso
+        : null
+      : prev.readingCompletedAt || null,
+    videoCompleted: nextVideo,
+    videoCompletedAt: hasVideo
+      ? nextVideo
+        ? prev.videoCompletedAt || nowIso
+        : null
+      : prev.videoCompletedAt || null,
+    updatedAt: nowIso,
+  };
+  state.moduleProgress[key] = record;
+  writeLocalState(state, baseDir);
+  return record;
 }
 
 function coerceIntParam(value, fieldName, { defaultValue = null, min = null } = {}) {
@@ -706,11 +886,22 @@ export async function syncProgressState(payload, baseDir) {
 export async function getProgressState(baseDir) {
   if (shouldUsePostgres(baseDir)) {
     await ensureAppSchema();
-    const [probRes, milestones, dailySessions, quizAttempts] = await Promise.all([
+    const [
+      probRes,
+      milestones,
+      dailySessions,
+      quizAttempts,
+      videoQuizAttempts,
+      postExerciseQuizAttempts,
+      moduleProgress,
+    ] = await Promise.all([
       query(`SELECT * FROM public.arena_problem_progress`),
       getMilestoneStates(baseDir),
       getDailySessions({ limit: 30 }, baseDir),
-      getQuizAttempts({}, baseDir),
+      getQuizAttempts({ quizKind: 'arena' }, baseDir),
+      getQuizAttempts({ quizKind: 'video' }, baseDir),
+      getQuizAttempts({ quizKind: 'post_exercise' }, baseDir),
+      getModuleProgress({}, baseDir),
     ]);
     const problems = {};
     for (const r of probRes.rows) {
@@ -728,18 +919,34 @@ export async function getProgressState(baseDir) {
         updatedAt: String(r.updated_at),
       };
     }
-    return { problems, milestones, dailySessions, quizAttempts };
+    return {
+      problems,
+      milestones,
+      dailySessions,
+      quizAttempts,
+      videoQuizAttempts,
+      postExerciseQuizAttempts,
+      moduleProgress,
+    };
   }
 
   const state = readLocalState(baseDir);
   const dailySessions = Object.values(state.dailySessions).sort((a, b) =>
     b.sessionDate.localeCompare(a.sessionDate)
   );
+  const allAttempts = (state.quizAttempts || []).map((a) => ({
+    ...a,
+    quizKind: a.quizKind || 'arena',
+    parentId: a.parentId || '',
+  }));
   return {
     problems: state.problems,
     milestones: state.milestones,
     dailySessions,
-    quizAttempts: state.quizAttempts,
+    quizAttempts: allAttempts.filter((a) => a.quizKind === 'arena'),
+    videoQuizAttempts: allAttempts.filter((a) => a.quizKind === 'video'),
+    postExerciseQuizAttempts: allAttempts.filter((a) => a.quizKind === 'post_exercise'),
+    moduleProgress: state.moduleProgress || {},
   };
 }
 

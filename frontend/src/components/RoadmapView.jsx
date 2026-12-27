@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowRight,
   Award,
+  BarChart3,
   BookOpen,
   Calendar,
   CheckCircle2,
@@ -14,9 +16,11 @@ import {
   Cloud,
   Cpu,
   Database,
+  Download,
   ExternalLink,
   Flame,
   GitBranch,
+  Lock,
   Milestone,
   Network,
   Pencil,
@@ -34,7 +38,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ARENAS, ARENA_MAP, getDifficultyBadgeClass } from '../constants/arenas.js';
-import { apiFetch } from '../lib/api.js';
+import { apiFetch, formatTextTimes12h, formatTime12h } from '../lib/api.js';
+import ProgressDashboard from './ProgressDashboard.jsx';
 
 const ARENA_ICONS = {
   sql: Database,
@@ -140,40 +145,6 @@ const DEFAULT_GAP_ANALYSIS = [
   },
 ];
 
-function formatTime12h(hhmm) {
-  if (hhmm == null) return '';
-  const raw = String(hhmm).trim();
-  if (!raw) return '';
-  const ampmMatch = raw.match(/^(\d{1,2}):([0-5]\d)\s*(AM|PM)$/i);
-  if (ampmMatch) {
-    const h = Number(ampmMatch[1]);
-    const m = ampmMatch[2];
-    const suffix = ampmMatch[3].toUpperCase();
-    return `${h === 0 ? 12 : h > 12 ? h - 12 : h}:${m} ${suffix}`;
-  }
-  const match = raw.match(/^([01]?\d|2[0-4]):([0-5]\d)$/);
-  if (!match) return raw;
-  const hours24 = Number(match[1]);
-  const minutes = match[2];
-  if (hours24 === 24 || hours24 === 0) return `12:${minutes} AM`;
-  if (hours24 === 12) return `12:${minutes} PM`;
-  if (hours24 > 12) return `${hours24 - 12}:${minutes} PM`;
-  return `${hours24}:${minutes} AM`;
-}
-
-function formatTextTimes12h(text) {
-  if (!text) return '';
-  return String(text).replace(
-    /\b([01]?\d|2[0-4]):([0-5]\d)(?:\s*(AM|PM))?\b/gi,
-    (full, hStr, mStr, existingSuffix) => {
-      if (existingSuffix) {
-        return `${Number(hStr)}:${mStr} ${existingSuffix.toUpperCase()}`;
-      }
-      return formatTime12h(`${hStr.padStart(2, '0')}:${mStr}`);
-    }
-  );
-}
-
 function getTodayIsoDate() {
   const now = new Date();
   const y = now.getFullYear();
@@ -253,9 +224,10 @@ function computePhaseProgress(phase, telemetrySummary, progressState, quizAttemp
   let completedCount = 0;
 
   if (isQuizArena) {
-    // Merge live quizAttempts + phase modules + telemetry
+    // Merge live quizAttempts (strictly quizKind === 'arena') + phase modules + telemetry
     const liveCorrectIds = new Set();
     for (const [qId, att] of Object.entries(quizAttempts || {})) {
+      if (att?.quizKind && att.quizKind !== 'arena') continue;
       if (att?.isCorrect && (!att.arena || att.arena === arenaId)) {
         liveCorrectIds.add(qId);
       }
@@ -285,7 +257,9 @@ function computePhaseProgress(phase, telemetrySummary, progressState, quizAttemp
       const attempts = Array.isArray(progressState.quizAttempts)
         ? progressState.quizAttempts
         : Object.values(progressState.quizAttempts);
-      completedCount = attempts.filter((a) => a.arena === arenaId && a.isCorrect).length;
+      completedCount = attempts.filter(
+        (a) => (!a.quizKind || a.quizKind === 'arena') && a.arena === arenaId && a.isCorrect
+      ).length;
     } else {
       completedCount = phase.completedCount ?? 0;
     }
@@ -395,6 +369,7 @@ export default function RoadmapView({
   const [routine, setRoutine] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [slowColdStart, setSlowColdStart] = useState(false);
   const [loadError, setLoadError] = useState(null);
 
   // Fallback catalog cache if phase.modules is temporarily absent
@@ -411,6 +386,9 @@ export default function RoadmapView({
   const graphContainerRef = useRef(null);
   const nodeRefs = useRef({});
   const moduleCardRefs = useRef({});
+  const sessionFormRef = useRef(null);
+  const exercisesInputRef = useRef(null);
+  const skipHydrateRef = useRef(false);
   const [graphEdges, setGraphEdges] = useState([]);
 
   // Milestone editing state
@@ -439,12 +417,18 @@ export default function RoadmapView({
   const loadAllData = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
+    setSlowColdStart(false);
+    const slowTimer = setTimeout(() => setSlowColdStart(true), 2500);
     try {
       const [roadmapRes, routineRes, sessionsRes] = await Promise.all([
         apiFetch('/api/roadmap'),
         apiFetch('/api/routine'),
         apiFetch('/api/sessions'),
       ]);
+
+      if (!roadmapRes.ok && !routineRes.ok) {
+        throw new Error(`HTTP ${roadmapRes.status}`);
+      }
 
       if (roadmapRes.ok) {
         const rm = await roadmapRes.json();
@@ -462,6 +446,8 @@ export default function RoadmapView({
     } catch (err) {
       setLoadError(`Error cargando datos de Roadmap/Rutina: ${err.message}`);
     } finally {
+      clearTimeout(slowTimer);
+      setSlowColdStart(false);
       setLoading(false);
     }
   }, []);
@@ -521,11 +507,18 @@ export default function RoadmapView({
     [sessions]
   );
 
-  // Hydrate daily session form & keep day tab synced bidirectionally when date changes
+  // Hydrate daily session form only when NOT actively editing (never overwrite manual edits)
   useEffect(() => {
     const dayKey = getDayKeyFromIsoDate(sessionDate);
     setSelectedDay(dayKey);
-    hydrateSessionForDate(sessionDate, { preserveEditMode: editingDate === sessionDate });
+    if (skipHydrateRef.current) {
+      skipHydrateRef.current = false;
+      return;
+    }
+    if (editingDate === sessionDate) {
+      return;
+    }
+    hydrateSessionForDate(sessionDate, { preserveEditMode: false });
   }, [sessionDate, sessions, editingDate, hydrateSessionForDate]);
 
   const phases = useMemo(() => {
@@ -640,14 +633,23 @@ export default function RoadmapView({
           {
             id: 'cert-dbt-core',
             title: 'dbt Analytics Engineering Certification',
-            threshold: 15,
+            threshold: 10,
             type: 'certification',
+            afterModuleId: 'de-dbt-testing-ci-governance',
+          },
+          {
+            id: 'cert-databricks-tf',
+            title: 'Opcionales post-Spark: Databricks DE Associate / Terraform Associate',
+            threshold: 30,
+            type: 'recommendation',
+            afterModuleId: 'de-pyspark-joins-skew-lakehouse',
           },
           {
             id: 'capstone-6-pulselake',
             title: 'Capstone 6: PulseLake (Standalone dbt Core + PySpark + Apache Airflow + Parquet/DuckDB + CI)',
             threshold: 30,
             type: 'capstone',
+            afterModuleId: 'de-airflow-production-ops',
           },
         ],
       },
@@ -661,18 +663,19 @@ export default function RoadmapView({
         description:
           'Puente desde GCP Associate Data Practitioner (23e3584a246f4c149f26fea03cebcbbb) hacia GCP Professional Data Engineer (BigQuery, Pub/Sub, Dataflow, IAM, FinOps).',
         milestones: [
-          { id: 'cert-gcp-pde', title: 'Google Cloud Professional Data Engineer (PDE)', threshold: 40, type: 'certification' },
           {
-            id: 'cert-databricks-tf',
-            title: 'Opcionales post-PDE: Databricks DE Associate / Terraform Associate',
+            id: 'cert-gcp-pde',
+            title: 'Google Cloud Professional Data Engineer (PDE)',
             threshold: 40,
-            type: 'recommendation',
+            type: 'certification',
+            afterModuleId: 'gcp-pde-ml-vertex-exam',
           },
           {
             id: 'capstone-7-gcp-pde',
             title: 'Capstone 7: GCP PDE Production Architecture Case Studies & Migration Blueprint',
             threshold: 40,
             type: 'capstone',
+            afterModuleId: 'gcp-pde-ml-vertex-exam',
           },
         ],
       },
@@ -1071,6 +1074,7 @@ export default function RoadmapView({
   const handleEditSession = (sessionRow) => {
     const cleanDate = String(sessionRow?.sessionDate || sessionRow?.date || '').slice(0, 10);
     if (!cleanDate) return;
+    skipHydrateRef.current = true;
     setSessionDate(cleanDate);
     setSelectedDay(getDayKeyFromIsoDate(cleanDate));
     setCompletedBlocks(Array.isArray(sessionRow.completedBlocks) ? sessionRow.completedBlocks : []);
@@ -1081,6 +1085,10 @@ export default function RoadmapView({
     setEditingDate(cleanDate);
     setConfirmingSave(false);
     setSessionBanner(null);
+    requestAnimationFrame(() => {
+      sessionFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      exercisesInputRef.current?.focus();
+    });
   };
 
   const handleCancelEdit = () => {
@@ -1167,10 +1175,124 @@ export default function RoadmapView({
   const activePhaseProgress = activePhase
     ? computePhaseProgress(activePhase, telemetrySummary, progressState, quizAttempts)
     : { completedCount: 0, targetCount: 0, pct: 0 };
-  void writeProtected;
-  void ownerUnlocked;
-  void onOpenTelemetry;
-  void onExportBitacora;
+  const activePhaseMilestones = activePhase ? getMilestonesForPhase(activePhase) : [];
+  const crossArenaMilestones = useMemo(
+    () => (Array.isArray(roadmap?.crossArenaMilestones) ? roadmap.crossArenaMilestones : []),
+    [roadmap]
+  );
+  const sequencingStrategy = roadmap?.sequencingStrategy || null;
+  const isVisitor = writeProtected && !ownerUnlocked;
+
+  const renderInlineMilestoneCheckpoint = (m, phaseTarget) => {
+    const mId = m.id || m.milestoneId;
+    const status =
+      milestoneOverrides[mId] ||
+      m.status ||
+      (m.threshold != null && activePhaseProgress.completedCount >= m.threshold
+        ? 'in_progress'
+        : 'pending');
+    const noteVal =
+      milestoneNotes[mId] !== undefined ? milestoneNotes[mId] : m.evidenceNote || '';
+    const isCompleted = status === 'completed';
+    const showEvidence = Boolean(openMilestoneEvidence[mId]) || Boolean(noteVal);
+
+    return (
+      <div
+        key={`inline-ms-${mId}`}
+        className={`px-3.5 py-2.5 border-l-2 ${
+          isCompleted
+            ? 'border-l-emerald-400 bg-emerald-950/20'
+            : 'border-l-amber-400 bg-amber-950/15'
+        } space-y-2`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            {m.type === 'capstone' ? (
+              <Sparkles className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            ) : (
+              <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            )}
+            <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 font-bold shrink-0">
+              {m.type === 'capstone' ? 'Capstone' : 'Milestone'}
+            </span>
+            <span className="text-xs font-semibold text-slate-100 truncate">
+              {m.title || m.name}
+            </span>
+            {m.threshold != null && (
+              <span className="text-[10px] font-mono text-slate-400 tabular-nums shrink-0">
+                Meta: {activePhaseProgress.completedCount}/{m.threshold} (de {phaseTarget})
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                setOpenMilestoneEvidence((prev) => ({
+                  ...prev,
+                  [mId]: !prev[mId],
+                }))
+              }
+              className="text-[10px] font-mono px-1.5 py-0.5 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer"
+            >
+              {showEvidence ? 'Ocultar' : 'Evidencia'}
+            </button>
+            <label htmlFor={`inline-ms-status-${mId}`} className="sr-only">
+              Estado de {m.title || mId}
+            </label>
+            <select
+              id={`inline-ms-status-${mId}`}
+              name={`inlineMilestoneStatus-${mId}`}
+              aria-label={`Estado de ${m.title || mId}`}
+              value={status}
+              onChange={(e) => {
+                const next = e.target.value;
+                setMilestoneOverrides((prev) => ({ ...prev, [mId]: next }));
+                handleSaveMilestone(mId, next, noteVal);
+              }}
+              disabled={savingMilestoneId === mId}
+              className="bg-slate-900 border border-slate-700 text-slate-200 text-[11px] rounded px-2 py-0.5 focus:outline-none focus:border-indigo-500 shrink-0"
+            >
+              {MILESTONE_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {showEvidence && (
+          <div className="flex gap-1.5 pl-5">
+            <label htmlFor={`inline-ms-note-${mId}`} className="sr-only">
+              Evidencia para {m.title || mId}
+            </label>
+            <input
+              id={`inline-ms-note-${mId}`}
+              name={`inlineMilestoneNote-${mId}`}
+              type="text"
+              value={noteVal}
+              onChange={(e) =>
+                setMilestoneNotes((prev) => ({ ...prev, [mId]: e.target.value }))
+              }
+              placeholder="URL de certificado / evidencia / repo..."
+              className="flex-1 bg-slate-900 border border-slate-800 rounded px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-indigo-500"
+            />
+            <button
+              type="button"
+              disabled={savingMilestoneId === mId}
+              onClick={() => handleSaveMilestone(mId, status, noteVal)}
+              className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] cursor-pointer shrink-0 flex items-center gap-1"
+            >
+              <Save className="w-3 h-3 text-teal-400" />
+              <span>Guardar</span>
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-slate-950 overflow-hidden select-text">
@@ -1179,6 +1301,7 @@ export default function RoadmapView({
         <div className="flex items-center gap-1 shrink-0">
           {[
             { id: 'roadmap', label: 'Skill Tree', Icon: GitBranch, color: 'text-indigo-400' },
+            { id: 'dashboard', label: 'Progreso & Gráficas', Icon: BarChart3, color: 'text-cyan-400' },
             { id: 'milestones', label: 'Milestones', Icon: Milestone, color: 'text-sky-400' },
             { id: 'routine', label: 'Routine', Icon: Calendar, color: 'text-emerald-400' },
             { id: 'gaps', label: 'Gaps', Icon: Target, color: 'text-amber-400' },
@@ -1199,7 +1322,7 @@ export default function RoadmapView({
           ))}
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono tabular-nums text-slate-300">
             <span className="text-emerald-400 font-semibold">
               {globalTotals.totalSolved}/{globalTotals.totalAll}
@@ -1212,6 +1335,30 @@ export default function RoadmapView({
             </div>
             <span className="text-slate-400">{globalTotals.pct}%</span>
           </div>
+
+          {onOpenTelemetry && (
+            <button
+              type="button"
+              onClick={onOpenTelemetry}
+              title="Abrir modal de Telemetría"
+              className="hidden md:inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] font-mono bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 transition cursor-pointer"
+            >
+              <Activity className="w-3 h-3 text-emerald-400" />
+              <span>Telemetría</span>
+            </button>
+          )}
+
+          {onExportBitacora && (
+            <button
+              type="button"
+              onClick={onExportBitacora}
+              title="Exportar Bitácora Markdown (.md)"
+              className="hidden md:inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] font-mono bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 transition cursor-pointer"
+            >
+              <Download className="w-3 h-3 text-teal-400" />
+              <span>Bitácora</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1228,10 +1375,74 @@ export default function RoadmapView({
       {/* Main Scrollable Content */}
       <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-3.5">
         <div className="max-w-6xl mx-auto space-y-4">
-          {loadError && (
-            <div className="rounded-lg bg-rose-950/40 border border-rose-700/60 px-3 py-2 text-xs text-rose-200 font-mono">
-              {loadError}
+          {slowColdStart && loading && (
+            <div className="rounded-lg bg-sky-950/40 border border-sky-700/60 px-3.5 py-2 text-xs text-sky-200 font-mono flex items-center gap-2">
+              <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+              <span>Conectando con el servidor backend (Render cold-start ~30–45s)...</span>
             </div>
+          )}
+
+          {loadError && (
+            <div className="rounded-lg bg-rose-950/40 border border-rose-700/60 px-3.5 py-2 text-xs text-rose-200 font-mono flex items-center justify-between gap-2">
+              <span>{loadError}</span>
+              <button
+                type="button"
+                onClick={loadAllData}
+                className="px-2.5 py-1 rounded bg-rose-900/60 hover:bg-rose-800 text-rose-100 border border-rose-600/60 cursor-pointer shrink-0"
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+
+          {isVisitor && (subTab === 'milestones' || subTab === 'routine' || subTab === 'roadmap') && (
+            <div className="rounded-lg bg-amber-950/35 border border-amber-700/50 px-3.5 py-2 text-[11px] font-mono text-amber-200 flex items-center gap-2">
+              <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span>
+                Visitor Mode (solo lectura): puedes explorar tu roadmap y probar el formulario, pero guardar en Neon DB requiere desbloquear la Owner Key en el menú superior.
+              </span>
+            </div>
+          )}
+
+          {milestoneBanner && (subTab === 'roadmap' || subTab === 'milestones') && (
+            <div
+              className={`rounded-lg border px-3.5 py-2.5 text-xs font-mono flex items-center justify-between gap-2 ${
+                milestoneBanner.type === 'success'
+                  ? 'bg-emerald-950/40 border-emerald-700/60 text-emerald-200'
+                  : milestoneBanner.type === 'warning'
+                    ? 'bg-amber-950/40 border-amber-700/60 text-amber-200'
+                    : 'bg-rose-950/40 border-rose-700/60 text-rose-200'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{milestoneBanner.text}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMilestoneBanner(null)}
+                className="text-[11px] underline opacity-80 hover:opacity-100 cursor-pointer shrink-0"
+              >
+                Cerrar
+              </button>
+            </div>
+          )}
+
+          {/* TAB 0: Visual Progress & Matplotlib Analytics Dashboard */}
+          {subTab === 'dashboard' && (
+            <ProgressDashboard
+              phases={phases}
+              crossArenaMilestones={crossArenaMilestones}
+              telemetrySummary={telemetrySummary}
+              sessions={sessions}
+              sessionDate={sessionDate}
+              onJumpToArena={onJumpToArena}
+              onOpenRoutineDay={(dayKey, iso) => {
+                setSubTab('routine');
+                if (iso) setSessionDate(iso);
+                if (dayKey) setSelectedDay(dayKey);
+              }}
+            />
           )}
 
           {/* TAB 1: NeetCode-Style Skill Roadmap (6 Arenas) */}
@@ -1542,8 +1753,13 @@ export default function RoadmapView({
 
                   <div className="flex items-center gap-1.5 flex-1 sm:flex-initial justify-end">
                     <div className="relative flex-1 sm:w-56">
+                      <label htmlFor="roadmap-module-search" className="sr-only">
+                        Filtrar módulo o ejercicio
+                      </label>
                       <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
+                        id="roadmap-module-search"
+                        name="moduleSearch"
                         type="text"
                         value={moduleSearch}
                         onChange={(e) => setModuleSearch(e.target.value)}
@@ -1582,10 +1798,13 @@ export default function RoadmapView({
                       const firstItem =
                         mod.items?.find((it) => !it.isCompleted) || mod.items?.[0];
                       const videos = Array.isArray(mod.youtubeVideos) ? mod.youtubeVideos : [];
+                      const interleavedMilestones = activePhaseMilestones.filter(
+                        (m) => m.afterModuleId === mod.topicId
+                      );
 
                       return (
+                        <div key={mod.topicId}>
                         <div
-                          key={mod.topicId}
                           ref={(el) => {
                             if (el) moduleCardRefs.current[mod.topicId] = el;
                           }}
@@ -1851,29 +2070,160 @@ export default function RoadmapView({
                             </div>
                           )}
                         </div>
+                        {interleavedMilestones.map((ms) =>
+                          renderInlineMilestoneCheckpoint(ms, activePhaseProgress.targetCount)
+                        )}
+                        </div>
                       );
                     })}
+                    {activePhaseMilestones
+                      .filter(
+                        (ms) =>
+                          !ms.afterModuleId ||
+                          !filteredModules.some((m) => m.topicId === ms.afterModuleId)
+                      )
+                      .map((ms) =>
+                        renderInlineMilestoneCheckpoint(ms, activePhaseProgress.targetCount)
+                      )}
+                  </div>
+                )}
+
+                {/* Cross-Arena Readiness Gates & Sequencing Strategy Card */}
+                {(crossArenaMilestones.length > 0 || sequencingStrategy) && (
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2">
+                    {crossArenaMilestones.map((cm) => (
+                      <div
+                        key={cm.id}
+                        className="lg:col-span-5 rounded-xl border border-amber-500/35 bg-amber-950/15 p-3.5 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
+                            <Target className="w-3.5 h-3.5 text-amber-400" />
+                            <span>{cm.title}</span>
+                          </span>
+                          <span className="text-xs font-mono font-bold text-amber-300 tabular-nums">
+                            {cm.overallPct ?? 0}%
+                          </span>
+                        </div>
+                        <div className="space-y-2">
+                          {(cm.requirements || []).map((req, rIdx) => (
+                            <div key={`${cm.id}-${req.arena}-${rIdx}`} className="space-y-1">
+                              <div className="flex items-center justify-between text-[11px] font-mono">
+                                <span className="text-slate-200 uppercase">
+                                  {req.arena}
+                                  {Array.isArray(req.topicIds) ? ` (${req.topicIds.join(', ')})` : ''}
+                                </span>
+                                <span className={req.met ? 'text-emerald-400' : 'text-amber-300'}>
+                                  {req.current ?? 0}/{req.threshold}
+                                </span>
+                              </div>
+                              <div className="h-1.5 rounded-full bg-slate-900 overflow-hidden">
+                                <div
+                                  className={`h-full ${req.met ? 'bg-emerald-400' : 'bg-amber-400'}`}
+                                  style={{ width: `${req.progressPct ?? 0}%` }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+
+                    {sequencingStrategy && (
+                      <div
+                        className={`${
+                          crossArenaMilestones.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'
+                        } rounded-xl border border-slate-800 bg-slate-900/50 p-3.5 space-y-2`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-indigo-200">
+                            Estrategia de Secuenciación: {sequencingStrategy.model}
+                          </span>
+                          <span className="text-[10px] font-mono text-amber-300">
+                            Regla anti-estancamiento 35 min
+                          </span>
+                        </div>
+                        {sequencingStrategy.antiStagnationRule && (
+                          <p className="text-[11px] text-slate-300 leading-relaxed">
+                            {sequencingStrategy.antiStagnationRule}
+                          </p>
+                        )}
+                        {Array.isArray(sequencingStrategy.stages) && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                            {sequencingStrategy.stages.map((st) => (
+                              <div
+                                key={st.stage}
+                                className="rounded-lg bg-slate-950/75 border border-slate-800 px-2.5 py-1.5 text-[11px]"
+                              >
+                                <div className="font-semibold text-slate-100">
+                                  {st.stage}. {st.title}
+                                </div>
+                                <div className="text-[10px] font-mono text-cyan-300">
+                                  [{(st.arenas || []).join(' + ')}]
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
             </div>
           )}
 
-          {/* TAB 2: Milestones & Capstones (17) */}
+          {/* TAB 2: Milestones & Capstones */}
           {subTab === 'milestones' && (
             <div className="space-y-4">
-              {milestoneBanner && (
-                <div
-                  className={`rounded-lg border px-3.5 py-2.5 text-xs font-mono flex items-center gap-2 ${
-                    milestoneBanner.type === 'success'
-                      ? 'bg-emerald-950/40 border-emerald-700/60 text-emerald-200'
-                      : milestoneBanner.type === 'warning'
-                        ? 'bg-amber-950/40 border-amber-700/60 text-amber-200'
-                        : 'bg-rose-950/40 border-rose-700/60 text-rose-200'
-                  }`}
-                >
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>{milestoneBanner.text}</span>
+              {crossArenaMilestones.length > 0 && (
+                <div className="space-y-3">
+                  {crossArenaMilestones.map((cm) => (
+                    <div
+                      key={cm.id}
+                      className="rounded-xl border border-amber-500/35 bg-amber-950/15 p-5 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Target className="w-4 h-4 text-amber-400 shrink-0" />
+                          <h3 className="text-sm font-bold text-amber-100">{cm.title}</h3>
+                          <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300">
+                            Cross-Arena Gate
+                          </span>
+                        </div>
+                        <span className="text-xs font-mono font-bold text-amber-300 tabular-nums">
+                          {cm.overallPct ?? 0}% readiness
+                        </span>
+                      </div>
+                      {cm.description && (
+                        <p className="text-xs text-slate-300">{cm.description}</p>
+                      )}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        {(cm.requirements || []).map((req, rIdx) => (
+                          <div
+                            key={`${cm.id}-${req.arena}-${rIdx}`}
+                            className="rounded-lg border border-slate-800 bg-slate-950/80 p-2.5 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between text-[11px] font-mono">
+                              <span className="text-slate-200 uppercase font-bold">
+                                {req.arena}
+                                {Array.isArray(req.topicIds) ? ` (${req.topicIds.join(', ')})` : ''}
+                              </span>
+                              <span className={req.met ? 'text-emerald-400 font-bold' : 'text-amber-300'}>
+                                {req.current ?? 0}/{req.threshold}
+                              </span>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-slate-900 overflow-hidden">
+                              <div
+                                className={`h-full transition-all ${req.met ? 'bg-emerald-400' : 'bg-amber-400'}`}
+                                style={{ width: `${req.progressPct ?? 0}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
 
@@ -1993,7 +2343,12 @@ export default function RoadmapView({
                                     >
                                       {showEvidence ? 'Ocultar' : 'Evidencia'}
                                     </button>
+                                    <label htmlFor={`tab-ms-status-${mId}`} className="sr-only">
+                                      Estado de {m.title || mId}
+                                    </label>
                                     <select
+                                      id={`tab-ms-status-${mId}`}
+                                      name={`tabMilestoneStatus-${mId}`}
                                       aria-label={`Estado de ${m.title || mId}`}
                                       value={status}
                                       onChange={(e) => {
@@ -2018,7 +2373,12 @@ export default function RoadmapView({
 
                                 {showEvidence && (
                                   <div className="flex gap-1.5 pl-5">
+                                    <label htmlFor={`tab-ms-note-${mId}`} className="sr-only">
+                                      Evidencia de {m.title || mId}
+                                    </label>
                                     <input
+                                      id={`tab-ms-note-${mId}`}
+                                      name={`tabMilestoneNote-${mId}`}
                                       type="text"
                                       value={noteVal}
                                       onChange={(e) =>
@@ -2235,11 +2595,18 @@ export default function RoadmapView({
                 </div>
 
                 {/* Daily Session Tracker */}
-                <div className="lg:col-span-5 rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-4">
+                <div
+                  ref={sessionFormRef}
+                  className="lg:col-span-5 rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-4"
+                >
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                     <div className="flex items-center gap-2 text-xs font-bold text-slate-100">
                       <Flame className="w-4 h-4 text-orange-400" />
-                      <span>Daily Session Tracker</span>
+                      <span>
+                        {editingDate
+                          ? `Editar Sesión (${editingDate})`
+                          : 'Daily Session Tracker'}
+                      </span>
                     </div>
                     <span className="text-[11px] font-mono text-slate-400 tabular-nums">
                       {completedBlocks.length}/{daySchedule.length} bloques
@@ -2251,7 +2618,7 @@ export default function RoadmapView({
                       <div className="font-mono text-sky-200 flex items-center gap-1.5">
                         <Pencil className="w-3.5 h-3.5 shrink-0" />
                         <span>
-                          Editando sesión <strong>{editingDate}</strong> ({formatDayLabelFromIso(editingDate)})
+                          Editar Sesión (<strong>{editingDate}</strong> · {formatDayLabelFromIso(editingDate)})
                         </span>
                       </div>
                       <button
@@ -2259,7 +2626,7 @@ export default function RoadmapView({
                         onClick={handleCancelEdit}
                         className="text-[11px] font-mono text-slate-300 hover:text-white underline cursor-pointer shrink-0"
                       >
-                        Cancelar
+                        Cancelar edición
                       </button>
                     </div>
                   )}
@@ -2267,7 +2634,10 @@ export default function RoadmapView({
                   <div className="space-y-3 text-xs">
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="block text-[11px] font-semibold text-slate-400">
+                        <label
+                          htmlFor="session-tracker-date"
+                          className="block text-[11px] font-semibold text-slate-400"
+                        >
                           Fecha de Sesión (vinculada a Lun–Dom)
                         </label>
                         <span className="text-[11px] font-mono font-semibold text-sky-300">
@@ -2276,6 +2646,8 @@ export default function RoadmapView({
                         </span>
                       </div>
                       <input
+                        id="session-tracker-date"
+                        name="sessionDate"
                         type="date"
                         value={sessionDate}
                         onChange={(e) => handleSessionDateChange(e.target.value)}
@@ -2285,10 +2657,16 @@ export default function RoadmapView({
 
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                        <label
+                          htmlFor="session-tracker-exercises"
+                          className="block text-[11px] font-semibold text-slate-400 mb-1"
+                        >
                           Ejercicios realizados
                         </label>
                         <input
+                          ref={exercisesInputRef}
+                          id="session-tracker-exercises"
+                          name="exercisesCompleted"
                           type="number"
                           min={0}
                           max={500}
@@ -2302,10 +2680,15 @@ export default function RoadmapView({
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                        <label
+                          htmlFor="session-tracker-minutes"
+                          className="block text-[11px] font-semibold text-slate-400 mb-1"
+                        >
                           Minutos de Estudio
                         </label>
                         <input
+                          id="session-tracker-minutes"
+                          name="studyMinutes"
                           type="number"
                           min={0}
                           max={720}
@@ -2320,14 +2703,22 @@ export default function RoadmapView({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                      <span
+                        id="session-energy-label"
+                        className="block text-[11px] font-semibold text-slate-400 mb-1"
+                      >
                         Energía (1–5)
-                      </label>
-                      <div className="flex items-center gap-1">
+                      </span>
+                      <div
+                        role="group"
+                        aria-labelledby="session-energy-label"
+                        className="flex items-center gap-1"
+                      >
                         {[1, 2, 3, 4, 5].map((val) => (
                           <button
                             key={val}
                             type="button"
+                            aria-pressed={Number(energyRating) === val}
                             onClick={() => {
                               setEnergyRating(val);
                               setConfirmingSave(false);
@@ -2345,10 +2736,15 @@ export default function RoadmapView({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                      <label
+                        htmlFor="session-tracker-notes"
+                        className="block text-[11px] font-semibold text-slate-400 mb-1"
+                      >
                         Notas de Sesión / Bitácora Diaria
                       </label>
                       <textarea
+                        id="session-tracker-notes"
+                        name="sessionNotes"
                         rows={3}
                         value={sessionNotes}
                         onChange={(e) => {
@@ -2520,7 +2916,7 @@ export default function RoadmapView({
                             {gap.area || gap.title}
                           </span>
                           <span className="hidden md:inline text-[11px] text-slate-500 truncate">
-                            — {gap.finding || gap.gap}
+                            — {formatTextTimes12h(gap.finding || gap.gap)}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -2539,13 +2935,13 @@ export default function RoadmapView({
                         <div className="px-4 pb-3 pt-1 space-y-2 text-xs bg-slate-950/50 border-t border-slate-800/60">
                           <p className="text-slate-300 leading-relaxed">
                             <span className="font-semibold text-rose-300">Hallazgo: </span>
-                            {gap.finding || gap.gap}
+                            {formatTextTimes12h(gap.finding || gap.gap)}
                           </p>
                           <p className="text-slate-200 leading-relaxed flex items-start gap-2">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                             <span>
                               <span className="font-semibold text-emerald-300">Acción: </span>
-                              {gap.action || gap.recommendation}
+                              {formatTextTimes12h(gap.action || gap.recommendation)}
                             </span>
                           </p>
                           {gap.source && (

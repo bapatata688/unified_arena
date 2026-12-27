@@ -1,20 +1,41 @@
-"""Native Python assert suite verifying ZERO pytest and ZERO matplotlib across unified-arena."""
+"""Native Python assert suite verifying ZERO pytest and surgical matplotlib allowlist across unified-arena."""
 
 import ast
 import json
 import os
 import re
-import sys
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(TESTS_DIR, "..", ".."))
 
-FORBIDDEN_PY = ("py" + "test", "mat" + "plotlib")
-FORBIDDEN_IMPORT_RE = re.compile(
+FORBIDDEN_PYTEST = "py" + "test"
+FORBIDDEN_MATPLOTLIB = "mat" + "plotlib"
+FORBIDDEN_PY = (FORBIDDEN_PYTEST, FORBIDDEN_MATPLOTLIB)
+
+# Surgical allowlist: matplotlib is ONLY permitted in the dedicated progress visualization module
+# and its native Python verification suite (never in user sandboxes, curriculum, harness, or notebooks).
+MATPLOTLIB_ALLOWED_PY_FILES = {
+    "backend/analytics/charts.py",
+    "backend/tests/test_progress_charts.py",
+}
+MATPLOTLIB_ALLOWED_BUILD_FILES = {
+    "backend/requirements.txt",
+    "Dockerfile",
+}
+
+FORBIDDEN_PYTEST_IMPORT_RE = re.compile(
+    r"^\s*(?:import|from)\s+" + FORBIDDEN_PYTEST + r"(?:\b|\.)",
+    re.MULTILINE,
+)
+FORBIDDEN_ALL_IMPORT_RE = re.compile(
     r"^\s*(?:import|from)\s+(" + "|".join(FORBIDDEN_PY) + r")(?:\b|\.)",
     re.MULTILINE,
 )
-FORBIDDEN_CLI_RE = re.compile(
+FORBIDDEN_PYTEST_CLI_RE = re.compile(
+    r"\b" + FORBIDDEN_PYTEST + r"\b",
+    re.IGNORECASE,
+)
+FORBIDDEN_ALL_CLI_RE = re.compile(
     r"\b(?:" + "|".join(FORBIDDEN_PY) + r")\b",
     re.IGNORECASE,
 )
@@ -28,8 +49,11 @@ def _iter_repo_files():
             yield os.path.join(root, fname)
 
 
-def _check_python_source(source: str, label: str, violations: list[str]):
-    if FORBIDDEN_IMPORT_RE.search(source):
+def _check_python_source(source: str, label: str, violations: list[str], allow_matplotlib: bool = False):
+    import_re = FORBIDDEN_PYTEST_IMPORT_RE if allow_matplotlib else FORBIDDEN_ALL_IMPORT_RE
+    forbidden_pkgs = (FORBIDDEN_PYTEST,) if allow_matplotlib else FORBIDDEN_PY
+
+    if import_re.search(source):
         violations.append(f"{label}: regex matched forbidden import")
         return
 
@@ -43,18 +67,18 @@ def _check_python_source(source: str, label: str, violations: list[str]):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 root_pkg = alias.name.split(".")[0]
-                if root_pkg in FORBIDDEN_PY:
+                if root_pkg in forbidden_pkgs:
                     violations.append(f"{label}:{node.lineno}: forbidden import '{alias.name}'")
         elif isinstance(node, ast.ImportFrom):
             if node.module:
                 root_pkg = node.module.split(".")[0]
-                if root_pkg in FORBIDDEN_PY:
+                if root_pkg in forbidden_pkgs:
                     violations.append(f"{label}:{node.lineno}: forbidden from-import '{node.module}'")
         elif isinstance(node, ast.Call):
             if isinstance(node.func, ast.Name) and node.func.id == "__import__":
                 if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
                     root_pkg = node.args[0].value.split(".")[0]
-                    if root_pkg in FORBIDDEN_PY:
+                    if root_pkg in forbidden_pkgs:
                         violations.append(f"{label}:{node.lineno}: forbidden __import__('{node.args[0].value}')")
 
 
@@ -64,6 +88,7 @@ def test_zero_pytest_and_matplotlib():
     scanned_pkg = 0
     scanned_harness = 0
     scanned_ipynb = 0
+    scanned_build = 0
 
     for full_path in _iter_repo_files():
         rel_path = os.path.relpath(full_path, REPO_ROOT).replace("\\", "/")
@@ -73,7 +98,15 @@ def test_zero_pytest_and_matplotlib():
             scanned_py += 1
             with open(full_path, "r", encoding="utf-8") as fh:
                 src = fh.read()
-            _check_python_source(src, rel_path, violations)
+            allow_mpl = rel_path in MATPLOTLIB_ALLOWED_PY_FILES
+            _check_python_source(src, rel_path, violations, allow_matplotlib=allow_mpl)
+
+        elif rel_path in MATPLOTLIB_ALLOWED_BUILD_FILES:
+            scanned_build += 1
+            with open(full_path, "r", encoding="utf-8") as fh:
+                content = fh.read()
+            if FORBIDDEN_PYTEST_CLI_RE.search(content):
+                violations.append(f"{rel_path}: forbidden reference to {FORBIDDEN_PYTEST}")
 
         elif os.path.basename(full_path) == "package.json":
             scanned_pkg += 1
@@ -85,7 +118,7 @@ def test_zero_pytest_and_matplotlib():
                     if any(f in dep_name.lower() for f in FORBIDDEN_PY):
                         violations.append(f"{rel_path}: forbidden dependency '{dep_name}' in {section}")
             for script_name, script_cmd in (pkg.get("scripts") or {}).items():
-                if isinstance(script_cmd, str) and FORBIDDEN_CLI_RE.search(script_cmd):
+                if isinstance(script_cmd, str) and FORBIDDEN_ALL_CLI_RE.search(script_cmd):
                     violations.append(f"{rel_path}: forbidden reference in script '{script_name}': {script_cmd}")
 
         elif rel_path.startswith("harness/"):
@@ -93,7 +126,7 @@ def test_zero_pytest_and_matplotlib():
             if ext in (".js", ".mjs", ".cjs", ".ps1", ".sh", ".json"):
                 with open(full_path, "r", encoding="utf-8") as fh:
                     content = fh.read()
-                if FORBIDDEN_CLI_RE.search(content):
+                if FORBIDDEN_ALL_CLI_RE.search(content):
                     violations.append(f"{rel_path}: forbidden reference in harness file")
 
         elif ext == ".ipynb":
@@ -103,18 +136,18 @@ def test_zero_pytest_and_matplotlib():
             for idx, cell in enumerate(nb.get("cells", [])):
                 if cell.get("cell_type") == "code":
                     src = "".join(cell.get("source", []))
-                    _check_python_source(src, f"{rel_path}#cell[{idx}]", violations)
+                    _check_python_source(src, f"{rel_path}#cell[{idx}]", violations, allow_matplotlib=False)
 
     assert scanned_py >= 4, f"Expected at least 4 Python files scanned, got {scanned_py}"
     assert scanned_pkg >= 1, f"Expected at least 1 package.json scanned, got {scanned_pkg}"
     assert not violations, "Forbidden pytest/matplotlib usage detected:\n  - " + "\n  - ".join(violations)
 
     print(
-        f"[PASS] Zero pytest/matplotlib verified "
-        f"(py={scanned_py}, package.json={scanned_pkg}, harness={scanned_harness}, ipynb={scanned_ipynb})"
+        f"[PASS] Zero pytest & surgical matplotlib allowlist verified "
+        f"(py={scanned_py}, build={scanned_build}, package.json={scanned_pkg}, harness={scanned_harness}, ipynb={scanned_ipynb})"
     )
 
 
 if __name__ == "__main__":
     test_zero_pytest_and_matplotlib()
-    print("ALL ZERO-PYTEST / ZERO-MATPLOTLIB CHECKS PASSED!")
+    print("ALL ZERO-PYTEST / SURGICAL-MATPLOTLIB POLICY CHECKS PASSED!")

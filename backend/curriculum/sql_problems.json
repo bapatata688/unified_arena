@@ -17,6 +17,17 @@
     "arena": "sql",
     "certTracks": [
       "sql-intermediate-advanced"
+    ],
+    "hints": [
+      "Use a `LEFT JOIN` from `Employee` to `Bonus` so employees without a matching bonus row are preserved with `NULL`.",
+      "In SQL 3-valued logic (3VL), `NULL < 1000` evaluates to `UNKNOWN`, which `WHERE` discards silently.",
+      "Combine both conditions explicitly: `WHERE b.bonus < 1000 OR b.bonus IS NULL` (strictly `< 1000`, not `<= 1000`)."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Employee VALUES (10, 'Ana', NULL, 5000), (11, 'Luis', 10, 2200), (12, 'Mia', 10, 1800), (13, 'Noe', 10, 3100), (14, 'Zoe', 11, 2900);\nINSERT INTO Bonus VALUES (11, 999), (12, 1000), (13, 0), (14, 1500);",
+        "seedDML_pg": "INSERT INTO Employee VALUES (10, 'Ana', NULL, 5000), (11, 'Luis', 10, 2200), (12, 'Mia', 10, 1800), (13, 'Noe', 10, 3100), (14, 'Zoe', 11, 2900);\nINSERT INTO Bonus VALUES (11, 999), (12, 1000), (13, 0), (14, 1500);"
+      }
     ]
   },
   {
@@ -42,6 +53,17 @@
     "solutionSQL_pg": "\nSELECT e.name, e.salary + COALESCE(b.bonus, 0) AS total_payout\nFROM Employee e\nLEFT JOIN Bonus b ON e.empId = b.empId;\n",
     "hints_pg": [
       "En PostgreSQL estándar usa COALESCE(b.bonus, 0) en lugar de IFNULL(b.bonus, 0)."
+    ],
+    "hints": [
+      "Start with a `LEFT JOIN` from `Employee` to `Bonus` so every employee appears in the output.",
+      "Adding `NULL` to any integer in SQL yields `NULL` unless you substitute `0` first.",
+      "Use `COALESCE(b.bonus, 0)` (ANSI / PostgreSQL) or `IFNULL(b.bonus, 0)` (MySQL) inside `e.salary + ...`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Employee VALUES (10, 'Sara', NULL, 3500), (11, 'Leo', 10, 1900), (12, 'Omar', 10, 2400);\nINSERT INTO Bonus VALUES (11, 0), (12, NULL);",
+        "seedDML_pg": "INSERT INTO Employee VALUES (10, 'Sara', NULL, 3500), (11, 'Leo', 10, 1900), (12, 'Omar', 10, 2400);\nINSERT INTO Bonus VALUES (11, 0), (12, NULL);"
+      }
     ]
   },
   {
@@ -61,6 +83,17 @@
     "arena": "sql",
     "certTracks": [
       "sql-intermediate-advanced"
+    ],
+    "hints": [
+      "Why does `WHERE id NOT IN (SELECT customerId FROM Orders)` return zero rows when `Orders` contains a single `NULL`?",
+      "In 3VL, `c.id NOT IN (1, 3, NULL)` expands to `NOT (FALSE OR FALSE OR UNKNOWN)` = `UNKNOWN`, dropping every row.",
+      "Use a correlated `WHERE NOT EXISTS (SELECT 1 FROM Orders o WHERE o.customerId = c.id)` or `LEFT JOIN ... WHERE o.id IS NULL`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Customers VALUES (10, 'Elena'), (11, 'Marco'), (12, 'Lucia'), (13, 'Diego');\nINSERT INTO Orders VALUES (101, NULL), (102, 11), (103, NULL), (104, 11);",
+        "seedDML_pg": "INSERT INTO Customers VALUES (10, 'Elena'), (11, 'Marco'), (12, 'Lucia'), (13, 'Diego');\nINSERT INTO Orders VALUES (101, NULL), (102, 11), (103, NULL), (104, 11);"
+      }
     ]
   },
   {
@@ -86,6 +119,17 @@
     "solutionSQL_pg": "\nSELECT \n    a1.machine_id,\n    ROUND(AVG(a2.timestamp - a1.timestamp)::numeric, 3) AS processing_time\nFROM Activity a1\nJOIN Activity a2 \n  ON a1.machine_id = a2.machine_id \n AND a1.process_id = a2.process_id \n AND a1.activity_type = 'start' \n AND a2.activity_type = 'end'\nGROUP BY a1.machine_id;\n",
     "hints_pg": [
       "En PostgreSQL ROUND(x, 3) requiere numeric: castea AVG(...)::numeric antes de redondear."
+    ],
+    "hints": [
+      "Pair each `(machine_id, process_id)` start event with its corresponding end event via a Self-Join on `Activity`.",
+      "Subtract `a2.timestamp - a1.timestamp` after filtering `a1.activity_type = 'start'` and `a2.activity_type = 'end'`.",
+      "Group by `a1.machine_id` and apply `ROUND(AVG(...), 3)` (casting `::numeric` in PostgreSQL before `ROUND`)."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Activity VALUES (10, 0, 'start', 1.125), (10, 0, 'end', 2.489), (10, 1, 'start', 0.500), (10, 1, 'end', 1.750), (20, 0, 'start', 4.000), (20, 0, 'end', 4.333);",
+        "seedDML_pg": "INSERT INTO Activity VALUES (10, 0, 'start', 1.125), (10, 0, 'end', 2.489), (10, 1, 'start', 0.500), (10, 1, 'end', 1.750), (20, 0, 'start', 4.000), (20, 0, 'end', 4.333);"
+      }
     ]
   },
   {
@@ -110,6 +154,17 @@
     "solutionSQL_pg": "\nSELECT \n    s.user_id,\n    ROUND(COALESCE(AVG(CASE WHEN c.action = 'confirmed' THEN 1.0 ELSE 0.0 END), 0), 2) AS confirmation_rate\nFROM Signups s\nLEFT JOIN Confirmations c ON s.user_id = c.user_id\nGROUP BY s.user_id;\n",
     "hints_pg": [
       "En PostgreSQL AVG() no acepta booleanos directos; usa AVG(CASE WHEN c.action = 'confirmed' THEN 1.0 ELSE 0.0 END) con COALESCE(..., 0)."
+    ],
+    "hints": [
+      "Use `LEFT JOIN` from `Signups` to `Confirmations` so users with zero confirmation attempts still appear with rate `0.00`.",
+      "Map each `confirmed` row to `1.0` and non-confirmed rows to `0.0` (e.g., `CASE WHEN c.action = 'confirmed' THEN 1.0 ELSE 0.0 END`).",
+      "Wrap `AVG(...)` in `COALESCE(..., 0)` / `IFNULL(..., 0)` so users with `NULL` action resolve to `0`, then `ROUND(..., 2)`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Signups VALUES (10), (20), (30), (40);\nINSERT INTO Confirmations VALUES (10, 'timeout'), (10, 'timeout'), (20, 'confirmed'), (20, 'timeout'), (20, 'confirmed'), (30, 'confirmed');",
+        "seedDML_pg": "INSERT INTO Signups VALUES (10), (20), (30), (40);\nINSERT INTO Confirmations VALUES (10, 'timeout'), (10, 'timeout'), (20, 'confirmed'), (20, 'timeout'), (20, 'confirmed'), (30, 'confirmed');"
+      }
     ]
   },
   {
@@ -131,6 +186,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Every visit without a transaction will have `NULL` in `Transactions` columns after a `LEFT JOIN` on `visit_id`.",
+      "Filter `WHERE t.transaction_id IS NULL` *after* the `LEFT JOIN` (never put `t.transaction_id IS NULL` inside `ON` unless intended differently).",
+      "Group by `v.customer_id` and count `COUNT(v.visit_id)` (not `COUNT(t.transaction_id)`, which would be `0`)."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Visits VALUES (10, 100), (11, 100), (12, 200), (13, 200), (14, 300);\nINSERT INTO Transactions VALUES (501, 12, 95), (502, 14, 0);",
+        "seedDML_pg": "INSERT INTO Visits VALUES (10, 100), (11, 100), (12, 200), (13, 200), (14, 300);\nINSERT INTO Transactions VALUES (501, 12, 95), (502, 14, 0);"
+      }
     ]
   },
   {
@@ -153,7 +219,18 @@
       "sql-intermediate-advanced",
       "swe"
     ],
-    "solutionSQL_pg": "\nSELECT \n    c.name AS customer_name,\n    COALESCE(SUM(o.quantity * p.price), 0) AS total_spent\nFROM Customers c\nLEFT JOIN Orders o ON c.id = o.customer_id\nLEFT JOIN Products p ON o.product_id = p.id\nGROUP BY c.id, c.name\nORDER BY total_spent DESC;\n"
+    "solutionSQL_pg": "\nSELECT \n    c.name AS customer_name,\n    COALESCE(SUM(o.quantity * p.price), 0) AS total_spent\nFROM Customers c\nLEFT JOIN Orders o ON c.id = o.customer_id\nLEFT JOIN Products p ON o.product_id = p.id\nGROUP BY c.id, c.name\nORDER BY total_spent DESC;\n",
+    "hints": [
+      "Chain `Customers LEFT JOIN Orders` and `LEFT JOIN Products` so customers with zero orders are retained.",
+      "Compute `o.quantity * p.price` inside `SUM(...)` and wrap with `COALESCE(..., 0)` / `IFNULL(..., 0)` for zero-order customers.",
+      "Group by `c.id, c.name` (in case two customers share a name) and order by `total_spent DESC`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Customers VALUES (10, 'Elena'), (11, 'Mateo'), (12, 'Sofia'), (13, 'Lucas');\nINSERT INTO Products VALUES (1, 'Monitor', 320.50), (2, 'Cable', 15.00);\nINSERT INTO Orders VALUES (1, 10, 1, 2), (2, 10, 2, 1), (3, 12, 2, 3), (4, 13, 1, 1);",
+        "seedDML_pg": "INSERT INTO Customers VALUES (10, 'Elena'), (11, 'Mateo'), (12, 'Sofia'), (13, 'Lucas');\nINSERT INTO Products VALUES (1, 'Monitor', 320.50), (2, 'Cable', 15.00);\nINSERT INTO Orders VALUES (1, 10, 1, 2), (2, 10, 2, 1), (3, 12, 2, 3), (4, 13, 1, 1);"
+      }
+    ]
   },
   {
     "id": "joins-3",
@@ -177,7 +254,18 @@
       "sql-intermediate-advanced",
       "swe"
     ],
-    "solutionSQL_pg": "\nSELECT \n    mgr.employee_id,\n    mgr.name,\n    COUNT(emp.employee_id) AS reports_count,\n    ROUND(AVG(emp.age)) AS average_age\nFROM Employees emp\nJOIN Employees mgr ON emp.reports_to = mgr.employee_id\nGROUP BY mgr.employee_id, mgr.name\nORDER BY mgr.employee_id;\n"
+    "solutionSQL_pg": "\nSELECT \n    mgr.employee_id,\n    mgr.name,\n    COUNT(emp.employee_id) AS reports_count,\n    ROUND(AVG(emp.age)) AS average_age\nFROM Employees emp\nJOIN Employees mgr ON emp.reports_to = mgr.employee_id\nGROUP BY mgr.employee_id, mgr.name\nORDER BY mgr.employee_id;\n",
+    "hints": [
+      "Perform a Self-Join `Employees emp JOIN Employees mgr ON emp.reports_to = mgr.employee_id`.",
+      "Using `INNER JOIN` automatically excludes employees who have zero direct reports.",
+      "Group by `mgr.employee_id, mgr.name`, compute `COUNT(emp.employee_id)` and `ROUND(AVG(emp.age))`, and order by `mgr.employee_id`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Employees VALUES (1, 'CEO', NULL, 55), (2, 'VP_Eng', 1, 40), (3, 'VP_Data', 1, 35), (4, 'Analyst', 3, 24), (5, 'Engineer', 3, 27), (6, 'Intern', 3, 20);",
+        "seedDML_pg": "INSERT INTO Employees VALUES (1, 'CEO', NULL, 55), (2, 'VP_Eng', 1, 40), (3, 'VP_Data', 1, 35), (4, 'Analyst', 3, 24), (5, 'Engineer', 3, 27), (6, 'Intern', 3, 20);"
+      }
+    ]
   },
   {
     "id": "dates-1",
@@ -201,6 +289,17 @@
     "solutionSQL_pg": "\nSELECT w1.id\nFROM Weather w1\nJOIN Weather w2 ON (w1.recordDate - w2.recordDate) = 1\nWHERE w1.temperature > w2.temperature;\n",
     "hints_pg": [
       "En PostgreSQL la resta de dos DATE (w1.recordDate - w2.recordDate) devuelve directamente la diferencia en días enteros."
+    ],
+    "hints": [
+      "Do not rely on `w1.id = w2.id + 1` or `LAG()` alone—dates can have multi-day gaps like `2015-01-04` to `2015-01-10`.",
+      "Self-join `Weather w1 JOIN Weather w2` requiring an exact 1-day calendar difference.",
+      "Use `DATEDIFF(w1.recordDate, w2.recordDate) = 1` (MySQL) or `(w1.recordDate - w2.recordDate) = 1` (PostgreSQL) and `w1.temperature > w2.temperature`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Weather VALUES (10, '2026-02-27', 18), (11, '2026-02-28', 18), (12, '2026-03-01', 21), (13, '2026-03-05', 30), (14, '2026-03-06', 29);",
+        "seedDML_pg": "INSERT INTO Weather VALUES (10, '2026-02-27', 18), (11, '2026-02-28', 18), (12, '2026-03-01', 21), (13, '2026-03-05', 30), (14, '2026-03-06', 29);"
+      }
     ]
   },
   {
@@ -223,7 +322,18 @@
       "sql-intermediate-advanced"
     ],
     "starterCode_pg": "SELECT activity_date AS day, COUNT(DISTINCT user_id) AS active_users\nFROM UserActivity\nWHERE activity_date BETWEEN ... AND ...\nGROUP BY activity_date;\n",
-    "solutionSQL_pg": "\nSELECT \n    activity_date AS day, \n    COUNT(DISTINCT user_id) AS active_users\nFROM UserActivity\nWHERE activity_date BETWEEN (DATE '2019-07-27' - INTERVAL '29 days')::date AND DATE '2019-07-27'\nGROUP BY activity_date;\n"
+    "solutionSQL_pg": "\nSELECT \n    activity_date AS day, \n    COUNT(DISTINCT user_id) AS active_users\nFROM UserActivity\nWHERE activity_date BETWEEN (DATE '2019-07-27' - INTERVAL '29 days')::date AND DATE '2019-07-27'\nGROUP BY activity_date;\n",
+    "hints": [
+      "A 30-day period ending on `2019-07-27` *inclusive* starts 29 days earlier (`2019-06-28`), not 30 days earlier.",
+      "Filter `activity_date` within `[2019-06-28, 2019-07-27]` using `DATE_SUB('2019-07-27', INTERVAL 29 DAY)`.",
+      "Group by `activity_date` and count `COUNT(DISTINCT user_id)` so multiple actions by the same user on one day count once."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO UserActivity VALUES (1, 1, '2019-06-27', 'open_session'), (2, 2, '2019-06-28', 'open_session'), (2, 3, '2019-06-28', 'scroll_down'), (3, 4, '2019-07-15', 'open_session'), (4, 5, '2019-07-27', 'send_message'), (5, 6, '2019-07-28', 'open_session');",
+        "seedDML_pg": "INSERT INTO UserActivity VALUES (1, 1, '2019-06-27', 'open_session'), (2, 2, '2019-06-28', 'open_session'), (2, 3, '2019-06-28', 'scroll_down'), (3, 4, '2019-07-15', 'open_session'), (4, 5, '2019-07-27', 'send_message'), (5, 6, '2019-07-28', 'open_session');"
+      }
+    ]
   },
   {
     "id": "dedup-1",
@@ -245,6 +355,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Partition rows by `email` and assign a deterministic sequence number ordered by `id ASC` (not `name`).",
+      "Compute `ROW_NUMBER() OVER (PARTITION BY email ORDER BY id ASC) AS rn` inside a CTE.",
+      "Filter `WHERE rn = 1` in the outer query and sort by `id`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Person VALUES (2, 'dup@test.io', 'Zed'), (5, 'dup@test.io', 'Aaron'), (7, 'solo@test.io', 'Nora'), (9, 'dup@test.io', 'Ben');",
+        "seedDML_pg": "INSERT INTO Person VALUES (2, 'dup@test.io', 'Zed'), (5, 'dup@test.io', 'Aaron'), (7, 'solo@test.io', 'Nora'), (9, 'dup@test.io', 'Ben');"
+      }
     ]
   },
   {
@@ -266,6 +387,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "A teacher can teach the same `subject_id` across multiple `dept_id` rows.",
+      "Deduplicate at aggregation time without losing per-teacher grouping.",
+      "Group by `teacher_id` and compute `COUNT(DISTINCT subject_id) AS cnt`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Teacher VALUES (10, 1, 1), (10, 1, 2), (10, 1, 3), (20, 5, 1), (20, 6, 1), (30, 9, 2);",
+        "seedDML_pg": "INSERT INTO Teacher VALUES (10, 1, 1), (10, 1, 2), (10, 1, 3), (20, 5, 1), (20, 6, 1), (30, 9, 2);"
+      }
     ]
   },
   {
@@ -286,6 +418,17 @@
     "arena": "sql",
     "certTracks": [
       "sql-intermediate-advanced"
+    ],
+    "hints": [
+      "Split each name into its first character and the remaining suffix using `SUBSTRING(name, 1, 1)` and `SUBSTRING(name, 2)`.",
+      "Apply `UPPER(...)` to the first character and `LOWER(...)` to the suffix.",
+      "Concatenate both parts with `CONCAT(...)` and sort by `user_id`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Users VALUES (10, 'dIEGO'), (20, 'mARIA'), (30, 'x');",
+        "seedDML_pg": "INSERT INTO Users VALUES (10, 'dIEGO'), (20, 'mARIA'), (30, 'x');"
+      }
     ]
   },
   {
@@ -310,6 +453,17 @@
     "schemaDDL_pg": "\nDROP TABLE IF EXISTS Tweets;\nCREATE TABLE Tweets (tweet_id INT PRIMARY KEY, content VARCHAR(100));\n",
     "hints_pg": [
       "En PostgreSQL CHAR_LENGTH(content) mide caracteres lógicos, mientras que OCTET_LENGTH(content) mide bytes UTF-8."
+    ],
+    "hints": [
+      "UTF-8 multibyte characters like `ñ` (2 bytes) or emojis (4 bytes) make physical byte count differ from character count.",
+      "`LENGTH(content)` measures bytes in MySQL, whereas `CHAR_LENGTH(content)` counts logical characters.",
+      "Filter `WHERE CHAR_LENGTH(content) > 15`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Tweets VALUES (10, 'áéíóúáéíóúáéíóú'), (11, 'áéíóúáéíóúáéíóú!'), (12, '🚀🔥✅✨🎯🚀🔥✅✨🎯🚀🔥✅✨🎯🚀'), (13, 'exactamente15ch');",
+        "seedDML_pg": "INSERT INTO Tweets VALUES (10, 'áéíóúáéíóúáéíóú'), (11, 'áéíóúáéíóúáéíóú!'), (12, '🚀🔥✅✨🎯🚀🔥✅✨🎯🚀🔥✅✨🎯🚀'), (13, 'exactamente15ch');"
+      }
     ]
   },
   {
@@ -332,6 +486,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "First compute each department's average salary in a CTE (`DeptAvg`) using `GROUP BY dept_id`.",
+      "Join `Staff s` with `DeptAvg d` on `s.dept_id = d.dept_id`.",
+      "Filter `WHERE s.salary > d.avg_sal` and project `name, salary, dept_id`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Staff VALUES (10, 'Ana', 1, 50000), (11, 'Beto', 1, 50000), (12, 'Ceci', 2, 40000), (13, 'Dani', 2, 40000), (14, 'Eli', 2, 70000);",
+        "seedDML_pg": "INSERT INTO Staff VALUES (10, 'Ana', 1, 50000), (11, 'Beto', 1, 50000), (12, 'Ceci', 2, 40000), (13, 'Dani', 2, 40000), (14, 'Eli', 2, 70000);"
+      }
     ]
   },
   {
@@ -353,6 +518,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Chain two CTEs: `RegionalSales` aggregates `SUM(sales)` by `region`, and `TopRegion` picks the region with the highest total.",
+      "In `TopRegion`, order `RegionalSales` by `total_sales DESC` and apply `LIMIT 1`.",
+      "Join `Branches` back to `TopRegion` on `region` and sort output branches by `sales DESC`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Branches VALUES (10, 'North Alpha', 'North', 30000.00), (11, 'North Beta', 'North', 25000.00), (12, 'South Main', 'South', 45000.00), (13, 'West Hub', 'West', 45000.00);",
+        "seedDML_pg": "INSERT INTO Branches VALUES (10, 'North Alpha', 'North', 30000.00), (11, 'North Beta', 'North', 25000.00), (12, 'South Main', 'South', 45000.00), (13, 'West Hub', 'West', 45000.00);"
+      }
     ]
   },
   {
@@ -373,6 +549,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Group `Employee` by `managerId` and filter managers with `HAVING COUNT(*) >= 5`.",
+      "Remember that a manager's own row has `id = managerId` and may belong to a different department.",
+      "Match `WHERE id IN (SELECT managerId FROM Employee GROUP BY managerId HAVING COUNT(*) >= 5)`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Employee VALUES (1, 'Boss5', 'A', NULL), (2, 'E1', 'A', 1), (3, 'E2', 'A', 1), (4, 'E3', 'B', 1), (5, 'E4', 'B', 1), (6, 'E5', 'C', 1), (7, 'Boss4', 'D', NULL), (8, 'F1', 'D', 7), (9, 'F2', 'D', 7), (10, 'F3', 'D', 7), (11, 'F4', 'D', 7);",
+        "seedDML_pg": "INSERT INTO Employee VALUES (1, 'Boss5', 'A', NULL), (2, 'E1', 'A', 1), (3, 'E2', 'A', 1), (4, 'E3', 'B', 1), (5, 'E4', 'B', 1), (6, 'E5', 'C', 1), (7, 'Boss4', 'D', NULL), (8, 'F1', 'D', 7), (9, 'F2', 'D', 7), (10, 'F3', 'D', 7), (11, 'F4', 'D', 7);"
+      }
     ]
   },
   {
@@ -393,6 +580,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Exclude managers who have left by checking `manager_id IS NOT NULL` AND that `manager_id` does not exist in `Employees.employee_id`.",
+      "Remember the 3VL `NOT IN` trap: ensure the subquery excludes `NULL`s (or use `NOT EXISTS`).",
+      "Combine `salary < 30000`, `manager_id IS NOT NULL`, and `NOT EXISTS` / safe `NOT IN`, then `ORDER BY employee_id`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Employees VALUES (20, 'ActiveBoss', NULL, 80000), (21, 'Boundary30k', 99, 30000), (22, 'NoMgr', NULL, 15000), (23, 'HasMgr', 20, 18000), (24, 'OrphanLow', 99, 29999);",
+        "seedDML_pg": "INSERT INTO Employees VALUES (20, 'ActiveBoss', NULL, 80000), (21, 'Boundary30k', 99, 30000), (22, 'NoMgr', NULL, 15000), (23, 'HasMgr', 20, 18000), (24, 'OrphanLow', 99, 29999);"
+      }
     ]
   },
   {
@@ -413,6 +611,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Using arithmetic joins like `l1.id = l2.id - 1` breaks when `id` values have gaps (e.g., `8, 9, 15`).",
+      "Order rows by `id` in a window and inspect the immediate neighbor before and after each row.",
+      "Compute `LAG(num, 1) OVER (ORDER BY id)` and `LEAD(num, 1) OVER (ORDER BY id)` in a CTE, then filter `WHERE num = prev_num AND num = next_num` with `SELECT DISTINCT`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Logs VALUES (2, 4), (3, 4), (5, 7), (10, 9), (14, 9), (21, 9), (30, 4);",
+        "seedDML_pg": "INSERT INTO Logs VALUES (2, 4), (3, 4), (5, 7), (10, 9), (14, 9), (21, 9), (30, 4);"
+      }
     ]
   },
   {
@@ -435,6 +644,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Use `DENSE_RANK()` partitioned by `departmentId` ordered by `salary DESC` so ties for 1st place all receive rank `1`.",
+      "Join `EmployeeDept` with `Department` to retrieve department names.",
+      "Filter `WHERE rnk = 1` in an outer query over the CTE."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Department VALUES (10, 'Data'), (20, 'Cloud'), (30, 'EmptyDept');\nINSERT INTO EmployeeDept VALUES (101, 'Mia', 120000, 10), (102, 'Noah', 120000, 10), (103, 'Liam', 95000, 10), (104, 'Ava', 110000, 20);",
+        "seedDML_pg": "INSERT INTO Department VALUES (10, 'Data'), (20, 'Cloud'), (30, 'EmptyDept');\nINSERT INTO EmployeeDept VALUES (101, 'Mia', 120000, 10), (102, 'Noah', 120000, 10), (103, 'Liam', 95000, 10), (104, 'Ava', 110000, 20);"
+      }
     ]
   },
   {
@@ -458,6 +678,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Compute a cumulative sum per `customer_id` ordered chronologically by `(transaction_date, id)`.",
+      "In SQL window functions, the default `RANGE BETWEEN` frame merges rows with identical `ORDER BY` values—use an explicit physical frame instead.",
+      "Specify `SUM(amount) OVER (PARTITION BY customer_id ORDER BY transaction_date, id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)` and sort by `customer_id, transaction_date, id`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO BankTransactions VALUES (10, 501, '2026-04-01', 100.00), (11, 501, '2026-04-01', 250.00), (12, 501, '2026-04-02', -350.00), (13, 502, '2026-04-03', 800.00);",
+        "seedDML_pg": "INSERT INTO BankTransactions VALUES (10, 501, '2026-04-01', 100.00), (11, 501, '2026-04-01', 250.00), (12, 501, '2026-04-02', -350.00), (13, 502, '2026-04-03', 800.00);"
+      }
     ]
   },
   {
@@ -479,6 +710,17 @@
     "arena": "sql",
     "certTracks": [
       "sql-intermediate-advanced"
+    ],
+    "hints": [
+      "A recursive CTE requires an anchor query (the root node where `manager_id IS NULL` at `level = 1`) and a recursive step joining `Org` to the CTE.",
+      "Join `Org o` to `tree t` on `o.manager_id = t.id` and increment `t.level + 1`.",
+      "Combine with `UNION ALL` and sort the outer query by `level, id`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Org VALUES (10,'Director',NULL),(20,'LeadA',10),(30,'LeadB',10),(40,'Dev1',20),(50,'Intern1',40);",
+        "seedDML_pg": "INSERT INTO Org VALUES (10,'Director',NULL),(20,'LeadA',10),(30,'LeadB',10),(40,'Dev1',20),(50,'Intern1',40);"
+      }
     ]
   },
   {
@@ -501,7 +743,18 @@
       "sql-intermediate-advanced"
     ],
     "starterCode_pg": "WITH RECURSIVE days AS (\n    SELECT DATE '2023-01-01' AS day\n    UNION ALL\n    SELECT ...\n)\nSELECT d.day, COUNT(o.id) AS orders_count\nFROM days d\nLEFT JOIN Orders o ON ...\nGROUP BY d.day\nORDER BY d.day;\n",
-    "solutionSQL_pg": "\nWITH RECURSIVE days AS (\n    SELECT DATE '2023-01-01' AS day\n    UNION ALL\n    SELECT (day + INTERVAL '1 day')::date FROM days WHERE day < DATE '2023-01-07'\n)\nSELECT d.day, COUNT(o.id) AS orders_count\nFROM days d\nLEFT JOIN Orders o ON o.order_date = d.day\nGROUP BY d.day\nORDER BY d.day;\n"
+    "solutionSQL_pg": "\nWITH RECURSIVE days AS (\n    SELECT DATE '2023-01-01' AS day\n    UNION ALL\n    SELECT (day + INTERVAL '1 day')::date FROM days WHERE day < DATE '2023-01-07'\n)\nSELECT d.day, COUNT(o.id) AS orders_count\nFROM days d\nLEFT JOIN Orders o ON o.order_date = d.day\nGROUP BY d.day\nORDER BY d.day;\n",
+    "hints": [
+      "First generate a contiguous date spine from `2023-01-01` to `2023-01-07` using `WITH RECURSIVE`.",
+      "Stop recursion cleanly with `WHERE day < '2023-01-07'` before adding 1 day (`DATE_ADD` in MySQL / `+ INTERVAL '1 day'` in PostgreSQL).",
+      "Use `LEFT JOIN Orders o ON o.order_date = d.day` and `COUNT(o.id)` (never `COUNT(*)`, which would return `1` for empty days!)."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Orders VALUES (10,'2023-01-02'),(11,'2023-01-04'),(12,'2023-01-04'),(13,'2023-01-07'),(14,'2023-01-08');",
+        "seedDML_pg": "INSERT INTO Orders VALUES (10,'2023-01-02'),(11,'2023-01-04'),(12,'2023-01-04'),(13,'2023-01-07'),(14,'2023-01-08');"
+      }
+    ]
   },
   {
     "id": "pivot-1",
@@ -525,6 +778,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Group by `product` and build one conditional `SUM(CASE WHEN quarter = ... THEN amount ELSE 0 END)` column per quarter.",
+      "Include `ELSE 0` in every `CASE` expression so quarters with no sales produce `0` instead of `NULL`.",
+      "Sort the aggregated result by `product`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Sales VALUES ('Monitor','Q2',400),('Monitor','Q2',100),('Keyboard','Q3',75),('Webcam','Q1',0);",
+        "seedDML_pg": "INSERT INTO Sales VALUES ('Monitor','Q2',400),('Monitor','Q2',100),('Keyboard','Q3',75),('Webcam','Q1',0);"
+      }
     ]
   },
   {
@@ -548,6 +812,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Assign a row alignment index within each occupation alphabetically: `ROW_NUMBER() OVER (PARTITION BY occupation ORDER BY name) AS rn`.",
+      "Group by `rn` in an outer query so row 1 holds the 1st Doctor, 1st Professor, 1st Singer, and 1st Actor.",
+      "Use `MAX(CASE WHEN occupation = '...' THEN name END)` (without `ELSE`, so shorter occupation lists pad with `NULL`) and `ORDER BY rn`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Occupations VALUES ('Zoe','Doctor'),('Ana','Professor'),('Bea','Professor'),('Ciro','Actor'),('Eli','Actor'),('Fay','Actor');",
+        "seedDML_pg": "INSERT INTO Occupations VALUES ('Zoe','Doctor'),('Ana','Professor'),('Bea','Professor'),('Ciro','Actor'),('Eli','Actor'),('Fay','Actor');"
+      }
     ]
   },
   {
@@ -571,7 +846,18 @@
       "sql-intermediate-advanced",
       "swe"
     ],
-    "solutionSQL_pg": "\nSELECT day, amount,\n       ROUND((AVG(amount) OVER (ORDER BY day ROWS BETWEEN 2 PRECEDING AND CURRENT ROW))::numeric, 2) AS moving_avg\nFROM DailySales\nORDER BY day;\n"
+    "solutionSQL_pg": "\nSELECT day, amount,\n       ROUND((AVG(amount) OVER (ORDER BY day ROWS BETWEEN 2 PRECEDING AND CURRENT ROW))::numeric, 2) AS moving_avg\nFROM DailySales\nORDER BY day;\n",
+    "hints": [
+      "A 3-day moving average covers the current row and the 2 preceding physical rows.",
+      "Use `AVG(amount) OVER (ORDER BY day ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)`.",
+      "Round the window average to 2 decimals with `ROUND(..., 2)` (casting `::numeric` in PostgreSQL) and order by `day`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO DailySales VALUES ('2026-05-01', 0), ('2026-05-02', 300), ('2026-05-04', 600), ('2026-05-10', 300);",
+        "seedDML_pg": "INSERT INTO DailySales VALUES ('2026-05-01', 0), ('2026-05-02', 300), ('2026-05-04', 600), ('2026-05-10', 300);"
+      }
+    ]
   },
   {
     "id": "window-5",
@@ -591,6 +877,21 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "If all employees share the same salary (or there is only 1 row), the query must return a single row containing `NULL`—not zero rows.",
+      "Rank distinct or tied salaries descending with `DENSE_RANK() OVER (ORDER BY salary DESC) AS r`.",
+      "Wrap the `WHERE r = 2` scalar subquery inside `SELECT ( ... ) AS SecondHighestSalary` so an empty inner result returns `NULL`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Emp VALUES (1, 500), (2, 500), (3, 500);",
+        "seedDML_pg": "INSERT INTO Emp VALUES (1, 500), (2, 500), (3, 500);"
+      },
+      {
+        "seedDML": "INSERT INTO Emp VALUES (1, 900), (2, 900), (3, 750), (4, 750), (5, 400);",
+        "seedDML_pg": "INSERT INTO Emp VALUES (1, 900), (2, 900), (3, 750), (4, 750), (5, 400);"
+      }
     ]
   },
   {
@@ -616,7 +917,18 @@
       "swe"
     ],
     "starterCode_pg": "WITH numbered AS (\n    SELECT user_id, login_date,\n           ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY login_date) AS rn\n    FROM Logins\n),\ngrouped AS (\n    SELECT user_id, login_date,\n           (login_date - (rn * INTERVAL '1 day'))::date AS grp\n    FROM numbered\n)\nSELECT user_id, MIN(login_date) AS start_date, MAX(login_date) AS end_date, COUNT(*) AS days\nFROM grouped\nGROUP BY user_id, grp\nORDER BY user_id, start_date;\n",
-    "solutionSQL_pg": "\nWITH numbered AS (\n    SELECT user_id, login_date,\n           ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY login_date) AS rn\n    FROM Logins\n),\ngrouped AS (\n    SELECT user_id, login_date,\n           (login_date - (rn * INTERVAL '1 day'))::date AS grp\n    FROM numbered\n)\nSELECT user_id, MIN(login_date) AS start_date, MAX(login_date) AS end_date, COUNT(*) AS days\nFROM grouped\nGROUP BY user_id, grp\nORDER BY user_id, start_date;\n"
+    "solutionSQL_pg": "\nWITH numbered AS (\n    SELECT user_id, login_date,\n           ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY login_date) AS rn\n    FROM Logins\n),\ngrouped AS (\n    SELECT user_id, login_date,\n           (login_date - (rn * INTERVAL '1 day'))::date AS grp\n    FROM numbered\n)\nSELECT user_id, MIN(login_date) AS start_date, MAX(login_date) AS end_date, COUNT(*) AS days\nFROM grouped\nGROUP BY user_id, grp\nORDER BY user_id, start_date;\n",
+    "hints": [
+      "Consecutive login dates share a constant invariant when you subtract their sequential row number (`login_date - rn days`).",
+      "Assign `ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY login_date) AS rn`, then compute `grp = login_date - rn days`.",
+      "Group by `(user_id, grp)` to extract `MIN(login_date) AS start_date`, `MAX(login_date) AS end_date`, and `COUNT(*) AS days`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Logins VALUES (10,'2026-01-30'),(10,'2026-01-31'),(10,'2026-02-01'),(10,'2026-02-03'),(20,'2026-02-28'),(20,'2026-03-01');",
+        "seedDML_pg": "INSERT INTO Logins VALUES (10,'2026-01-30'),(10,'2026-01-31'),(10,'2026-02-01'),(10,'2026-02-03'),(20,'2026-02-28'),(20,'2026-03-01');"
+      }
+    ]
   },
   {
     "id": "dates-3",
@@ -627,7 +939,7 @@
     "schemaDDL": "\nDROP TABLE IF EXISTS Activity;\nCREATE TABLE Activity (player_id INT, event_date DATE, games_played INT, PRIMARY KEY (player_id, event_date));\n",
     "seedDML": "\nINSERT INTO Activity VALUES (1,'2016-03-01',5),(1,'2016-03-02',6),(2,'2017-06-25',1),(3,'2016-03-02',0),(3,'2018-07-03',5);\n",
     "starterCode": "WITH first_login AS (\n    SELECT player_id, MIN(event_date) AS first_date\n    FROM Activity\n    GROUP BY player_id\n)\nSELECT ROUND(... / ..., 2) AS fraction\nFROM first_login f\nJOIN Activity a ON ...;\n",
-    "solutionSQL": "\nWITH first_login AS (\n    SELECT player_id, MIN(event_date) AS first_date\n    FROM Activity\n    GROUP BY player_id\n)\nSELECT ROUND(\n    COUNT(DISTINCT a.player_id) / (SELECT COUNT(DISTINCT player_id) FROM Activity), 2\n) AS fraction\nFROM first_login f\nJOIN Activity a\n  ON a.player_id = f.player_id\n AND a.event_date = DATE_ADD(f.first_date, INTERVAL 1 DAY);\n",
+    "solutionSQL": "WITH first_login AS (\n    SELECT player_id, MIN(event_date) AS first_date\n    FROM Activity\n    GROUP BY player_id\n)\nSELECT ROUND(\n    COALESCE(COUNT(DISTINCT a.player_id) / NULLIF((SELECT COUNT(DISTINCT player_id) FROM Activity), 0), 0),\n    2\n) AS fraction\nFROM first_login f\nJOIN Activity a\n  ON a.player_id = f.player_id\n AND a.event_date = DATE_ADD(f.first_date, INTERVAL 1 DAY);",
     "expectedColumns": [
       "fraction"
     ],
@@ -636,7 +948,18 @@
     "certTracks": [
       "sql-intermediate-advanced"
     ],
-    "solutionSQL_pg": "\nWITH first_login AS (\n    SELECT player_id, MIN(event_date) AS first_date\n    FROM Activity\n    GROUP BY player_id\n)\nSELECT ROUND(\n    COUNT(DISTINCT a.player_id)::numeric / (SELECT COUNT(DISTINCT player_id) FROM Activity), 2\n) AS fraction\nFROM first_login f\nJOIN Activity a\n  ON a.player_id = f.player_id\n AND a.event_date = (f.first_date + INTERVAL '1 day')::date;\n"
+    "solutionSQL_pg": "WITH first_login AS (\n    SELECT player_id, MIN(event_date) AS first_date\n    FROM Activity\n    GROUP BY player_id\n)\nSELECT ROUND(\n    COALESCE(COUNT(DISTINCT a.player_id)::numeric / NULLIF((SELECT COUNT(DISTINCT player_id) FROM Activity), 0), 0),\n    2\n) AS fraction\nFROM first_login f\nJOIN Activity a\n  ON a.player_id = f.player_id\n AND a.event_date = (f.first_date + INTERVAL '1 day')::date;",
+    "hints": [
+      "First identify each player's very first login date: `MIN(event_date) GROUP BY player_id` inside a CTE.",
+      "Join back to `Activity` on `a.player_id = f.player_id` and `a.event_date = f.first_date + 1 day`.",
+      "Divide `COUNT(DISTINCT a.player_id)` by total distinct players (`::numeric` in PostgreSQL to avoid integer division!) and `ROUND(..., 2)`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Activity VALUES (10,'2024-01-31',2),(10,'2024-02-01',4),(20,'2024-02-10',1),(20,'2024-02-12',3),(30,'2024-03-01',5),(40,'2024-04-01',1),(40,'2024-04-02',2);",
+        "seedDML_pg": "INSERT INTO Activity VALUES (10,'2024-01-31',2),(10,'2024-02-01',4),(20,'2024-02-10',1),(20,'2024-02-12',3),(30,'2024-03-01',5),(40,'2024-04-01',1),(40,'2024-04-02',2);"
+      }
+    ]
   },
   {
     "id": "dates-4",
@@ -662,7 +985,18 @@
       "sql-intermediate-advanced"
     ],
     "starterCode_pg": "SELECT TO_CHAR(trans_date, 'YYYY-MM') AS month,\n       country,\n       COUNT(*) AS trans_count\n       -- approved_count, trans_total_amount, approved_total_amount\nFROM Transactions\nGROUP BY month, country\nORDER BY month, country;\n",
-    "solutionSQL_pg": "\nSELECT TO_CHAR(trans_date, 'YYYY-MM') AS month,\n       country,\n       COUNT(*) AS trans_count,\n       SUM(CASE WHEN state = 'approved' THEN 1 ELSE 0 END) AS approved_count,\n       SUM(amount) AS trans_total_amount,\n       SUM(CASE WHEN state = 'approved' THEN amount ELSE 0 END) AS approved_total_amount\nFROM Transactions\nGROUP BY TO_CHAR(trans_date, 'YYYY-MM'), country\nORDER BY month, country;\n"
+    "solutionSQL_pg": "\nSELECT TO_CHAR(trans_date, 'YYYY-MM') AS month,\n       country,\n       COUNT(*) AS trans_count,\n       SUM(CASE WHEN state = 'approved' THEN 1 ELSE 0 END) AS approved_count,\n       SUM(amount) AS trans_total_amount,\n       SUM(CASE WHEN state = 'approved' THEN amount ELSE 0 END) AS approved_total_amount\nFROM Transactions\nGROUP BY TO_CHAR(trans_date, 'YYYY-MM'), country\nORDER BY month, country;\n",
+    "hints": [
+      "Extract the `YYYY-MM` bucket (`DATE_FORMAT(trans_date, '%Y-%m')` in MySQL or `TO_CHAR(trans_date, 'YYYY-MM')` in PostgreSQL) and group by `(month, country)`.",
+      "Use conditional aggregation (`SUM(CASE WHEN state = 'approved' THEN 1 ELSE 0 END)`) for `approved_count`.",
+      "Include `ELSE 0` inside `SUM(CASE WHEN state = 'approved' THEN amount ELSE 0 END)` so countries with zero approvals report `0`, not `NULL`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Transactions VALUES (201,'SV','declined',400,'2026-11-10'),(202,'SV','declined',600,'2026-11-20'),(203,'US','approved',1500,'2026-11-30'),(204,'US','approved',500,'2026-12-01'),(205,'MX','approved',0,'2026-12-15');",
+        "seedDML_pg": "INSERT INTO Transactions VALUES (201,'SV','declined',400,'2026-11-10'),(202,'SV','declined',600,'2026-11-20'),(203,'US','approved',1500,'2026-11-30'),(204,'US','approved',500,'2026-12-01'),(205,'MX','approved',0,'2026-12-15');"
+      }
+    ]
   },
   {
     "id": "dedup-3",
@@ -685,7 +1019,18 @@
       "sql-intermediate-advanced",
       "swe"
     ],
-    "schemaDDL_pg": "\nDROP TABLE IF EXISTS Profiles;\nCREATE TABLE Profiles (id INT PRIMARY KEY, user_id INT, email VARCHAR(100), updated_at TIMESTAMP);\n"
+    "schemaDDL_pg": "\nDROP TABLE IF EXISTS Profiles;\nCREATE TABLE Profiles (id INT PRIMARY KEY, user_id INT, email VARCHAR(100), updated_at TIMESTAMP);\n",
+    "hints": [
+      "To retrieve the latest profile per `user_id`, partition by `user_id` and sort `updated_at DESC`.",
+      "Assign `ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY updated_at DESC) AS rn` inside a CTE.",
+      "Select `user_id, email, updated_at` where `rn = 1` and order by `user_id`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Profiles VALUES (10,1,'first@a.com','2026-01-01 00:00:00'),(11,1,'latest@a.com','2026-01-01 00:00:01'),(12,2,'only@b.com','2026-05-10 12:30:00');",
+        "seedDML_pg": "INSERT INTO Profiles VALUES (10,1,'first@a.com','2026-01-01 00:00:00'),(11,1,'latest@a.com','2026-01-01 00:00:01'),(12,2,'only@b.com','2026-05-10 12:30:00');"
+      }
+    ]
   },
   {
     "id": "window-6",
@@ -707,6 +1052,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Top 3 *unique* salaries per department means tied salaries share the same rank without skipping subsequent ranks.",
+      "Compute `DENSE_RANK() OVER (PARTITION BY e.departmentId ORDER BY e.salary DESC) AS rnk` inside a CTE.",
+      "Filter `WHERE rnk <= 3` and sort deterministically by `Department, Salary DESC, Employee`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Department VALUES (10, 'Data'), (20, 'Security');\nINSERT INTO Employee VALUES (1, 'Zoe', 150000, 10), (2, 'Yael', 150000, 10), (3, 'Xavi', 140000, 10), (4, 'Vera', 130000, 10), (5, 'Ugo', 120000, 10), (6, 'Tessa', 110000, 20), (7, 'Sam', 110000, 20);",
+        "seedDML_pg": "INSERT INTO Department VALUES (10, 'Data'), (20, 'Security');\nINSERT INTO Employee VALUES (1, 'Zoe', 150000, 10), (2, 'Yael', 150000, 10), (3, 'Xavi', 140000, 10), (4, 'Vera', 130000, 10), (5, 'Ugo', 120000, 10), (6, 'Tessa', 110000, 20), (7, 'Sam', 110000, 20);"
+      }
     ]
   },
   {
@@ -730,6 +1086,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Unlike `ROW_NUMBER()`, keeping tied maximum orders per customer requires a ranking function that assigns equal ranks to ties.",
+      "Use `RANK() OVER (PARTITION BY customer_id ORDER BY amount DESC) AS rnk` inside a CTE.",
+      "Filter `WHERE rnk = 1` and sort deterministically by `customer_id, order_id`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO CustomerOrders VALUES (10, 201, 900.00, '2026-01-01'), (11, 201, 900.00, '2026-02-01'), (12, 201, 450.00, '2026-03-01'), (13, 202, 100.00, '2026-01-05'), (14, 203, 750.50, '2026-01-06'), (15, 203, 750.50, '2026-01-07');",
+        "seedDML_pg": "INSERT INTO CustomerOrders VALUES (10, 201, 900.00, '2026-01-01'), (11, 201, 900.00, '2026-02-01'), (12, 201, 450.00, '2026-03-01'), (13, 202, 100.00, '2026-01-05'), (14, 203, 750.50, '2026-01-06'), (15, 203, 750.50, '2026-01-07');"
+      }
     ]
   },
   {
@@ -754,6 +1121,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Contrast all three window ranking functions on the exact same `ORDER BY score DESC` partition.",
+      "Use `ORDER BY score DESC, student_name ASC` inside `ROW_NUMBER()` so tied scores receive deterministic sequential numbers.",
+      "Project `ROW_NUMBER()`, `RANK()`, and `DENSE_RANK()` side-by-side and order the final output by `score DESC, student_name ASC`."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO ExamScores VALUES (1, 'Zara', 95), (2, 'Ana', 95), (3, 'Beto', 95), (4, 'Ciro', 80), (5, 'Dina', 80);",
+        "seedDML_pg": "INSERT INTO ExamScores VALUES (1, 'Zara', 95), (2, 'Ana', 95), (3, 'Beto', 95), (4, 'Ciro', 80), (5, 'Dina', 80);"
+      }
     ]
   },
   {
@@ -775,6 +1153,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Avoid `JOIN` duplication when checking whether a customer has *at least one* high-value purchase.",
+      "Use a Semi-Join with `WHERE EXISTS (SELECT 1 FROM Purchases p WHERE p.customer_id = c.id AND p.amount > 500)`.",
+      "Notice `SELECT 1` short-circuits on the first matching purchase > `500` for each customer."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Customers VALUES (10, 'Nadia'), (20, 'Oscar'), (30, 'Paula');\nINSERT INTO Purchases VALUES (1, 10, 500.00, '2026-04-01'), (2, 20, 500.01, '2026-04-02'), (3, 20, 999.00, '2026-04-03'), (4, NULL, 1200.00, '2026-04-04');",
+        "seedDML_pg": "INSERT INTO Customers VALUES (10, 'Nadia'), (20, 'Oscar'), (30, 'Paula');\nINSERT INTO Purchases VALUES (1, 10, 500.00, '2026-04-01'), (2, 20, 500.01, '2026-04-02'), (3, 20, 999.00, '2026-04-03'), (4, NULL, 1200.00, '2026-04-04');"
+      }
     ]
   },
   {
@@ -796,6 +1185,17 @@
     "certTracks": [
       "sql-intermediate-advanced",
       "swe"
+    ],
+    "hints": [
+      "Notice `Employees` contains a row with `department_id IS NULL`—an anti-join with `NOT IN` would fail silently.",
+      "Filter departments using `WHERE NOT EXISTS (SELECT 1 FROM Employees e WHERE e.department_id = d.dept_id AND e.status = 'ACTIVE')`.",
+      "Placing `e.status = 'ACTIVE'` inside the `EXISTS` predicate ensures departments with only `INACTIVE` employees are still returned."
+    ],
+    "hiddenDatasets": [
+      {
+        "seedDML": "INSERT INTO Departments VALUES (1, 'Platform'), (2, 'AI'), (3, 'Ops');\nINSERT INTO Employees VALUES (10, 'A', 1, 'INACTIVE'), (11, 'B', 1, 'INACTIVE'), (12, 'C', 2, 'ACTIVE'), (13, 'D', NULL, 'ACTIVE');",
+        "seedDML_pg": "INSERT INTO Departments VALUES (1, 'Platform'), (2, 'AI'), (3, 'Ops');\nINSERT INTO Employees VALUES (10, 'A', 1, 'INACTIVE'), (11, 'B', 1, 'INACTIVE'), (12, 'C', 2, 'ACTIVE'), (13, 'D', NULL, 'ACTIVE');"
+      }
     ]
   }
 ]

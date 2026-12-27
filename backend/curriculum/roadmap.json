@@ -2,9 +2,11 @@
   "version": "2027.1",
   "title": "Unified Arena 0-to-All Mastery Roadmap & 2027 Career Execution Plan",
   "summary": {
+    "totalArenas": 7,
     "totalCodingProblems": 128,
-    "totalQuizQuestions": 80,
-    "totalArenas": 6,
+    "totalQuizQuestions": 110,
+    "totalModules": 62,
+    "totalItems": 238,
     "baselineSqlSolved": 11,
     "targetRoles": [
       "Junior / Mid Data Engineer (Remote USD $1,500-$3,000+)",
@@ -14,10 +16,12 @@
   },
   "weeklyPlan": {
     "tigoHoursPerWeek": 38,
-    "uopeopleHoursPerWeek": 13.5,
-    "arenaHoursPerWeek": 13.5,
+    "tigoNetWorkHoursPerWeek": 34,
+    "uopeopleHoursPerWeek": 12.42,
+    "arenaHoursPerWeek": 15.67,
     "minSleepHoursPerNight": 7,
-    "gymDaysPerWeek": 7,
+    "gymDaysPerWeek": 4,
+    "gymHoursPerWeek": 5.42,
     "churchServicesPerWeek": 4,
     "nutritionTargets": {
       "kcal": 2145,
@@ -25,7 +29,7 @@
       "waterLiters": 3.5,
       "startWeightLb": 180,
       "targetWeightLb": 164,
-      "caffeineCutoff": "11:30"
+      "caffeineCutoff": "11:30 AM"
     }
   },
   "phases": [
@@ -46,7 +50,8 @@
           "threshold": 12,
           "type": "certification",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "exists_predicates"
         },
         {
           "id": "hr-sql-intermediate",
@@ -56,7 +61,8 @@
           "threshold": 24,
           "type": "certification",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "window_functions"
         },
         {
           "id": "hr-sql-advanced",
@@ -66,7 +72,8 @@
           "threshold": 36,
           "type": "certification",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "recursive_ctes"
         },
         {
           "id": "capstone-1-sql",
@@ -76,7 +83,8 @@
           "threshold": 36,
           "type": "capstone",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "recursive_ctes"
         }
       ],
       "modules": [
@@ -176,6 +184,50 @@
         },
         {
           "order": 3,
+          "topicId": "strings",
+          "title": "Manipulación de Strings y Limpieza",
+          "summary": "Normaliza texto sucio en pipelines SQL usando CONCAT, UPPER, LOWER, SUBSTRING y la diferencia crítica entre CHAR_LENGTH y LENGTH.",
+          "prerequisites": [
+            "nulls"
+          ],
+          "tier": 1,
+          "youtubeVideos": [
+            {
+              "title": "SQL String Functions - Manipulate String Values - SQL Tutorial #28",
+              "url": "https://www.youtube.com/watch?v=W5YA5B2RQBU",
+              "channel": "Data with Baraa",
+              "lang": "en",
+              "summary": "Tutorial visual de limpieza de texto en SQL: CONCAT, TRIM, SUBSTRING, UPPER/LOWER y longitud de cadenas."
+            },
+            {
+              "title": "Advanced SQL Tutorial | String Functions + Use Cases",
+              "url": "https://www.youtube.com/watch?v=GQj6_6V_jVA",
+              "channel": "Alex The Analyst",
+              "lang": "en",
+              "summary": "Funciones de string en SQL aplicadas a casos reales de estandarización y parsing de columnas."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "strings-1",
+              "kind": "problem",
+              "title": "13. Corrección de Nombres (CONCAT, UPPER, LOWER)",
+              "difficulty": "Easy",
+              "summary": "Normaliza nombres capitalizando solo el primer carácter y convirtiendo el resto a minúsculas."
+            },
+            {
+              "order": 2,
+              "id": "strings-2",
+              "kind": "problem",
+              "title": "14. Tweets Inválidos (CHAR_LENGTH vs LENGTH)",
+              "difficulty": "Easy",
+              "summary": "Filtra publicaciones inválidas midiendo longitud en caracteres reales frente a longitud en bytes."
+            }
+          ]
+        },
+        {
+          "order": 4,
           "topicId": "joins",
           "title": "Joins Avanzados y Topologías Multitabla",
           "summary": "Distingue el filtrado en ON versus WHERE en LEFT JOIN, encadena múltiples tablas sin perder filas y modela jerarquías con Self-Joins.",
@@ -227,7 +279,51 @@
           ]
         },
         {
-          "order": 4,
+          "order": 5,
+          "topicId": "exists_predicates",
+          "title": "Predicados de Existencia: EXISTS, NOT EXISTS y SELECT 1",
+          "summary": "Aprovecha el cortocircuito del optimizador CBO con Semi-Joins (EXISTS) y Anti-Joins (NOT EXISTS) inmunes a la trampa de NULLs.",
+          "prerequisites": [
+            "joins"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "How to use the SQL EXISTS and NOT EXISTS conditional operators",
+              "url": "https://www.youtube.com/watch?v=BAiQq_u2pd8",
+              "channel": "Vlad Mihalcea",
+              "lang": "en",
+              "summary": "Uso correcto de EXISTS y NOT EXISTS como semi-joins y anti-joins eficientes en SQL."
+            },
+            {
+              "title": "How To Write SQL Server Queries Correctly: EXISTS and NOT EXISTS",
+              "url": "https://www.youtube.com/watch?v=b7nttrh7ZnM",
+              "channel": "Erik Darling (Erik Darling Data)",
+              "lang": "en",
+              "summary": "Buenas prácticas de rendimiento e invariantes lógicos al escribir predicados EXISTS y NOT EXISTS."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "exists-1",
+              "kind": "problem",
+              "title": "35. Clientes con Compras de Alto Valor (EXISTS / Semi-Join)",
+              "difficulty": "Easy",
+              "summary": "Filtra clientes con al menos una compra de alto valor mediante un Semi-Join con EXISTS."
+            },
+            {
+              "order": 2,
+              "id": "exists-2",
+              "kind": "problem",
+              "title": "36. Departamentos sin Empleados Activos (NOT EXISTS Anti-Join)",
+              "difficulty": "Medium",
+              "summary": "Lista departamentos sin empleados activos implementando un Anti-Join seguro con NOT EXISTS."
+            }
+          ]
+        },
+        {
+          "order": 6,
           "topicId": "dates",
           "title": "Fechas, Marcas de Tiempo e Intervalos",
           "summary": "Calcula diferencias temporales, ventanas móviles, retención de cohorte Día 1 y reportes mensuales con DATEDIFF, DATE_SUB y formateo seguro.",
@@ -288,14 +384,197 @@
           ]
         },
         {
-          "order": 5,
+          "order": 7,
+          "topicId": "subqueries",
+          "title": "Subconsultas en Todas sus Formas",
+          "summary": "Aplica subconsultas escalares, derivadas y correlacionadas, evaluando sus implicaciones de costo frente a joins y agregaciones.",
+          "prerequisites": [
+            "joins",
+            "exists_predicates"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "SQL Subqueries & CTEs Explained (WITH, Recursive CTE) (Part 4)",
+              "url": "https://www.youtube.com/watch?v=Z0WKStK4cYw",
+              "channel": "Lakehouse_Lab",
+              "lang": "en",
+              "summary": "Explicación comparativa de subconsultas escalares, tablas derivadas y su transición hacia CTEs."
+            },
+            {
+              "title": "SQL Foundations Full Course | Tables, Joins, CTEs & Window Functions",
+              "url": "https://www.youtube.com/watch?v=rEH6wHCF19g",
+              "channel": "Unlearning Labs - There is no limit to learning",
+              "lang": "en",
+              "summary": "Fundamentos completos de SQL integrando tablas, joins, subconsultas y CTEs en PostgreSQL."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "subqueries-2",
+              "kind": "problem",
+              "title": "18. Empleados Cuyo Manager Dejó la Empresa",
+              "difficulty": "Easy",
+              "summary": "Detecta empleados bajo cierto umbral salarial cuyo gerente ya no existe en la tabla de personal."
+            },
+            {
+              "order": 2,
+              "id": "subqueries-1",
+              "kind": "problem",
+              "title": "17. Gerentes con al menos 5 Reportes Directos",
+              "difficulty": "Medium",
+              "summary": "Identifica gerentes con al menos cinco subordinados directos mediante agrupación o subconsulta."
+            }
+          ]
+        },
+        {
+          "order": 8,
+          "topicId": "ctes",
+          "title": "Common Table Expressions (CTEs) & Chained CTEs",
+          "summary": "Estructura transformaciones SQL complejas en etapas legibles y modulares mediante cláusulas WITH y CTEs encadenadas.",
+          "prerequisites": [
+            "subqueries",
+            "joins"
+          ],
+          "tier": 3,
+          "youtubeVideos": [
+            {
+              "title": "SQL CTE (Common Table Expression) Visually Explained | Full Guide WITH Clause | #SQL Course 28",
+              "url": "https://www.youtube.com/watch?v=5x1uodxEIaM",
+              "channel": "Data with Baraa",
+              "lang": "en",
+              "summary": "Guía visual completa de Common Table Expressions (WITH) para descomponer consultas SQL complejas."
+            },
+            {
+              "title": "Cómo usar CTEs (WITH) para hacer consultas más claras | WITH en SQL",
+              "url": "https://www.youtube.com/watch?v=9rFGR_sqprU",
+              "channel": "DataBoosters",
+              "lang": "es",
+              "summary": "Cómo usar CTEs (WITH) en SQL para estructurar consultas analíticas claras y mantenibles."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "ctes-1",
+              "kind": "problem",
+              "title": "15. Salarios Superiores al Promedio Departamental",
+              "difficulty": "Medium",
+              "summary": "Calcula promedios departamentales en una CTE para filtrar empleados por encima de su media local."
+            },
+            {
+              "order": 2,
+              "id": "ctes-2",
+              "kind": "problem",
+              "title": "16. Chained CTEs: Región Líder en Ventas",
+              "difficulty": "Hard",
+              "summary": "Encadena múltiples CTEs para agregar ventas regionales y extraer la región líder."
+            }
+          ]
+        },
+        {
+          "order": 9,
+          "topicId": "window_functions",
+          "title": "Window Functions (El Corazón de SQL Avanzado)",
+          "summary": "Domina OVER (PARTITION BY ... ORDER BY ...), ROW_NUMBER vs RANK vs DENSE_RANK, LAG/LEAD, acumulados, medias móviles y Gaps & Islands.",
+          "prerequisites": [
+            "ctes"
+          ],
+          "tier": 4,
+          "youtubeVideos": [
+            {
+              "title": "SQL Window Functions You MUST Know",
+              "url": "https://www.youtube.com/watch?v=5EUaRlmyoD8",
+              "channel": "Absent Data",
+              "lang": "en",
+              "summary": "Las funciones de ventana esenciales en SQL: rankings, acumulados y navegación entre filas con LAG/LEAD."
+            },
+            {
+              "title": "SQL for Data Analytics – Intermediate Course + Project",
+              "url": "https://www.youtube.com/watch?v=QKIGsShyEsQ",
+              "channel": "Luke Barousse",
+              "lang": "en",
+              "summary": "Curso intermedio de SQL para analítica enfocado en Window Functions, particiones y marcos de ventana."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "window-7",
+              "kind": "problem",
+              "title": "34. Comparativa de Rankings: ROW_NUMBER vs RANK vs DENSE_RANK",
+              "difficulty": "Easy",
+              "summary": "Contrasta en una sola consulta el comportamiento de ROW_NUMBER, RANK y DENSE_RANK ante empates."
+            },
+            {
+              "order": 2,
+              "id": "window-2",
+              "kind": "problem",
+              "title": "20. Top Salario por Departamento (DENSE_RANK)",
+              "difficulty": "Medium",
+              "summary": "Extrae el salario más alto por departamento conservando empates con DENSE_RANK()."
+            },
+            {
+              "order": 3,
+              "id": "window-5",
+              "kind": "problem",
+              "title": "27. Segundo Salario Más Alto (o NULL)",
+              "difficulty": "Medium",
+              "summary": "Reporta el segundo salario distinto más alto garantizando NULL explícito cuando no exista."
+            },
+            {
+              "order": 4,
+              "id": "window-1",
+              "kind": "problem",
+              "title": "19. Números Consecutivos (LEAD / LAG)",
+              "difficulty": "Medium",
+              "summary": "Detecta valores que se repiten al menos tres veces consecutivas comparando filas adyacentes."
+            },
+            {
+              "order": 5,
+              "id": "window-4",
+              "kind": "problem",
+              "title": "26. Media Móvil de 3 Días (ROWS BETWEEN)",
+              "difficulty": "Medium",
+              "summary": "Calcula una media móvil de 3 días sobre ventas diarias mediante marcos ROWS BETWEEN."
+            },
+            {
+              "order": 6,
+              "id": "window-3",
+              "kind": "problem",
+              "title": "21. Suma Acumulativa Móvil (Running Total)",
+              "difficulty": "Hard",
+              "summary": "Genera el saldo acumulado cronológico por cliente usando funciones de ventana ordenadas."
+            },
+            {
+              "order": 7,
+              "id": "window-6",
+              "kind": "problem",
+              "title": "32. Top 3 Salarios Únicos por Departamento (LeetCode 185)",
+              "difficulty": "Hard",
+              "summary": "Clasifica los tres salarios únicos más altos por departamento aplicando DENSE_RANK() particionado."
+            },
+            {
+              "order": 8,
+              "id": "gaps-1",
+              "kind": "problem",
+              "title": "28. Rachas de Login Consecutivas (Gaps & Islands)",
+              "difficulty": "Hard",
+              "summary": "Agrupa rachas de inicios de sesión consecutivos por usuario usando el patrón Gaps & Islands."
+            }
+          ]
+        },
+        {
+          "order": 10,
           "topicId": "deduplication",
           "title": "Deduplicación Analítica vs Física",
           "summary": "Compara COUNT(DISTINCT) con la deduplicación analítica basada en ROW_NUMBER() y RANK() para preservar trazabilidad, desempates y determinismo.",
           "prerequisites": [
-            "joins"
+            "ctes",
+            "window_functions"
           ],
-          "tier": 2,
+          "tier": 5,
           "youtubeVideos": [
             {
               "title": "How to remove Duplicate Data in SQL | SQL Query to remove duplicate",
@@ -348,277 +627,6 @@
           ]
         },
         {
-          "order": 6,
-          "topicId": "strings",
-          "title": "Manipulación de Strings y Limpieza",
-          "summary": "Normaliza texto sucio en pipelines SQL usando CONCAT, UPPER, LOWER, SUBSTRING y la diferencia crítica entre CHAR_LENGTH y LENGTH.",
-          "prerequisites": [
-            "nulls"
-          ],
-          "tier": 1,
-          "youtubeVideos": [
-            {
-              "title": "SQL String Functions - Manipulate String Values - SQL Tutorial #28",
-              "url": "https://www.youtube.com/watch?v=W5YA5B2RQBU",
-              "channel": "Data with Baraa",
-              "lang": "en",
-              "summary": "Tutorial visual de limpieza de texto en SQL: CONCAT, TRIM, SUBSTRING, UPPER/LOWER y longitud de cadenas."
-            },
-            {
-              "title": "Advanced SQL Tutorial | String Functions + Use Cases",
-              "url": "https://www.youtube.com/watch?v=GQj6_6V_jVA",
-              "channel": "Alex The Analyst",
-              "lang": "en",
-              "summary": "Funciones de string en SQL aplicadas a casos reales de estandarización y parsing de columnas."
-            }
-          ],
-          "items": [
-            {
-              "order": 1,
-              "id": "strings-1",
-              "kind": "problem",
-              "title": "13. Corrección de Nombres (CONCAT, UPPER, LOWER)",
-              "difficulty": "Easy",
-              "summary": "Normaliza nombres capitalizando solo el primer carácter y convirtiendo el resto a minúsculas."
-            },
-            {
-              "order": 2,
-              "id": "strings-2",
-              "kind": "problem",
-              "title": "14. Tweets Inválidos (CHAR_LENGTH vs LENGTH)",
-              "difficulty": "Easy",
-              "summary": "Filtra publicaciones inválidas midiendo longitud en caracteres reales frente a longitud en bytes."
-            }
-          ]
-        },
-        {
-          "order": 7,
-          "topicId": "ctes",
-          "title": "Common Table Expressions (CTEs) & Chained CTEs",
-          "summary": "Estructura transformaciones SQL complejas en etapas legibles y modulares mediante cláusulas WITH y CTEs encadenadas.",
-          "prerequisites": [
-            "joins",
-            "deduplication"
-          ],
-          "tier": 3,
-          "youtubeVideos": [
-            {
-              "title": "SQL CTE (Common Table Expression) Visually Explained | Full Guide WITH Clause | #SQL Course 28",
-              "url": "https://www.youtube.com/watch?v=5x1uodxEIaM",
-              "channel": "Data with Baraa",
-              "lang": "en",
-              "summary": "Guía visual completa de Common Table Expressions (WITH) para descomponer consultas SQL complejas."
-            },
-            {
-              "title": "Cómo usar CTEs (WITH) para hacer consultas más claras | WITH en SQL",
-              "url": "https://www.youtube.com/watch?v=9rFGR_sqprU",
-              "channel": "DataBoosters",
-              "lang": "es",
-              "summary": "Cómo usar CTEs (WITH) en SQL para estructurar consultas analíticas claras y mantenibles."
-            }
-          ],
-          "items": [
-            {
-              "order": 1,
-              "id": "ctes-1",
-              "kind": "problem",
-              "title": "15. Salarios Superiores al Promedio Departamental",
-              "difficulty": "Medium",
-              "summary": "Calcula promedios departamentales en una CTE para filtrar empleados por encima de su media local."
-            },
-            {
-              "order": 2,
-              "id": "ctes-2",
-              "kind": "problem",
-              "title": "16. Chained CTEs: Región Líder en Ventas",
-              "difficulty": "Hard",
-              "summary": "Encadena múltiples CTEs para agregar ventas regionales y extraer la región líder."
-            }
-          ]
-        },
-        {
-          "order": 8,
-          "topicId": "subqueries",
-          "title": "Subconsultas en Todas sus Formas",
-          "summary": "Aplica subconsultas escalares, derivadas y correlacionadas, evaluando sus implicaciones de costo frente a joins y agregaciones.",
-          "prerequisites": [
-            "joins"
-          ],
-          "tier": 3,
-          "youtubeVideos": [
-            {
-              "title": "SQL Subqueries & CTEs Explained (WITH, Recursive CTE) (Part 4)",
-              "url": "https://www.youtube.com/watch?v=Z0WKStK4cYw",
-              "channel": "Lakehouse_Lab",
-              "lang": "en",
-              "summary": "Explicación comparativa de subconsultas escalares, tablas derivadas y su transición hacia CTEs."
-            },
-            {
-              "title": "SQL Foundations Full Course | Tables, Joins, CTEs & Window Functions",
-              "url": "https://www.youtube.com/watch?v=rEH6wHCF19g",
-              "channel": "Unlearning Labs - There is no limit to learning",
-              "lang": "en",
-              "summary": "Fundamentos completos de SQL integrando tablas, joins, subconsultas y CTEs en PostgreSQL."
-            }
-          ],
-          "items": [
-            {
-              "order": 1,
-              "id": "subqueries-2",
-              "kind": "problem",
-              "title": "18. Empleados Cuyo Manager Dejó la Empresa",
-              "difficulty": "Easy",
-              "summary": "Detecta empleados bajo cierto umbral salarial cuyo gerente ya no existe en la tabla de personal."
-            },
-            {
-              "order": 2,
-              "id": "subqueries-1",
-              "kind": "problem",
-              "title": "17. Gerentes con al menos 5 Reportes Directos",
-              "difficulty": "Medium",
-              "summary": "Identifica gerentes con al menos cinco subordinados directos mediante agrupación o subconsulta."
-            }
-          ]
-        },
-        {
-          "order": 9,
-          "topicId": "window_functions",
-          "title": "Window Functions (El Corazón de SQL Avanzado)",
-          "summary": "Domina OVER (PARTITION BY ... ORDER BY ...), ROW_NUMBER vs RANK vs DENSE_RANK, LAG/LEAD, acumulados, medias móviles y Gaps & Islands.",
-          "prerequisites": [
-            "ctes",
-            "deduplication"
-          ],
-          "tier": 4,
-          "youtubeVideos": [
-            {
-              "title": "SQL Window Functions You MUST Know",
-              "url": "https://www.youtube.com/watch?v=5EUaRlmyoD8",
-              "channel": "Absent Data",
-              "lang": "en",
-              "summary": "Las funciones de ventana esenciales en SQL: rankings, acumulados y navegación entre filas con LAG/LEAD."
-            },
-            {
-              "title": "SQL for Data Analytics – Intermediate Course + Project",
-              "url": "https://www.youtube.com/watch?v=QKIGsShyEsQ",
-              "channel": "Luke Barousse",
-              "lang": "en",
-              "summary": "Curso intermedio de SQL para analítica enfocado en Window Functions, particiones y marcos de ventana."
-            }
-          ],
-          "items": [
-            {
-              "order": 1,
-              "id": "window-7",
-              "kind": "problem",
-              "title": "34. Comparativa de Rankings: ROW_NUMBER vs RANK vs DENSE_RANK",
-              "difficulty": "Easy",
-              "summary": "Contrasta en una sola consulta el comportamiento de ROW_NUMBER, RANK y DENSE_RANK ante empates."
-            },
-            {
-              "order": 2,
-              "id": "window-5",
-              "kind": "problem",
-              "title": "27. Segundo Salario Más Alto (o NULL)",
-              "difficulty": "Medium",
-              "summary": "Reporta el segundo salario distinto más alto garantizando NULL explícito cuando no exista."
-            },
-            {
-              "order": 3,
-              "id": "window-2",
-              "kind": "problem",
-              "title": "20. Top Salario por Departamento (DENSE_RANK)",
-              "difficulty": "Medium",
-              "summary": "Extrae el salario más alto por departamento conservando empates con DENSE_RANK()."
-            },
-            {
-              "order": 4,
-              "id": "window-1",
-              "kind": "problem",
-              "title": "19. Números Consecutivos (LEAD / LAG)",
-              "difficulty": "Medium",
-              "summary": "Detecta valores que se repiten al menos tres veces consecutivas comparando filas adyacentes."
-            },
-            {
-              "order": 5,
-              "id": "window-4",
-              "kind": "problem",
-              "title": "26. Media Móvil de 3 Días (ROWS BETWEEN)",
-              "difficulty": "Medium",
-              "summary": "Calcula una media móvil de 3 días sobre ventas diarias mediante marcos ROWS BETWEEN."
-            },
-            {
-              "order": 6,
-              "id": "window-3",
-              "kind": "problem",
-              "title": "21. Suma Acumulativa Móvil (Running Total)",
-              "difficulty": "Hard",
-              "summary": "Genera el saldo acumulado cronológico por cliente usando funciones de ventana ordenadas."
-            },
-            {
-              "order": 7,
-              "id": "window-6",
-              "kind": "problem",
-              "title": "32. Top 3 Salarios Únicos por Departamento (LeetCode 185)",
-              "difficulty": "Hard",
-              "summary": "Clasifica los tres salarios únicos más altos por departamento aplicando DENSE_RANK() particionado."
-            },
-            {
-              "order": 8,
-              "id": "gaps-1",
-              "kind": "problem",
-              "title": "28. Rachas de Login Consecutivas (Gaps & Islands)",
-              "difficulty": "Hard",
-              "summary": "Agrupa rachas de inicios de sesión consecutivos por usuario usando el patrón Gaps & Islands."
-            }
-          ]
-        },
-        {
-          "order": 10,
-          "topicId": "recursive_ctes",
-          "title": "CTEs Recursivas (Jerarquías y Series)",
-          "summary": "Construye recorridos jerárquicos de organigramas y generadores de series calendáricas sin huecos mediante WITH RECURSIVE.",
-          "prerequisites": [
-            "ctes",
-            "dates"
-          ],
-          "tier": 5,
-          "youtubeVideos": [
-            {
-              "title": "Recursive SQL Queries Tutorial | Learn to write SQL Queries using Recursion",
-              "url": "https://www.youtube.com/watch?v=7hZYh9qXxe4",
-              "channel": "techTFQ",
-              "lang": "en",
-              "summary": "Tutorial completo de consultas recursivas (WITH RECURSIVE): miembro ancla, paso recursivo y condición de parada."
-            },
-            {
-              "title": "Recursive CTE in SQL Explained | WITH RECURSIVE, UNION ALL & SUBSTRING",
-              "url": "https://www.youtube.com/watch?v=91rHygnw8YI",
-              "channel": "Matheen BI & Analytics and Services",
-              "lang": "en",
-              "summary": "Ejemplos prácticos de WITH RECURSIVE con UNION ALL para jerarquías y secuencias en SQL."
-            }
-          ],
-          "items": [
-            {
-              "order": 1,
-              "id": "recursive-1",
-              "kind": "problem",
-              "title": "22. Niveles del Organigrama (WITH RECURSIVE)",
-              "difficulty": "Medium",
-              "summary": "Calcula el nivel jerárquico de cada empleado desde el CEO mediante una CTE recursiva."
-            },
-            {
-              "order": 2,
-              "id": "recursive-2",
-              "kind": "problem",
-              "title": "23. Calendario con Días sin Pedidos",
-              "difficulty": "Hard",
-              "summary": "Genera un calendario continuo de fechas con WITH RECURSIVE para incluir días con cero pedidos."
-            }
-          ]
-        },
-        {
           "order": 11,
           "topicId": "pivots",
           "title": "Pivot con Agregación Condicional",
@@ -664,46 +672,46 @@
         },
         {
           "order": 12,
-          "topicId": "exists_predicates",
-          "title": "Predicados de Existencia: EXISTS, NOT EXISTS y SELECT 1",
-          "summary": "Aprovecha el cortocircuito del optimizador CBO con Semi-Joins (EXISTS) y Anti-Joins (NOT EXISTS) inmunes a la trampa de NULLs.",
+          "topicId": "recursive_ctes",
+          "title": "CTEs Recursivas (Jerarquías y Series)",
+          "summary": "Construye recorridos jerárquicos de organigramas y generadores de series calendáricas sin huecos mediante WITH RECURSIVE.",
           "prerequisites": [
-            "subqueries",
-            "joins"
+            "ctes",
+            "dates"
           ],
-          "tier": 4,
+          "tier": 5,
           "youtubeVideos": [
             {
-              "title": "How to use the SQL EXISTS and NOT EXISTS conditional operators",
-              "url": "https://www.youtube.com/watch?v=BAiQq_u2pd8",
-              "channel": "Vlad Mihalcea",
+              "title": "Recursive SQL Queries Tutorial | Learn to write SQL Queries using Recursion",
+              "url": "https://www.youtube.com/watch?v=7hZYh9qXxe4",
+              "channel": "techTFQ",
               "lang": "en",
-              "summary": "Uso correcto de EXISTS y NOT EXISTS como semi-joins y anti-joins eficientes en SQL."
+              "summary": "Tutorial completo de consultas recursivas (WITH RECURSIVE): miembro ancla, paso recursivo y condición de parada."
             },
             {
-              "title": "How To Write SQL Server Queries Correctly: EXISTS and NOT EXISTS",
-              "url": "https://www.youtube.com/watch?v=b7nttrh7ZnM",
-              "channel": "Erik Darling (Erik Darling Data)",
+              "title": "Recursive CTE in SQL Explained | WITH RECURSIVE, UNION ALL & SUBSTRING",
+              "url": "https://www.youtube.com/watch?v=91rHygnw8YI",
+              "channel": "Matheen BI & Analytics and Services",
               "lang": "en",
-              "summary": "Buenas prácticas de rendimiento e invariantes lógicos al escribir predicados EXISTS y NOT EXISTS."
+              "summary": "Ejemplos prácticos de WITH RECURSIVE con UNION ALL para jerarquías y secuencias en SQL."
             }
           ],
           "items": [
             {
               "order": 1,
-              "id": "exists-1",
+              "id": "recursive-1",
               "kind": "problem",
-              "title": "35. Clientes con Compras de Alto Valor (EXISTS / Semi-Join)",
-              "difficulty": "Easy",
-              "summary": "Filtra clientes con al menos una compra de alto valor mediante un Semi-Join con EXISTS."
+              "title": "22. Niveles del Organigrama (WITH RECURSIVE)",
+              "difficulty": "Medium",
+              "summary": "Calcula el nivel jerárquico de cada empleado desde el CEO mediante una CTE recursiva."
             },
             {
               "order": 2,
-              "id": "exists-2",
+              "id": "recursive-2",
               "kind": "problem",
-              "title": "36. Departamentos sin Empleados Activos (NOT EXISTS Anti-Join)",
-              "difficulty": "Medium",
-              "summary": "Lista departamentos sin empleados activos implementando un Anti-Join seguro con NOT EXISTS."
+              "title": "23. Calendario con Días sin Pedidos",
+              "difficulty": "Hard",
+              "summary": "Genera un calendario continuo de fechas con WITH RECURSIVE para incluir días con cero pedidos."
             }
           ]
         }
@@ -726,7 +734,8 @@
           "threshold": 12,
           "type": "certification",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "pandas-joins-antijoins"
         },
         {
           "id": "capstone-2-pandas",
@@ -736,7 +745,8 @@
           "threshold": 24,
           "type": "capstone",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "pandas-nulls-memory-perf"
         }
       ],
       "modules": [
@@ -896,58 +906,6 @@
         },
         {
           "order": 4,
-          "topicId": "pandas-window-transform",
-          "title": "Vectorized Window Functions (transform, rank, shift, cumsum)",
-          "summary": "Reproduce funciones de ventana SQL OVER (PARTITION BY ... ORDER BY ...) mediante groupby().transform(), rank(method=\"dense\"), shift y cumsum.",
-          "prerequisites": [
-            "pandas-groupby-agg"
-          ],
-          "tier": 3,
-          "youtubeVideos": [
-            {
-              "title": "Pandas Transform Method: From Beginner to PRO in One Video! 🎓",
-              "url": "https://www.youtube.com/watch?v=enkUCyaHszc",
-              "channel": "Pragmatic Works",
-              "lang": "en",
-              "summary": "Dominio del método transform() en Pandas para agregar estadísticas de grupo manteniendo la forma original."
-            },
-            {
-              "title": "How to Rank Data in Pandas — Explained with Real Examples",
-              "url": "https://www.youtube.com/watch?v=5aPaswzC2jY",
-              "channel": "Ryan & Matt Data Science",
-              "lang": "en",
-              "summary": "Métodos de ranking en Pandas (dense, min, first) equivalentes a las funciones de ventana SQL."
-            }
-          ],
-          "items": [
-            {
-              "order": 1,
-              "id": "pd-win-1",
-              "kind": "problem",
-              "title": "10. Department Top Salaries (Dense Rank)",
-              "difficulty": "Medium",
-              "summary": "Encuentra los tres salarios distintos más altos por departamento usando dense_rank vectorizado."
-            },
-            {
-              "order": 2,
-              "id": "pd-win-2",
-              "kind": "problem",
-              "title": "11. Month-over-Month Revenue Delta (Shift & LAG)",
-              "difficulty": "Medium",
-              "summary": "Calcula variaciones mensuales de ingresos por cuenta mediante groupby().shift(1)."
-            },
-            {
-              "order": 3,
-              "id": "pd-win-3",
-              "kind": "problem",
-              "title": "12. Running Balance & Partition Share (cumsum + transform)",
-              "difficulty": "Hard",
-              "summary": "Calcula saldo acumulado y participación porcentual dentro de cada cuenta con cumsum y transform."
-            }
-          ]
-        },
-        {
-          "order": 5,
           "topicId": "pandas-joins-antijoins",
           "title": "Relational Joins, Anti-Joins & merge_asof",
           "summary": "Ejecuta merges relacionales validando cardinalidad, anti-joins con indicator=True, prevención de fan-out y cruces temporales con merge_asof.",
@@ -995,6 +953,58 @@
               "title": "15. Point-in-Time FX Rate Lookup (merge_asof)",
               "difficulty": "Hard",
               "summary": "Empareja cada operación comercial con la tasa FX vigente más cercana usando merge_asof."
+            }
+          ]
+        },
+        {
+          "order": 5,
+          "topicId": "pandas-window-transform",
+          "title": "Vectorized Window Functions (transform, rank, shift, cumsum)",
+          "summary": "Reproduce funciones de ventana SQL OVER (PARTITION BY ... ORDER BY ...) mediante groupby().transform(), rank(method=\"dense\"), shift y cumsum.",
+          "prerequisites": [
+            "pandas-groupby-agg"
+          ],
+          "tier": 3,
+          "youtubeVideos": [
+            {
+              "title": "Pandas Transform Method: From Beginner to PRO in One Video! 🎓",
+              "url": "https://www.youtube.com/watch?v=enkUCyaHszc",
+              "channel": "Pragmatic Works",
+              "lang": "en",
+              "summary": "Dominio del método transform() en Pandas para agregar estadísticas de grupo manteniendo la forma original."
+            },
+            {
+              "title": "How to Rank Data in Pandas — Explained with Real Examples",
+              "url": "https://www.youtube.com/watch?v=5aPaswzC2jY",
+              "channel": "Ryan & Matt Data Science",
+              "lang": "en",
+              "summary": "Métodos de ranking en Pandas (dense, min, first) equivalentes a las funciones de ventana SQL."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "pd-win-1",
+              "kind": "problem",
+              "title": "10. Department Top Salaries (Dense Rank)",
+              "difficulty": "Medium",
+              "summary": "Encuentra los tres salarios distintos más altos por departamento usando dense_rank vectorizado."
+            },
+            {
+              "order": 2,
+              "id": "pd-win-2",
+              "kind": "problem",
+              "title": "11. Month-over-Month Revenue Delta (Shift & LAG)",
+              "difficulty": "Medium",
+              "summary": "Calcula variaciones mensuales de ingresos por cuenta mediante groupby().shift(1)."
+            },
+            {
+              "order": 3,
+              "id": "pd-win-3",
+              "kind": "problem",
+              "title": "12. Running Balance & Partition Share (cumsum + transform)",
+              "difficulty": "Hard",
+              "summary": "Calcula saldo acumulado y participación porcentual dentro de cada cuenta con cumsum y transform."
             }
           ]
         },
@@ -1175,7 +1185,8 @@
           "threshold": 16,
           "type": "certification",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "fastapi-routing-params"
         },
         {
           "id": "capstone-3-backend",
@@ -1185,7 +1196,8 @@
           "threshold": 24,
           "type": "capstone",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "fastapi-deps-testing"
         }
       ],
       "modules": [
@@ -1198,11 +1210,11 @@
           "tier": 0,
           "youtubeVideos": [
             {
-              "title": "M1.18 Working with APIs in Python: Retries, Pagination, Secrets | FDE on Databricks",
-              "url": "https://www.youtube.com/watch?v=t5p8FvhiAqs",
-              "channel": "THE BRICK LEARNING",
+              "title": "Python Requests Tutorial: Request Web Pages, Download Images, POST Data, Read JSON, and More",
+              "url": "https://www.youtube.com/watch?v=tb8gHvYlCFs",
+              "channel": "Corey Schafer",
               "lang": "en",
-              "summary": "Consumo profesional de APIs en Python: autenticación, parámetros, paginación y manejo de fallos."
+              "summary": "Consumo de APIs HTTP en Python con requests: GET/POST, query params, headers, status codes y JSON."
             },
             {
               "title": "APIs for Data Engineers: Requests, Pagination & Retries in Python",
@@ -1623,7 +1635,8 @@
           "threshold": 15,
           "type": "certification",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "sliding-window"
         },
         {
           "id": "hr-ps-intermediate",
@@ -1633,7 +1646,8 @@
           "threshold": 30,
           "type": "certification",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "tries-prefix-trees"
         },
         {
           "id": "hr-swe",
@@ -1643,7 +1657,8 @@
           "threshold": 44,
           "type": "certification",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "dynamic-programming"
         },
         {
           "id": "capstone-4-dsa",
@@ -1653,7 +1668,8 @@
           "threshold": 44,
           "type": "capstone",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "dynamic-programming"
         }
       ],
       "modules": [
@@ -1777,66 +1793,6 @@
         },
         {
           "order": 3,
-          "topicId": "sliding-window",
-          "title": "Sliding Window",
-          "summary": "Mantiene invariantes sobre subarreglos y subcadenas contiguas expandiendo y contrayendo ventanas [L, R] en tiempo amortizado O(N).",
-          "prerequisites": [
-            "two-pointers"
-          ],
-          "tier": 2,
-          "youtubeVideos": [
-            {
-              "title": "Sliding Window: Best Time to Buy and Sell Stock - Leetcode 121 - Python",
-              "url": "https://www.youtube.com/watch?v=1pkOgXD63yU",
-              "channel": "NeetCode",
-              "lang": "en",
-              "summary": "Best Time to Buy and Sell Stock en Python usando ventana deslizante de un solo paso."
-            },
-            {
-              "title": "Minimum Window Substring - Airbnb Interview Question - Leetcode 76",
-              "url": "https://www.youtube.com/watch?v=jSto0O4AJbM",
-              "channel": "NeetCode",
-              "lang": "en",
-              "summary": "Minimum Window Substring en Python manteniendo conteos de ventana válidos en O(N)."
-            }
-          ],
-          "items": [
-            {
-              "order": 1,
-              "id": "best-time-to-buy-and-sell-stock",
-              "kind": "problem",
-              "title": "9. Best Time to Buy and Sell Stock",
-              "difficulty": "Easy",
-              "summary": "Calcula la máxima ganancia en una sola pasada rastreando el precio mínimo histórico."
-            },
-            {
-              "order": 2,
-              "id": "longest-substring-without-repeating-characters",
-              "kind": "problem",
-              "title": "10. Longest Substring Without Repeating Characters",
-              "difficulty": "Medium",
-              "summary": "Encuentra la subcadena sin repeticiones más larga con ventana deslizante y conjunto/mapa."
-            },
-            {
-              "order": 3,
-              "id": "longest-repeating-character-replacement",
-              "kind": "problem",
-              "title": "11. Longest Repeating Character Replacement",
-              "difficulty": "Medium",
-              "summary": "Maximiza la longitud de subcadena homogénea permitiéndose hasta K reemplazos en la ventana."
-            },
-            {
-              "order": 4,
-              "id": "minimum-window-substring",
-              "kind": "problem",
-              "title": "12. Minimum Window Substring",
-              "difficulty": "Hard",
-              "summary": "Halla la ventana mínima en S que cubre todas las frecuencias requeridas de caracteres en T."
-            }
-          ]
-        },
-        {
-          "order": 4,
           "topicId": "stack-and-monotonic",
           "title": "Stack & Monotonic Stack",
           "summary": "Resuelve anidamiento LIFO, evaluación polaca inversa e histogramas de área máxima con pilas monótonas en O(N).",
@@ -1892,6 +1848,66 @@
               "title": "16. Largest Rectangle in Histogram",
               "difficulty": "Hard",
               "summary": "Determina el rectángulo de mayor área en un histograma aplicando pila monótona en O(N)."
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "topicId": "sliding-window",
+          "title": "Sliding Window",
+          "summary": "Mantiene invariantes sobre subarreglos y subcadenas contiguas expandiendo y contrayendo ventanas [L, R] en tiempo amortizado O(N).",
+          "prerequisites": [
+            "two-pointers"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "Sliding Window: Best Time to Buy and Sell Stock - Leetcode 121 - Python",
+              "url": "https://www.youtube.com/watch?v=1pkOgXD63yU",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Best Time to Buy and Sell Stock en Python usando ventana deslizante de un solo paso."
+            },
+            {
+              "title": "Minimum Window Substring - Airbnb Interview Question - Leetcode 76",
+              "url": "https://www.youtube.com/watch?v=jSto0O4AJbM",
+              "channel": "NeetCode",
+              "lang": "en",
+              "summary": "Minimum Window Substring en Python manteniendo conteos de ventana válidos en O(N)."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "best-time-to-buy-and-sell-stock",
+              "kind": "problem",
+              "title": "9. Best Time to Buy and Sell Stock",
+              "difficulty": "Easy",
+              "summary": "Calcula la máxima ganancia en una sola pasada rastreando el precio mínimo histórico."
+            },
+            {
+              "order": 2,
+              "id": "longest-substring-without-repeating-characters",
+              "kind": "problem",
+              "title": "10. Longest Substring Without Repeating Characters",
+              "difficulty": "Medium",
+              "summary": "Encuentra la subcadena sin repeticiones más larga con ventana deslizante y conjunto/mapa."
+            },
+            {
+              "order": 3,
+              "id": "longest-repeating-character-replacement",
+              "kind": "problem",
+              "title": "11. Longest Repeating Character Replacement",
+              "difficulty": "Medium",
+              "summary": "Maximiza la longitud de subcadena homogénea permitiéndose hasta K reemplazos en la ventana."
+            },
+            {
+              "order": 4,
+              "id": "minimum-window-substring",
+              "kind": "problem",
+              "title": "12. Minimum Window Substring",
+              "difficulty": "Hard",
+              "summary": "Halla la ventana mínima en S que cubre todas las frecuencias requeridas de caracteres en T."
             }
           ]
         },
@@ -2361,11 +2377,13 @@
           "id": "capstone-5-sd",
           "phaseId": "phase-5-sd",
           "arena": "system-design",
-          "title": "Capstone 5: Medallion Streaming Platform ADR + Back-of-the-Envelope Capacity Plan",
+          "title": "Capstone 5: Medallion Streaming Platform — 1-Page English ADR + Capacity Plan",
           "threshold": 40,
           "type": "capstone",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "sd-case-studies",
+          "description": "Mandatory 1-page English Architecture Decision Record (Context -> Options -> Decision -> Back-of-the-Envelope Capacity/FinOps Math -> Failure Modes) to build C1 Writing fluency."
         }
       ],
       "modules": [
@@ -2641,6 +2659,75 @@
         },
         {
           "order": 5,
+          "topicId": "sd-reliability-observability",
+          "title": "Confiabilidad, Rate Limiting, Circuit Breakers y Observabilidad (SLO/OTel)",
+          "summary": "Diseña Rate Limiters atómicos en Redis Lua, Circuit Breakers y Bulkheads, Error Budgets/Burn Rate y protege Prometheus de alta cardinalidad.",
+          "prerequisites": [
+            "sd-caching-cdn",
+            "sd-storage-indexing"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "Rate Limiter System Design: Token Bucket, Leaky Bucket, Scaling",
+              "url": "https://www.youtube.com/watch?v=YXkOdWBwqaA",
+              "channel": "ByteByteGo",
+              "lang": "en",
+              "summary": "Diseño de Rate Limiter distribuido: Token Bucket, Leaky Bucket y escalamiento en Redis."
+            },
+            {
+              "title": "SLA, SLO, SLI, RPO and RTO Explained: Error Budgets and Burn Rate | Episode 52 · Module 8",
+              "url": "https://www.youtube.com/watch?v=jzKFYtHRWvo",
+              "channel": "Code Silica",
+              "lang": "en",
+              "summary": "SLI, SLO, Error Budgets y Burn Rate explicados para alertas SRE accionables."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "sd-rel-q4",
+              "kind": "quiz",
+              "title": "1. Which two resilience patterns prevent Checkout from exhausting all worker threads?",
+              "difficulty": "Easy",
+              "summary": "Aplica timeouts acotados, Circuit Breakers y Bulkheads para aislar fallos lentos en cascada."
+            },
+            {
+              "order": 2,
+              "id": "sd-rel-q1",
+              "kind": "quiz",
+              "title": "2. What is the current Error Budget Burn Rate, and why do SRE teams use multi-window burn-rate alerts instead of CPU > 80%?",
+              "difficulty": "Medium",
+              "summary": "Calcula el Burn Rate del Error Budget y justifica alertas multi-ventana para evitar fatiga operativa."
+            },
+            {
+              "order": 3,
+              "id": "sd-rel-q2",
+              "kind": "quiz",
+              "title": "3. Why does this fail under concurrent bursts, and what is the production fix?",
+              "difficulty": "Medium",
+              "summary": "Detecta condiciones de carrera en Rate Limiters sobre Redis y las corrige con atomicidad Lua."
+            },
+            {
+              "order": 4,
+              "id": "sd-rel-q5",
+              "kind": "quiz",
+              "title": "4. Which TWO statements explain why this causes a prolonged outage and how to fix Kubernetes health probes?",
+              "difficulty": "Medium",
+              "summary": "Analiza por qué acoplar livenessProbes a bases de datos externas provoca reinicios en cascada."
+            },
+            {
+              "order": 5,
+              "id": "sd-rel-q3",
+              "kind": "quiz",
+              "title": "5. What happens to the Prometheus TSDB within hours and where do high-cardinality IDs belong?",
+              "difficulty": "Hard",
+              "summary": "Explica la explosión de cardinalidad en TSDB de Prometheus al usar UUIDs como etiquetas de métricas."
+            }
+          ]
+        },
+        {
+          "order": 6,
           "topicId": "sd-data-lakehouse",
           "title": "Data Lakehouse, Arquitectura Medallion y Formatos Abiertos (Iceberg / Delta)",
           "summary": "Optimiza I/O con Apache Iceberg y Parquet, elige Merge-on-Read para CDC, evita sobre-particionado y protege snapshots para Time Travel.",
@@ -2709,7 +2796,7 @@
           ]
         },
         {
-          "order": 6,
+          "order": 7,
           "topicId": "sd-distributed-compute",
           "title": "Cómputo Distribuido: Spark Internals, Shuffle, Skew y Streaming State",
           "summary": "Identifica Stage boundaries en Spark, elimina shuffles con Broadcast Hash Join, resuelve Data Skew, evita UDFs lentas y comprende Chandy-Lamport en Flink.",
@@ -2773,75 +2860,6 @@
               "title": "5. Which TWO statements accurately describe Flink's Chandy-Lamport checkpointing?",
               "difficulty": "Hard",
               "summary": "Evalúa el mecanismo de barreras de checkpoint Chandy-Lamport en streaming con estado de Apache Flink."
-            }
-          ]
-        },
-        {
-          "order": 7,
-          "topicId": "sd-reliability-observability",
-          "title": "Confiabilidad, Rate Limiting, Circuit Breakers y Observabilidad (SLO/OTel)",
-          "summary": "Diseña Rate Limiters atómicos en Redis Lua, Circuit Breakers y Bulkheads, Error Budgets/Burn Rate y protege Prometheus de alta cardinalidad.",
-          "prerequisites": [
-            "sd-caching-cdn",
-            "sd-storage-indexing"
-          ],
-          "tier": 2,
-          "youtubeVideos": [
-            {
-              "title": "Rate Limiter System Design: Token Bucket, Leaky Bucket, Scaling",
-              "url": "https://www.youtube.com/watch?v=YXkOdWBwqaA",
-              "channel": "ByteByteGo",
-              "lang": "en",
-              "summary": "Diseño de Rate Limiter distribuido: Token Bucket, Leaky Bucket y escalamiento en Redis."
-            },
-            {
-              "title": "SLA, SLO, SLI, RPO and RTO Explained: Error Budgets and Burn Rate | Episode 52 · Module 8",
-              "url": "https://www.youtube.com/watch?v=jzKFYtHRWvo",
-              "channel": "Code Silica",
-              "lang": "en",
-              "summary": "SLI, SLO, Error Budgets y Burn Rate explicados para alertas SRE accionables."
-            }
-          ],
-          "items": [
-            {
-              "order": 1,
-              "id": "sd-rel-q4",
-              "kind": "quiz",
-              "title": "1. Which two resilience patterns prevent Checkout from exhausting all worker threads?",
-              "difficulty": "Easy",
-              "summary": "Aplica timeouts acotados, Circuit Breakers y Bulkheads para aislar fallos lentos en cascada."
-            },
-            {
-              "order": 2,
-              "id": "sd-rel-q1",
-              "kind": "quiz",
-              "title": "2. What is the current Error Budget Burn Rate, and why do SRE teams use multi-window burn-rate alerts instead of CPU > 80%?",
-              "difficulty": "Medium",
-              "summary": "Calcula el Burn Rate del Error Budget y justifica alertas multi-ventana para evitar fatiga operativa."
-            },
-            {
-              "order": 3,
-              "id": "sd-rel-q2",
-              "kind": "quiz",
-              "title": "3. Why does this fail under concurrent bursts, and what is the production fix?",
-              "difficulty": "Medium",
-              "summary": "Detecta condiciones de carrera en Rate Limiters sobre Redis y las corrige con atomicidad Lua."
-            },
-            {
-              "order": 4,
-              "id": "sd-rel-q5",
-              "kind": "quiz",
-              "title": "4. Which TWO statements explain why this causes a prolonged outage and how to fix Kubernetes health probes?",
-              "difficulty": "Medium",
-              "summary": "Analiza por qué acoplar livenessProbes a bases de datos externas provoca reinicios en cascada."
-            },
-            {
-              "order": 5,
-              "id": "sd-rel-q3",
-              "kind": "quiz",
-              "title": "5. What happens to the Prometheus TSDB within hours and where do high-cardinality IDs belong?",
-              "difficulty": "Hard",
-              "summary": "Explica la explosión de cardinalidad en TSDB de Prometheus al usar UUIDs como etiquetas de métricas."
             }
           ]
         },
@@ -2930,20 +2948,34 @@
           "phaseId": "phase-6-data-eng",
           "arena": "data-eng",
           "title": "dbt Analytics Engineering Certification (post-PulseLake dbt Core)",
-          "threshold": 30,
+          "threshold": 10,
           "type": "certification",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "de-dbt-testing-ci-governance"
+        },
+        {
+          "id": "cert-databricks-tf",
+          "phaseId": "phase-6-data-eng",
+          "arena": "data-eng",
+          "title": "Opcionales post-PDE: Databricks Data Engineer Associate / Terraform Associate",
+          "threshold": 30,
+          "type": "recommendation",
+          "status": "pending",
+          "evidenceNote": "",
+          "afterModuleId": "de-pyspark-joins-skew-lakehouse"
         },
         {
           "id": "capstone-6-pulselake",
           "phaseId": "phase-6-data-eng",
           "arena": "data-eng",
-          "title": "Capstone 6: PulseLake — Standalone Cloud-Agnostic Lakehouse (dbt Core + PySpark + Airflow + Parquet/DuckDB + CI)",
+          "title": "Capstone 6: PulseLake (dbt Core + PySpark + Airflow + Parquet/DuckDB + CI) + 1-Page English ADR",
           "threshold": 30,
           "type": "capstone",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "de-airflow-production-ops",
+          "description": "Standalone cloud-agnostic Lakehouse repo paired with a mandatory 1-page English ADR (Context -> Options -> Decision -> FinOps/SLA Math -> Failure Modes)."
         }
       ],
       "modules": [
@@ -3378,27 +3410,20 @@
           "threshold": 40,
           "type": "certification",
           "status": "pending",
-          "evidenceNote": ""
-        },
-        {
-          "id": "cert-databricks-tf",
-          "phaseId": "phase-7-gcp-pde",
-          "arena": "gcp-de",
-          "title": "Opcionales post-PDE: Databricks Data Engineer Associate / Terraform Associate",
-          "threshold": 40,
-          "type": "recommendation",
-          "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "gcp-pde-ml-vertex-exam"
         },
         {
           "id": "capstone-7-gcp-pde",
           "phaseId": "phase-7-gcp-pde",
           "arena": "gcp-de",
-          "title": "Capstone 7: GCP PDE Architecture & FinOps Lab (BigQuery Partitioning/Slots + Pub/Sub + Dataflow Beam + Dataplex)",
+          "title": "Capstone 7: GCP PDE Architecture & FinOps Lab + 1-Page English ADR",
           "threshold": 40,
           "type": "capstone",
           "status": "pending",
-          "evidenceNote": ""
+          "evidenceNote": "",
+          "afterModuleId": "gcp-pde-ml-vertex-exam",
+          "description": "BigQuery Partitioning/Slots + Pub/Sub + Dataflow Beam + Dataplex Lab documented with a mandatory 1-page English ADR (Context -> Options -> Decision -> Capacity/FinOps Math -> Failure Modes)."
         }
       ],
       "modules": [
@@ -3547,7 +3572,7 @@
           "tier": 1,
           "youtubeVideos": [
             {
-              "title": "Google Cloud Dataflow Tutorial: Apache Beam, Streaming + Live Demo (Pub/Sub → BigQuery) By Shubham",
+              "title": "Real-Time Analytics on GCP: Dataflow End-to-End Demo",
               "url": "https://www.youtube.com/watch?v=DnkmsmW72Ok",
               "channel": "The Analyst Mind",
               "lang": "en",
@@ -3674,6 +3699,74 @@
         },
         {
           "order": 5,
+          "topicId": "gcp-pde-storage-databases",
+          "title": "Selección de Almacenamiento y Bases de Datos: GCS, Spanner, Bigtable, AlloyDB y Firestore",
+          "summary": "Elige almacenamiento y BD en GCP: diseño anti-hotspot en Bigtable, Cloud Spanner (TrueTime, interleaved, bit-reversed PKs) y GCS Archive.",
+          "prerequisites": [
+            "gcp-pde-dataflow-beam"
+          ],
+          "tier": 2,
+          "youtubeVideos": [
+            {
+              "title": "GCP Database Options Explained | Cloud SQL, Spanner, Firestore, Bigtable & BigQuery (Part 15)",
+              "url": "https://www.youtube.com/watch?v=8V_9BP2X1_E",
+              "channel": "3 Byte",
+              "lang": "en",
+              "summary": "Guía de selección de bases de datos GCP: Cloud SQL, Cloud Spanner, Firestore, Bigtable y BigQuery."
+            },
+            {
+              "title": "How does Bigtable work?",
+              "url": "https://www.youtube.com/watch?v=EvoGRcMvVYw",
+              "channel": "Google Cloud Tech",
+              "lang": "en",
+              "summary": "Funcionamiento interno de Cloud Bigtable y principios clave de diseño de Row Keys."
+            }
+          ],
+          "items": [
+            {
+              "order": 1,
+              "id": "gcp-pde-stor-q4",
+              "kind": "quiz",
+              "title": "1. Which Bigtable capability isolates heavy batch reads from live production traffic?",
+              "difficulty": "Easy",
+              "summary": "Aísla lecturas batch analíticas del tráfico online de baja latencia mediante perfiles de App en Bigtable."
+            },
+            {
+              "order": 2,
+              "id": "gcp-pde-stor-q2",
+              "kind": "quiz",
+              "title": "2. Which GCP database service is purpose-built for this workload?",
+              "difficulty": "Medium",
+              "summary": "Selecciona Cloud Spanner para consistencia ACID global, joins SQL y escalamiento horizontal masivo."
+            },
+            {
+              "order": 3,
+              "id": "gcp-pde-stor-q3",
+              "kind": "quiz",
+              "title": "3. Why does their GCP bill spike dramatically compared to `Standard`?",
+              "difficulty": "Medium",
+              "summary": "Evalúa penalizaciones por borrado temprano en clases Archive/Coldline de Cloud Storage."
+            },
+            {
+              "order": 4,
+              "id": "gcp-pde-stor-q5",
+              "kind": "quiz",
+              "title": "4. Which TWO Spanner schema techniques achieve both goals?",
+              "difficulty": "Medium",
+              "summary": "Combina tablas intercaladas y llaves bit-reversed/UUIDv4 en Spanner para localidad sin hotspots."
+            },
+            {
+              "order": 5,
+              "id": "gcp-pde-stor-q1",
+              "kind": "quiz",
+              "title": "5. What caused the hotspot and which row key redesign fixes it?",
+              "difficulty": "Hard",
+              "summary": "Rediseña Row Keys de Bigtable evitando prefijos monotónicos que saturan un único nodo SSD."
+            }
+          ]
+        },
+        {
+          "order": 6,
           "topicId": "gcp-pde-orchestration-dataform-composer",
           "title": "Orquestación ELT y Workflows: Dataform (SQLX) vs Cloud Composer vs Workflows",
           "summary": "Orquesta ELT declarativo en BigQuery con Dataform SQLX (`partitionFilter`, assertions) y Airflow 2 en Cloud Composer (Deferrable Operators, `ds`).",
@@ -3738,74 +3831,6 @@
               "title": "5. Why is BigQuery scanning all 25 TB of the target table during `MERGE`, and what Dataform config fixes it?",
               "difficulty": "Hard",
               "summary": "Añade filtro estático de partición en cláusula `on` de MERGE incremental Dataform para evitar full scans."
-            }
-          ]
-        },
-        {
-          "order": 6,
-          "topicId": "gcp-pde-storage-databases",
-          "title": "Selección de Almacenamiento y Bases de Datos: GCS, Spanner, Bigtable, AlloyDB y Firestore",
-          "summary": "Elige almacenamiento y BD en GCP: diseño anti-hotspot en Bigtable, Cloud Spanner (TrueTime, interleaved, bit-reversed PKs) y GCS Archive.",
-          "prerequisites": [
-            "gcp-pde-dataflow-beam"
-          ],
-          "tier": 2,
-          "youtubeVideos": [
-            {
-              "title": "GCP Database Options Explained | Cloud SQL, Spanner, Firestore, Bigtable & BigQuery (Part 15)",
-              "url": "https://www.youtube.com/watch?v=8V_9BP2X1_E",
-              "channel": "3 Byte",
-              "lang": "en",
-              "summary": "Guía de selección de bases de datos GCP: Cloud SQL, Cloud Spanner, Firestore, Bigtable y BigQuery."
-            },
-            {
-              "title": "How does Bigtable work?",
-              "url": "https://www.youtube.com/watch?v=EvoGRcMvVYw",
-              "channel": "Google Cloud Tech",
-              "lang": "en",
-              "summary": "Funcionamiento interno de Cloud Bigtable y principios clave de diseño de Row Keys."
-            }
-          ],
-          "items": [
-            {
-              "order": 1,
-              "id": "gcp-pde-stor-q4",
-              "kind": "quiz",
-              "title": "1. Which Bigtable capability isolates heavy batch reads from live production traffic?",
-              "difficulty": "Easy",
-              "summary": "Aísla lecturas batch analíticas del tráfico online de baja latencia mediante perfiles de App en Bigtable."
-            },
-            {
-              "order": 2,
-              "id": "gcp-pde-stor-q2",
-              "kind": "quiz",
-              "title": "2. Which GCP database service is purpose-built for this workload?",
-              "difficulty": "Medium",
-              "summary": "Selecciona Cloud Spanner para consistencia ACID global, joins SQL y escalamiento horizontal masivo."
-            },
-            {
-              "order": 3,
-              "id": "gcp-pde-stor-q3",
-              "kind": "quiz",
-              "title": "3. Why does their GCP bill spike dramatically compared to `Standard`?",
-              "difficulty": "Medium",
-              "summary": "Evalúa penalizaciones por borrado temprano en clases Archive/Coldline de Cloud Storage."
-            },
-            {
-              "order": 4,
-              "id": "gcp-pde-stor-q5",
-              "kind": "quiz",
-              "title": "4. Which TWO Spanner schema techniques achieve both goals?",
-              "difficulty": "Medium",
-              "summary": "Combina tablas intercaladas y llaves bit-reversed/UUIDv4 en Spanner para localidad sin hotspots."
-            },
-            {
-              "order": 5,
-              "id": "gcp-pde-stor-q1",
-              "kind": "quiz",
-              "title": "5. What caused the hotspot and which row key redesign fixes it?",
-              "difficulty": "Hard",
-              "summary": "Rediseña Row Keys de Bigtable evitando prefijos monotónicos que saturan un único nodo SSD."
             }
           ]
         },
@@ -3986,8 +4011,8 @@
       "id": "gap-omscs-cgpa",
       "area": "Estrategia Académica UoPeople -> Georgia Tech OMSCS",
       "severity": "Estratégico",
-      "finding": "UoPeople B.S. CS (Admitted | Start: Jan 28, 2027). Acelerar materias durante Tigo on-site (04:00 AM wake-up) o transferir MATH 1280/CS Core arriesga CGPA 4.00 y elegibilidad OMSCS.",
-      "action": "Sin aceleración en Term 3 (2 materias fundamentales), cero transferencias en CS Core/Math, proteger bloques 04:15 AM y Sáb 05:30 AM con >= 7.0h de sueño.",
+      "finding": "UoPeople B.S. CS (Admitted | Start: Jan 28, 2027). Acelerar materias durante Tigo on-site (4:00 AM wake-up) o transferir MATH 1280/CS Core arriesga CGPA 4.00 y elegibilidad OMSCS.",
+      "action": "Sin aceleración en Term 3 (2 materias fundamentales), cero transferencias en CS Core/Math, proteger bloques 4:15 AM y Sáb 5:30 AM con >= 7.0h de sueño.",
       "source": "Master Profile Doc + UoPeople Plan"
     },
     {
@@ -4002,9 +4027,89 @@
       "id": "gap-finops-fitness",
       "area": "FinOps Personal, Recomposición Física & Pausa Career Ops Q1",
       "severity": "Operativo",
-      "finding": "Efectivo líquido $181 ($60 blindados Term 3) + Tigo $270 neto/mes (TRN-013); Fitness Tracker en 180 -> 164 lb (Bench 100kg x 10, 2,145 kcal, corte cafeína 11:30 AM) con alertas de sueño previo.",
-      "action": "Ahorro $69/mes en Tigo, pausa career-ops Q1 (salvo referido interno TELUS GCP $1,750/mes) con reactivación en Mes 4 (abril 2027), Track B/A diario y sueño >= 7.0h.",
-      "source": "Master Profile Doc + Career Ops + Fitness Tracker"
+      "finding": "Efectivo líquido real $175.00 ($60.00 blindados Term 3 + $115.00 libres; Internet dic $25.00 TX-025 pagado) + Tigo $270.00 neto/mes (TRN-013; confirmar Mié vs Jue remoto en Semana 1); ahorro real $27.00/mes libre + $25.00/mes UoPeople = $52.00/mes ($312/6m). Fitness Tracker: 180 -> 164 lb (Bench 100kg x 10, 4x/sem Track B, 2,145 kcal, corte cafeína 11:30 AM) con alertas de sueño previo.",
+      "action": "Respetar presupuesto $243.00/mes egresos + ahorro $52.00/mes, pausa career-ops Q1 (salvo referido interno TELUS GCP $1,750/mes) con reactivación en Mes 4 (abril 2027), Track B 4x/sem y sueño >= 7.0h.",
+      "source": "Control Financiero Personal (22 dic) + Master Profile Doc + Career Ops + Fitness Tracker"
+    }
+  ],
+  "sequencingStrategy": {
+    "model": "Staged Bounded Parallelism (max 2 active arenas)",
+    "antiStagnationRule": "Max 35 minutes on a single blocked problem (25 min solo + 10 min Socratic Tutor Tiers 1-2). Log a 2-3 sentence English Engineering Insight (hypothesis + failing invariant + complexity) and pivot to the paired track or next module Theory + Video step.",
+    "englishWritingRemediation": "EF SET Writing 51/100 B2 vs Listening 75/100 C2: log all weekly Insights/Patrones in English and require a 1-page English ADR (Context -> Options -> Decision -> Capacity/FinOps Math -> Failure Modes) in Capstones 5, 6, and 7.",
+    "stages": [
+      {
+        "stage": 1,
+        "title": "SQL Gate Sprint (Sequential Priority #1)",
+        "arenas": [
+          "sql"
+        ],
+        "goal": "Close SQL 11 -> 36/36 (1 away from hr-sql-basic @12), unlocking HackerRank SQL Basic/Int/Adv and APP-003 BairesDev."
+      },
+      {
+        "stage": 2,
+        "title": "Relational-to-Vectorized Pairing",
+        "arenas": [
+          "sql",
+          "pandas"
+        ],
+        "goal": "Pair SQL Modules 6-12 with Pandas Modules 1-5 (SQL >= 24, Pandas >= 12) for 1:1 relational-to-DataFrame transfer."
+      },
+      {
+        "stage": 3,
+        "title": "Q1 HackerEarth & Golden-4 Readiness",
+        "arenas": [
+          "pandas",
+          "dsa"
+        ],
+        "goal": "Pair Pandas Modules 6-8 with DSA Golden 4 (arrays-and-hashing, two-pointers, stack-and-monotonic, sliding-window) BEFORE Backend FastAPI Modules 5-8 and DSA Trees/Graphs/DP to clear q1-bairesdev-gate."
+      },
+      {
+        "stage": 4,
+        "title": "Backend APIs + Distributed Systems Pairing",
+        "arenas": [
+          "backend",
+          "system-design"
+        ],
+        "goal": "Pair REST/FastAPI execution with System Design (Caching, Rate Limiting, CDC/Outbox, Capacity Math) + Capstone 5 English ADR."
+      },
+      {
+        "stage": 5,
+        "title": "Cloud-Agnostic Lakehouse + GCP PDE + Advanced DSA",
+        "arenas": [
+          "dsa",
+          "data-eng",
+          "gcp-de"
+        ],
+        "goal": "Complete DSA Tiers 2-6 alongside Phase 6 Data Eng (PulseLake dbt+PySpark+Airflow + English ADR) and Phase 7 GCP PDE (+ English ADR)."
+      }
+    ]
+  },
+  "crossArenaMilestones": [
+    {
+      "id": "q1-bairesdev-gate",
+      "title": "Q1 BairesDev (APP-003) HackerEarth SQL + Python Readiness Gate",
+      "type": "readiness_gate",
+      "afterPhaseId": "phase-1-sql",
+      "status": "pending",
+      "evidenceNote": "",
+      "requirements": [
+        {
+          "arena": "sql",
+          "threshold": 24
+        },
+        {
+          "arena": "pandas",
+          "threshold": 12
+        },
+        {
+          "arena": "dsa",
+          "threshold": 8,
+          "topicIds": [
+            "arrays-and-hashing",
+            "two-pointers"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -611,10 +611,15 @@ export default function ProblemDescription({
         {openNotes && (
           <div className="px-4 pb-4 pt-3 border-t border-slate-800 space-y-3 text-xs bg-slate-950/40">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
+              <label
+                htmlFor={`problem-pattern-note-${problem.id}`}
+                className="block text-[11px] font-semibold text-slate-300 mb-1.5"
+              >
                 Patrón
               </label>
               <input
+                id={`problem-pattern-note-${problem.id}`}
+                name="patternNote"
                 type="text"
                 value={patternNote}
                 onChange={(e) => onPatternNoteChange?.(e.target.value)}
@@ -624,10 +629,15 @@ export default function ProblemDescription({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
+              <label
+                htmlFor={`problem-insight-note-${problem.id}`}
+                className="block text-[11px] font-semibold text-slate-300 mb-1.5"
+              >
                 Insight clave
               </label>
               <textarea
+                id={`problem-insight-note-${problem.id}`}
+                name="insightNote"
                 rows={2}
                 value={insightNote}
                 onChange={(e) => onInsightNoteChange?.(e.target.value)}

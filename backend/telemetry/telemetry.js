@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { CERT_TRACKS, loadProblems, loadQuizzes } from '../curriculum/loader.js';
+import { CERT_TRACKS, loadProblems, loadQuizzes, loadTopics } from '../curriculum/loader.js';
 import {
   fetchSubmissionsPg,
+  getModuleProgress,
   getQuizAttempts,
   recordSubmission,
   resolveTelemetryBaseDir,
@@ -280,8 +281,66 @@ export async function getTelemetrySummary(catalogArg, baseDirArg, options = {}) 
     };
   }
 
-  const allQuizzes = typeof loadQuizzes === 'function' ? loadQuizzes() : [];
-  const allQuizAttempts = await getQuizAttempts({}, baseDir);
+  const allQuizzes = typeof loadQuizzes === 'function' ? loadQuizzes({ quizKind: 'arena' }) : [];
+  const allVideoQuizzes = typeof loadQuizzes === 'function' ? loadQuizzes({ quizKind: 'video' }) : [];
+  const allPostQuizzes = typeof loadQuizzes === 'function' ? loadQuizzes({ quizKind: 'post_exercise' }) : [];
+  const allTopics = typeof loadTopics === 'function' ? loadTopics() : [];
+
+  const [allQuizAttempts, rawVideoAttempts, rawPostAttempts, moduleProgress] = await Promise.all([
+    getQuizAttempts({ quizKind: 'arena' }, baseDir),
+    getQuizAttempts({ quizKind: 'video' }, baseDir),
+    getQuizAttempts({ quizKind: 'post_exercise' }, baseDir),
+    getModuleProgress({}, baseDir),
+  ]);
+
+  const videoQuizIdSet = new Set(allVideoQuizzes.map((q) => q.id));
+  const postQuizIdSet = new Set(allPostQuizzes.map((q) => q.id));
+  const videoQuizAttempts = rawVideoAttempts.filter((a) => videoQuizIdSet.has(a.questionId));
+  const postExerciseQuizAttempts = rawPostAttempts.filter((a) => postQuizIdSet.has(a.questionId));
+
+  const latestVideoByQ = new Map();
+  for (const att of videoQuizAttempts) {
+    latestVideoByQ.set(att.questionId, att);
+  }
+  const latestPostByQ = new Map();
+  for (const att of postExerciseQuizAttempts) {
+    latestPostByQ.set(att.questionId, att);
+  }
+
+  function getArenaFlowStats(arenaId) {
+    const topicsForArena = allTopics.filter((t) => t.arena === arenaId);
+    const topicIds = new Set(topicsForArena.map((t) => t.id));
+    let readingDone = 0;
+    let videoDone = 0;
+    for (const t of topicsForArena) {
+      const mp = moduleProgress[`${arenaId}:${t.id}`];
+      if (mp?.readingCompleted) readingDone += 1;
+      if (mp?.videoCompleted) videoDone += 1;
+    }
+    const vQuizzes = allVideoQuizzes.filter(
+      (q) => q.arena === arenaId || (!q.arena && topicIds.has(q.topicId))
+    );
+    const vPassed = vQuizzes.filter((q) => latestVideoByQ.get(q.id)?.isCorrect).length;
+    const pQuizzes = allPostQuizzes.filter(
+      (q) => q.arena === arenaId || (!q.arena && topicIds.has(q.topicId))
+    );
+    const pPassed = pQuizzes.filter((q) => latestPostByQ.get(q.id)?.isCorrect).length;
+
+    return {
+      modulesTotal: topicsForArena.length,
+      readingDone,
+      videoDone,
+      videoQuizPassed: vPassed,
+      videoQuizTotal: vQuizzes.length,
+      postQuizPassed: pPassed,
+      postQuizTotal: pQuizzes.length,
+    };
+  }
+
+  for (const a of CODING_ARENAS) {
+    Object.assign(byArena[a], getArenaFlowStats(a));
+  }
+
   const latestQuizById = new Map();
   for (const att of allQuizAttempts) {
     latestQuizById.set(att.questionId, att);
@@ -310,6 +369,7 @@ export async function getTelemetrySummary(catalogArg, baseDirArg, options = {}) 
       completionPct:
         qaQuestions.length > 0 ? Number(((correctCount / qaQuestions.length) * 100).toFixed(1)) : 0,
       totalAttempts: qaAttempts.length,
+      ...getArenaFlowStats(qa),
     };
   }
 
@@ -359,6 +419,9 @@ export async function getTelemetrySummary(catalogArg, baseDirArg, options = {}) 
     topicStats,
     byArena,
     byTrack,
+    moduleProgress,
+    videoQuizAttempts,
+    postExerciseQuizAttempts,
     history: recent,
     recentSubmissions: recent,
   };

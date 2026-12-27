@@ -10,25 +10,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Cloud Pub/Sub -> Cloud Run Push -> bq load batch job every 15 minutes"
+        "text": "Cloud Pub/Sub -> Cloud Run Push endpoint writing micro-files to GCS + `bq load` batch jobs every 15 minutes"
       },
       {
         "id": "B",
-        "text": "Cloud Pub/Sub BigQuery Subscription writing directly via BigQuery Storage Write API"
+        "text": "Cloud Pub/Sub -> 20-node Dataflow Streaming cluster executing pass-through `WriteToBigQuery` transforms"
       },
       {
         "id": "C",
-        "text": "Cloud Pub/Sub -> 20-node Dataflow Streaming cluster doing pass-through writes"
+        "text": "Cloud Pub/Sub BigQuery Subscription writing directly via the BigQuery Storage Write API"
       },
       {
         "id": "D",
-        "text": "Cloud Pub/Sub -> Dataproc persistent Spark cluster"
+        "text": "Cloud Pub/Sub -> persistent Dataproc Spark Structured Streaming cluster writing via the BigQuery Connector"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "C"
     ],
-    "explanation": "When no complex stateful windowing or Python/Java enrichment is needed before landing, a Pub/Sub BigQuery Subscription streams directly into BigQuery using the Storage Write API—eliminating Dataflow/Dataproc worker compute costs.",
+    "explanation": "When no stateful windowing or custom Python/Java enrichment is required before landing, a Pub/Sub BigQuery Subscription streams events directly via the Storage Write API at zero worker-compute cost (C). Cloud Run + 15-min `bq load` violates the <5s latency SLA (A), while 24/7 Dataflow (B) and Dataproc (D) clusters add unnecessary compute and ops cost.",
     "certTracks": [
       "gcp-pde"
     ],
@@ -49,25 +49,25 @@
     "options": [
       {
         "id": "A",
-        "text": "PostgreSQL retained all WAL segments required by Datastream's abandoned logical replication slot; set `max_slot_wal_keep_size` and drop unused replication slots"
+        "text": "Datastream staged Bronze Avro files directly onto the PostgreSQL primary OS volume before uploading to GCS"
       },
       {
         "id": "B",
-        "text": "Datastream wrote Bronze Avro files directly onto the PostgreSQL OS disk"
+        "text": "BigQuery Storage Write API held an exclusive physical WAL file lock on the source PostgreSQL instance during the pause"
       },
       {
         "id": "C",
-        "text": "BigQuery Storage Write API locked the PostgreSQL WAL"
+        "text": "Enabling Cloud Pub/Sub ordering keys on the CDC stream prevented PostgreSQL autovacuum from truncating tables"
       },
       {
         "id": "D",
-        "text": "Enable Cloud Pub/Sub ordering keys on the PostgreSQL instance"
+        "text": "Inactive replication slot retained WAL until disk filled; set `max_slot_wal_keep_size` and drop unused slots"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "D"
     ],
-    "explanation": "PostgreSQL logical replication slots prevent WAL recycling until the consumer advances its confirmed LSN. Pausing Datastream indefinitely without dropping the slot or setting `max_slot_wal_keep_size` fills `pg_wal` and crashes the primary.",
+    "explanation": "PostgreSQL logical replication slots block WAL recycling until the consumer advances its confirmed LSN; pausing Datastream indefinitely without dropping the slot or capping `max_slot_wal_keep_size` fills `pg_wal` and crashes the primary (D). Datastream writes to GCS/BQ, not the OLTP disk (A), BigQuery Write API never touches Postgres WAL directly (B), and Pub/Sub ordering keys are unrelated (C).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -89,25 +89,25 @@
     "options": [
       {
         "id": "A",
-        "text": "~14 days; use Storage Transfer Service over the 100 Mbps link"
+        "text": "~139 days (far past the 30-day deadline); order a Google Transfer Appliance for offline physical transfer"
       },
       {
         "id": "B",
-        "text": "~139 days (far exceeding 30 days); order a Google Transfer Appliance (offline physical transfer)"
+        "text": "~14 days; run Storage Transfer Service over the 100 Mbps WAN link with parallel multipart uploads enabled"
       },
       {
         "id": "C",
-        "text": "~2 days; stream the 150 TB through Cloud Pub/Sub messages"
+        "text": "~2 days; publish the 150 TB archives as chunked 10 MB messages through Cloud Pub/Sub into Dataflow"
       },
       {
         "id": "D",
-        "text": "~5 days; use Datastream backfill"
+        "text": "~5 days; configure a Datastream backfill pipeline reading raw Parquet bytes directly from local NAS storage"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "A"
     ],
-    "explanation": "150 TB = 1.2 × 10^15 bits. At 100 Mbps (10^8 bps), theoretical minimum time = 1.2 × 10^7 s ≈ 138.9 days (>4.5 months, ignoring protocol overhead). Physical Transfer Appliance completes migration in ~1–2 weeks.",
+    "explanation": "150 TB = 1.2 × 10^15 bits; at 100 Mbps (10^8 bps), minimum theoretical time is 1.2 × 10^7 s ≈ 138.9 days, blowing past 30 days—requiring physical Transfer Appliance (A). 14 days assumes ~1 Gbps (B), Pub/Sub cannot cheaply/fastly move 150 TB over a 100 Mbps link (C), and Datastream is a relational DB CDC service, not a file migrator (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -128,25 +128,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Subsequent events for that `account_id` are blocked waiting behind the failing message; attach a Dead-Letter Topic with `max_delivery_attempts` (e.g., 5) + exponential retry backoff"
+        "text": "Subsequent events for that `account_id` wait behind it; attach a Dead-Letter Topic + `max_delivery_attempts`"
       },
       {
         "id": "B",
-        "text": "Pub/Sub automatically skips the broken message after 10 seconds without a Dead-Letter Topic"
+        "text": "Pub/Sub automatically skips the poison pill after 10 seconds and advances that `account_id` to newer messages"
       },
       {
         "id": "C",
-        "text": "All accounts globally freeze until the single message succeeds"
+        "text": "All accounts across the entire Pub/Sub topic globally freeze until the single malformed payload receives an ACK"
       },
       {
         "id": "D",
-        "text": "Switch to Push subscriptions with `ackDeadline=0`"
+        "text": "Switch the subscription from Pull to Push with `ackDeadline=0` so failed webhooks drop immediately"
       }
     ],
     "correctOptionIds": [
       "A"
     ],
-    "explanation": "Pub/Sub preserves per-ordering_key FIFO delivery, so an unacknowledged message blocks newer messages with the same ordering_key (other keys continue unaffected). Configuring a Dead-Letter Topic with bounded `max_delivery_attempts` routes poison pills out and unblocks the key.",
+    "explanation": "Ordered Pub/Sub subscriptions serialize delivery per `ordering_key`, so an unacknowledged payload stalls newer messages for that `account_id` (other keys proceed unaffected); pairing a Dead-Letter Topic with `max_delivery_attempts` quarantines poison pills (A). Pub/Sub never auto-skips NACKed ordered messages (B), unaffected keys do not freeze (C), and `ackDeadline=0` is invalid/drops reliability (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -167,26 +167,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Upload the 25 MB DICOM payload directly to Cloud Storage (GCS) because Pub/Sub has a hard 10 MB per-message limit"
+        "text": "Split each 25 MB DICOM file into 25 Pub/Sub messages and reassemble the binary payload inside a BigQuery SQL view"
       },
       {
         "id": "B",
-        "text": "Split the 25 MB file into 25 Pub/Sub messages and reassemble in BigQuery"
+        "text": "Upload the 25 MB payload to Cloud Storage (GCS) because Pub/Sub enforces a hard 10 MB per-message limit"
       },
       {
         "id": "C",
-        "text": "Publish a lightweight event (or GCS `OBJECT_FINALIZE` notification) containing the `gs://` URI and metadata to Pub/Sub"
+        "text": "Raise the Pub/Sub topic `max_message_size` quota flag to 50 MB via `gcloud pubsub topics update`"
       },
       {
         "id": "D",
-        "text": "Increase Pub/Sub `max_message_size` flag to 50 MB"
+        "text": "Publish a lightweight event (or GCS `OBJECT_FINALIZE` notification) carrying the `gs://` URI to Pub/Sub"
       }
     ],
     "correctOptionIds": [
-      "A",
-      "C"
+      "B",
+      "D"
     ],
-    "explanation": "Pub/Sub enforces a 10 MB max message payload (cannot be raised to 50 MB). The Claim Check pattern writes the large binary to GCS (A) and sends only the `gs://` pointer/notification via Pub/Sub (C).",
+    "explanation": "Pub/Sub caps messages at 10 MB (non-negotiable, making C impossible); the Claim Check pattern uploads the 25 MB binary to GCS (B) and sends only the lightweight `gs://` pointer/notification over Pub/Sub (D). Chunking binaries into BigQuery SQL views is brittle and expensive (A).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -207,25 +207,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Partition by `tenant_id` (integer range) and cluster by `event_timestamp`"
+        "text": "Daily time-unit partitioning on `event_timestamp` paired with `CLUSTER BY tenant_id, event_type`"
       },
       {
         "id": "B",
-        "text": "Daily time-unit partitioning on `event_timestamp` + clustering by `tenant_id, event_type`"
+        "text": "Hourly time-unit partitioning on `event_timestamp` across 5 years with no clustering columns"
       },
       {
         "id": "C",
-        "text": "Hourly partitioning on `event_timestamp` with no clustering"
+        "text": "Integer-range partitioning by `tenant_id` (10,000 buckets) paired with `CLUSTER BY event_timestamp`"
       },
       {
         "id": "D",
-        "text": "Sharded tables per `tenant_id`"
+        "text": "10,000 separate sharded tables (`events_tenant_0001` ... `events_tenant_10000`) queried via `_TABLE_SUFFIX`"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "A"
     ],
-    "explanation": "BigQuery limits tables to 10,000 partitions (daily keeps 27+ years; hourly hits the 10,000-partition limit in ~416 days). Clustering by `tenant_id, event_type` sorts Capacitor blocks within each daily partition for block pruning without metadata explosion.",
+    "explanation": "BigQuery enforces a 10,000-partition table limit: daily partitioning spans 27+ years (~1,825 partitions) while `CLUSTER BY tenant_id, event_type` sorts Capacitor blocks within each day for block pruning (A). Integer-range partitioning by `tenant_id` hits the 10,000 cap immediately (C), hourly exceeds 10,000 partitions in ~416 days (B), and 10k sharded tables cripple query planning (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -247,25 +247,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Switch the dataset's `storage_billing_model` to `PHYSICAL` (Compressed Storage Billing under BigQuery Enterprise Edition)"
+        "text": "Export all 120 TB of append-only JSON logs into Cloud SQL PostgreSQL tables with gzip toast compression"
       },
       {
         "id": "B",
-        "text": "Export all 120 TB to Cloud SQL"
+        "text": "Add `LIMIT 10` to every scheduled query so BigQuery Capacitor readers stop after scanning the first block"
       },
       {
         "id": "C",
-        "text": "Add `LIMIT 10` to all scheduled queries"
+        "text": "Convert every scalar `STRING` column into `ARRAY<STRING>` to shrink Capacitor dictionary encoding headers across partitions"
       },
       {
         "id": "D",
-        "text": "Convert every `STRING` column into `ARRAY<STRING>`"
+        "text": "Switch dataset `storage_billing_model` to `PHYSICAL` (Compressed Storage Billing)"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "D"
     ],
-    "explanation": "At 6:1 compression (20 TB physical vs 120 TB logical) with minimal mutations (low Time-Travel churn), Physical storage billing ($0.04/GB physical ≈ $800/mo vs $0.02/GB logical = $2,400/mo) reduces storage spend by ~67%.",
+    "explanation": "With 6:1 compression (20 TB physical vs 120 TB logical) and few updates/deletes (low Time-Travel churn), Physical storage billing ($0.04/GB physical ≈ $800/mo vs $0.02/GB logical = $2,400/mo) saves ~67% with zero SQL changes (D). Cloud SQL maxes out ~64 TB and lacks OLAP performance (A), `LIMIT` doesn’t prune On-Demand scans (B), and `ARRAY<STRING>` adds overhead (C).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -286,25 +286,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Enable BigQuery BI Engine memory reservation on the project/location + Materialized Views for heavy pre-aggregations"
+        "text": "Enable BigQuery BI Engine memory reservation + Materialized Views for heavy aggregates"
       },
       {
         "id": "B",
-        "text": "Switch the table to an external CSV table on Cloud Storage"
+        "text": "Convert the 2 TB Gold table into a BigLake external CSV table on Cloud Storage to bypass Capacitor columnar decoding"
       },
       {
         "id": "C",
-        "text": "Set `require_partition_filter = FALSE`"
+        "text": "Set `require_partition_filter = FALSE` on the Gold table so Looker Studio skips partition metadata checks"
       },
       {
         "id": "D",
-        "text": "Use `bq extract` to export results before each chart render"
+        "text": "Trigger `bq extract` to export filtered CSVs before each Looker Studio dashboard load for local caching"
       }
     ],
     "correctOptionIds": [
       "A"
     ],
-    "explanation": "BigQuery BI Engine provides an in-memory vectorized analysis layer integrated directly with BigQuery SQL and Looker Studio for sub-second latency; Materialized Views with Smart Tuning further reduce slot work.",
+    "explanation": "BigQuery BI Engine adds an in-memory vectorized cache directly integrated with BigQuery SQL and Looker Studio for <1s responses without data movement, and Materialized Views with Smart Tuning further cut slot work (A). External CSVs slow queries (B), disabling partition filters hurts pruning (C), and `bq extract` adds multi-second latency (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -325,25 +325,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Severe Data Skew in the Join/Aggregate stage (likely many NULLs or a single whale key); filter out NULL join keys prior to joining or pre-aggregate/salt the skewed key"
+        "text": "Colossus distributed storage ran out of physical block capacity inside that GCP region during Stage 2"
       },
       {
         "id": "B",
-        "text": "BigQuery ran out of Colossus disk space"
+        "text": "Capacitor failed to dictionary-encode integer keys during the initial leaf scan of the 500M-row `orders` table"
       },
       {
         "id": "C",
-        "text": "Capacitor failed to compress integer columns"
+        "text": "Data Skew in Join/Aggregate (NULLs or whale key); filter NULLs early or salt skewed keys"
       },
       {
         "id": "D",
-        "text": "Add `ORDER BY` inside every CTE before the join"
+        "text": "Missing `ORDER BY` clauses inside upstream CTEs prevented Dremel mixers from executing a parallel hash join"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "C"
     ],
-    "explanation": "When Max Slot Time is orders of magnitude larger than Avg Slot Time, one worker/slot received nearly all rows for a single hash key (commonly `NULL` or a mega-tenant). Filtering NULLs before the join or salting eliminates the straggler.",
+    "explanation": "`Max Slot Time >> Avg Slot Time` with shuffle spill is the classic signature of Data Skew where one hash key (`NULL` or a mega-tenant) routes massive volume to one slot; filtering NULLs before joining or salting resolves it (C). Colossus scales elastically (A), Capacitor operates on leaf storage not Stage 2 skew (B), and `ORDER BY` in CTEs adds unnecessary sort cost (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -364,26 +364,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Use the BigQuery Storage Read API (gRPC parallel Arrow/Avro streams) instead of legacy REST `tabledata.list` or manual GCS CSV exports"
+        "text": "Use the BigQuery Storage Read API (parallel gRPC Arrow/Avro streams) instead of REST `tabledata.list` or CSV exports"
       },
       {
         "id": "B",
-        "text": "Run `SELECT * ... LIMIT 100` to reduce scanned bytes on On-Demand tables"
+        "text": "Add `SELECT * ... LIMIT 100` to every Spark extraction query to cut On-Demand scanned bytes proportionally"
       },
       {
         "id": "C",
-        "text": "Project only required columns and push partition predicates (`WHERE dt >= ...`) directly into the Storage Read API / SQL query"
+        "text": "Project only required columns and push partition filters (`WHERE dt >= ...`) into the Storage Read API / SQL"
       },
       {
         "id": "D",
-        "text": "Wrap partition columns in `DATE_TRUNC` or `FORMAT_DATE` inside the `WHERE` clause"
+        "text": "Wrap the partition column in `FORMAT_DATE(\"%Y-%m-%d\", dt)` inside `WHERE` for canonical string matching"
       }
     ],
     "correctOptionIds": [
       "A",
       "C"
     ],
-    "explanation": "Storage Read API streams columnar Arrow/Avro blocks in parallel with column projection and row-filter pushdown directly from Capacitor (A, C). `LIMIT` does not reduce On-Demand scan cost on full tables (B), and wrapping partition columns breaks static pruning (D).",
+    "explanation": "Storage Read API streams columnar Arrow/Avro blocks in parallel directly from Capacitor (A), while column projection and SARGable partition predicates minimize bytes read (C). `LIMIT` does not cut On-Demand column scan charges on full tables (B), and wrapping partition columns disables static pruning (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -404,25 +404,25 @@
     "options": [
       {
         "id": "A",
-        "text": "FixedWindows(300) + AfterWatermark(early=AfterProcessingTime(30), late=AfterProcessingTime(60)) + allowed_lateness=3600 + ACCUMULATING mode into an idempotent upsert sink"
+        "text": "`GlobalWindows()` with the default watermark trigger and `allowed_lateness=0` for minimal worker memory overhead"
       },
       {
         "id": "B",
-        "text": "GlobalWindows() with default trigger and allowed_lateness=0"
+        "text": "`SlidingWindows(300, 60)` keyed by Processing Time timestamps so subway delays never stall window emission"
       },
       {
         "id": "C",
-        "text": "SlidingWindows(300, 60) using Processing Time timestamps"
+        "text": "`FixedWindows(300)` + `DISCARDING` accumulation mode issuing raw unkeyed overwrites to the BigQuery target row"
       },
       {
         "id": "D",
-        "text": "FixedWindows(300) with DISCARDING mode overwriting the target row"
+        "text": "`FixedWindows(300)` + `AfterWatermark(early=30s, late=60s)` + `allowed_lateness=3600` + `ACCUMULATING`"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "D"
     ],
-    "explanation": "FixedWindows(300) defines 5-min event-time buckets; early firings give 30s speculative updates; allowed_lateness=3600 keeps window state for 1 hour to emit late corrections; ACCUMULATING emits full totals suitable for idempotent upserts.",
+    "explanation": "`FixedWindows(300)` groups 5-min event-time buckets; early/late firings deliver 30s previews and 1h late corrections (`allowed_lateness=3600`), while `ACCUMULATING` emits complete running totals for idempotent upserts (D). `GlobalWindows` (A) and Processing-Time `SlidingWindows` (B) drop event-time semantics, and `DISCARDING` + overwrite loses prior partial sums (C).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -444,25 +444,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Replace `GroupByKey()` + manual sum with `Combine.perKey(sum).with_hot_key_fanout(16)` and enable Dataflow Streaming Engine"
+        "text": "Disable Dataflow Streaming Engine and attach larger local SSD Persistent Disks to each worker VM"
       },
       {
         "id": "B",
-        "text": "Switch from Streaming Engine to local worker persistent disks"
+        "text": "Replace `GroupByKey()` + sum with `Combine.perKey(sum).with_hot_key_fanout(16)` and enable Streaming Engine"
       },
       {
         "id": "C",
-        "text": "Remove `WindowInto` and keep everything in RAM"
+        "text": "Remove `WindowInto` and accumulate unbounded click lists per `campaign_id` inside worker heap dictionaries"
       },
       {
         "id": "D",
-        "text": "Use `beam.Reshuffle()` after `GroupByKey()`"
+        "text": "Insert `beam.Reshuffle()` directly *after* `GroupByKey()` so downstream `ParDo(SumList)` runs across more workers"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "B"
     ],
-    "explanation": "`GroupByKey()` ships every raw element of the hot campaign to 1 worker before summing. `Combine.perKey` performs partial combining on each worker pre-shuffle, and `.with_hot_key_fanout(16)` splits the hot key across 16 intermediate keys; Streaming Engine offloads state off worker VMs.",
+    "explanation": "`Combine.perKey` lifts partial sums before shuffle and `.with_hot_key_fanout(16)` splits hot keys across 16 intermediate keys, while Streaming Engine offloads window state off worker VMs (B). Local PDs slow autoscaling (A), removing windows OOMs state (C), and `Reshuffle` *after* `GroupByKey` happens too late—one worker already received 85% of raw items (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -483,25 +483,25 @@
     "options": [
       {
         "id": "A",
-        "text": "The job fails immediately after 4 retries and terminates cleanly"
+        "text": "Dataflow Streaming retries the bundle forever, stalling watermarks; emit failures via `TaggedOutput`"
       },
       {
         "id": "B",
-        "text": "Dataflow Streaming retries the failing bundle indefinitely, stalling the watermark and creating unbounded Pub/Sub backlog; use `TaggedOutput` to route poison pills to a DLQ"
+        "text": "Apache Beam automatically routes unhandled `DoFn` exceptions into a default BigQuery system dead-letter audit table"
       },
       {
         "id": "C",
-        "text": "Beam automatically sends the failed record to BigQuery error logs"
+        "text": "The Dataflow Streaming job fails cleanly after 4 bundle retries and terminates with a non-zero exit status"
       },
       {
         "id": "D",
-        "text": "The worker skips the record silently without retrying"
+        "text": "The worker logs a warning and silently skips the malformed JSON record so the Pub/Sub watermark advances"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "A"
     ],
-    "explanation": "Unlike Batch (which fails after 4 attempts), Dataflow Streaming retries failed bundles forever to prevent data loss—freezing progress on that bundle. Catch parsing errors and emit them via `pvalue.TaggedOutput` to a Dead-Letter sink.",
+    "explanation": "Unlike Batch (which fails after 4 attempts), Dataflow Streaming retries failed bundles indefinitely to guarantee zero silent loss, freezing watermarks and building backlog; wrap parsing and route failures via `pvalue.TaggedOutput` (A). C describes Batch behavior, and B and D are false.",
     "certTracks": [
       "gcp-pde"
     ],
@@ -522,25 +522,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Beam Step Fusion fused Step 1 and Step 2 onto the 5 workers that read the 5 files; insert `beam.Reshuffle()` between Step 1 and Step 2 to fan out across all workers"
+        "text": "Beam Step Fusion pinned both steps to 5 workers; insert `beam.Reshuffle()` to fan out to 50"
       },
       {
         "id": "B",
-        "text": "Pub/Sub ordering keys throttled GCS reads"
+        "text": "Cloud Pub/Sub ordering keys throttled parallel GCS manifest reads down to 5 active worker threads"
       },
       {
         "id": "C",
-        "text": "Increase disk size from 100 GB to 2 TB"
+        "text": "Increase worker persistent disk size from 100 GB to 2 TB so the Dataflow autoscaler unlocks all 50 GCE worker VMs"
       },
       {
         "id": "D",
-        "text": "Replace `ParDo` with `GroupByKey()` without keys"
+        "text": "Replace the `ParDo` in Step 2 with a keyless `GroupByKey()` so Beam disables single-worker thread execution"
       }
     ],
     "correctOptionIds": [
       "A"
     ],
-    "explanation": "Step Fusion pipelines adjacent ParDos in the same worker thread to avoid serialization overhead. When a low-fanout read step expands 1 -> 2M records, inserting `Reshuffle()` breaks fusion and distributes the 10M items evenly across 50 workers.",
+    "explanation": "Step Fusion runs adjacent `ParDo` steps in one worker thread to avoid serialization; after a 1-to-2M fan-out from 5 manifest files, `beam.Reshuffle()` breaks fusion and distributes the 10M URLs across all 50 workers (A). B, C, and D misdiagnose Beam’s fusion model.",
     "certTracks": [
       "gcp-pde"
     ],
@@ -561,26 +561,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Package the pipeline as a Dataflow Flex Template (Docker image in Artifact Registry + template spec in GCS) for reproducible CI/CD launches"
+        "text": "Package as a Dataflow Flex Template (Docker image in Artifact Registry + GCS spec) for reproducible CI/CD launches"
       },
       {
         "id": "B",
-        "text": "Use `Drain` (not `Cancel`) when stopping the job so Dataflow closes inputs, advances watermarks to infinity, and flushes all in-flight windows to sinks"
+        "text": "Use `Cancel` during rolling schema upgrades so Streaming Engine preserves open window buffers automatically"
       },
       {
         "id": "C",
-        "text": "Use `Cancel` during schema upgrades so in-window state is preserved automatically"
+        "text": "Pass 10 GB lookup dictionaries inside `--save_main_session` pickle flags during Flex Template submission"
       },
       {
         "id": "D",
-        "text": "Pass 10 GB lookup tables via `--save_main_session` pickle"
+        "text": "Use `Drain` (not `Cancel`) on shutdown so Dataflow closes inputs, advances watermarks, and flushes open windows"
       }
     ],
     "correctOptionIds": [
       "A",
-      "B"
+      "D"
     ],
-    "explanation": "Flex Templates isolate dependencies cleanly in Docker for CI/CD (A). `Drain` gracefully closes sources and flushes open window state, whereas `Cancel` kills workers immediately dropping in-memory state (B vs C).",
+    "explanation": "Flex Templates containerize dependencies reproducibly for CI/CD (A), and `Drain` closes inputs, advances watermarks to infinity, and flushes in-flight window state to sinks (D). `Cancel` kills workers immediately dropping buffered state (B fails), and `--save_main_session` fails on 10 GB globals (C fails).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -601,25 +601,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Move storage from HDFS to Cloud Storage (`gs://`) via the GCS Connector, and run jobs on Dataproc Serverless (or Ephemeral Workflow Templates) so compute bills only during the 3-hour window"
+        "text": "Migrate HDFS to GCS (`gs://`) and run Dataproc Serverless (or Ephemeral Templates) for 3h billing"
       },
       {
         "id": "B",
-        "text": "Keep HDFS and scale the persistent GCE cluster to 60 nodes"
+        "text": "Keep HDFS storage and scale the persistent GCE cluster to 60 nodes so the nightly batch finishes within 1 hour"
       },
       {
         "id": "C",
-        "text": "Rewrite all 40 Spark jobs into Cloud Functions"
+        "text": "Rewrite all 40 PySpark ETL pipelines into stateless Cloud Functions triggered sequentially by Cloud Scheduler"
       },
       {
         "id": "D",
-        "text": "Move HDFS into Cloud Spanner"
+        "text": "Move the HDFS warehouse tables into Cloud Spanner so Spark jobs share global external ACID consistency"
       }
     ],
     "correctOptionIds": [
       "A"
     ],
-    "explanation": "Decoupling storage into GCS (`gs://`) makes Dataproc clusters stateless and ephemeral (or allows Dataproc Serverless), eliminating 21 hours/day of idle cluster billing and HDFS replication overhead.",
+    "explanation": "Separating storage into GCS (`gs://`) lets Dataproc clusters become stateless/ephemeral—or run via Dataproc Serverless—cutting 21 hours/day of idle cluster billing and >80% cost (A). Scaling a 24/7 cluster (B) wastes idle hours, Cloud Functions max out at 9–60 min/16–32 GB RAM (C), and Spanner is OLTP, not a Spark lakehouse store (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -640,25 +640,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Enable Enhanced Flexibility Mode (EFM) with `dataproc:efm.spark.shuffle=primary-worker` and ensure sufficient On-Demand primary workers"
+        "text": "Enable EFM (`dataproc:efm.spark.shuffle=primary-worker`) with sufficient On-Demand primary workers"
       },
       {
         "id": "B",
-        "text": "Set secondary workers to 100% Spot and 0 primary workers"
+        "text": "Disable `spark.dynamicAllocation.enabled` so Spark pins shuffle blocks permanently in executor JVM memory"
       },
       {
         "id": "C",
-        "text": "Disable Spark dynamic allocation"
+        "text": "Configure secondary workers at 100% Spot and 0 On-Demand primary workers to minimize hourly Compute Engine charges"
       },
       {
         "id": "D",
-        "text": "Write intermediate shuffle files to BigQuery"
+        "text": "Redirect Spark’s intermediate stage shuffle writes directly into temporary partitioned BigQuery tables"
       }
     ],
     "correctOptionIds": [
       "A"
     ],
-    "explanation": "EFM (`primary-worker` shuffle) keeps shuffle service storage and HDFS blocks strictly on On-Demand Primary Workers while Spot Secondary Workers provide cheap elastic CPU/RAM—eliminating stage recomputation when Spot VMs are reclaimed.",
+    "explanation": "EFM (`primary-worker` shuffle) isolates shuffle and HDFS state onto On-Demand Primary Workers while Spot Secondary Workers contribute elastic compute—preventing Spot preemptions from wiping completed shuffle stages (A). 0 primaries destroys cluster stability (C), disabling dynamic allocation doesn’t survive Spot preemption (B), and BigQuery isn’t a Spark shuffle tier (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -679,25 +679,25 @@
     "options": [
       {
         "id": "A",
-        "text": "All data in HDFS is permanently lost when the ephemeral cluster is deleted; write to `gs://<bucket>/silver/sales` via the GCS Connector"
+        "text": "Dataproc automatically snapshots and mirrors `hdfs:///` directories into Cloud Storage upon cluster teardown"
       },
       {
         "id": "B",
-        "text": "Dataproc automatically mirrors `hdfs:///` into Cloud Storage"
+        "text": "HDFS data blocks persist safely inside Dataproc Metastore’s managed Hive catalog after VMs shut down"
       },
       {
         "id": "C",
-        "text": "HDFS persists inside Dataproc Metastore"
+        "text": "All HDFS data is permanently lost when the ephemeral cluster deletes; write to `gs://<bucket>/silver/sales`"
       },
       {
         "id": "D",
-        "text": "Only Parquet headers are deleted"
+        "text": "Only Parquet metadata footers are deleted while raw column chunks remain mounted on regional GCE disks"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "C"
     ],
-    "explanation": "Ephemeral cluster disks and HDFS are destroyed on cluster deletion. Durable storage in GCP Dataproc always targets `gs://` Cloud Storage buckets.",
+    "explanation": "Ephemeral Dataproc VMs and their local HDFS disks are destroyed upon cluster deletion; durable Spark tables on GCP must target Cloud Storage (`gs://`) via the GCS Connector (C). Dataproc does not auto-sync HDFS to GCS (A), Metastore stores only schemas/locations (B), and local disks do not survive deletion (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -718,25 +718,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Enable Dataproc Component Gateway (`--enable-component-gateway`) gated by IAM authentication"
+        "text": "Attach external IPs to all worker nodes and allow TCP port 8088 from `0.0.0.0/0` in the VPC firewall"
       },
       {
         "id": "B",
-        "text": "Assign external IPs to all workers and open port 8088 to `0.0.0.0/0`"
+        "text": "Disable default VPC firewall deny-ingress rules across the data subnet for internal Spark History traffic"
       },
       {
         "id": "C",
-        "text": "Disable VPC firewall rules"
+        "text": "Distribute a shared root SSH private key across analysts for multi-hop `ssh -L` tunneling onto the master node"
       },
       {
         "id": "D",
-        "text": "Share root SSH keys across analysts"
+        "text": "Enable Dataproc Component Gateway (`--enable-component-gateway`) gated by IAM authentication"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "D"
     ],
-    "explanation": "Component Gateway provides an IAM-authenticated HTTPS reverse proxy to YARN, Spark History, and Jupyter UIs without exposing cluster VMs or port 8088 to the public internet.",
+    "explanation": "Component Gateway exposes YARN, Spark History, and Jupyter UIs over an IAM-authenticated HTTPS reverse proxy without public worker IPs or open firewall ports (D). Opening port 8088 (A), disabling firewalls (B), and sharing root SSH keys (C) create severe security exposure.",
     "certTracks": [
       "gcp-pde"
     ],
@@ -757,26 +757,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Enable Spark Adaptive Query Execution (`spark.sql.adaptive.enabled=true` & `coalescePartitions.enabled=true`) or `coalesce(N)` to target 128–512 MB files"
+        "text": "Use `repartition(1)` on the 4 TB DataFrame right before `.write.parquet()` to guarantee 1 clean output file"
       },
       {
         "id": "B",
-        "text": "Use `repartition(1)` on a 4 TB DataFrame"
+        "text": "Enable Spark AQE (`adaptive.enabled=true` & `coalescePartitions.enabled=true`) or `coalesce(N)` for 128–512 MB files"
       },
       {
         "id": "C",
-        "text": "Ensure the GCS PathOutputCommitter / v2 FileOutputCommitter is active instead of slow directory-rename emulation on immutable GCS objects"
+        "text": "Switch the output format from columnar Parquet to uncompressed CSV to eliminate footer commit overhead"
       },
       {
         "id": "D",
-        "text": "Switch output format from Parquet to uncompressed CSV"
+        "text": "Use modern GCS PathOutputCommitter / FileOutputCommitter v2 instead of O(N) object copy+delete rename emulation"
       }
     ],
     "correctOptionIds": [
-      "A",
-      "C"
+      "B",
+      "D"
     ],
-    "explanation": "AQE coalescing / explicit sizing avoids 10,000 tiny files (A), and modern GCS output committers avoid O(N) object copy+delete renames on GCS (C). `repartition(1)` bottlenecks 4 TB onto 1 core (B).",
+    "explanation": "AQE coalescing / `coalesce(N)` avoids 10,000 tiny 150 KB files (B), and GCS PathOutputCommitter / v2 committer prevents slow copy+delete directory renames on immutable GCS objects (D). `repartition(1)` funnels 4 TB into 1 core (A), and CSV worsens storage/query cost (C).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -797,25 +797,25 @@
     "options": [
       {
         "id": "A",
-        "text": "BigQuery Dataform (SQLX workflows with `ref()`, `incremental`, and `assertions`)"
+        "text": "Migrate SQL scripts to a persistent Cloud Dataproc cluster running Apache Hive with HDFS staging directories"
       },
       {
         "id": "B",
-        "text": "Cloud Dataproc persistent cluster running Hive"
+        "text": "BigQuery Dataform (SQLX `ref()`, `incremental`, assertions, Git CI/CD) at $0 orchestration fee"
       },
       {
         "id": "C",
-        "text": "Cloud Spanner cron jobs"
+        "text": "Schedule 35 independent Cloud Spanner cron workers invoking BigQuery REST endpoints sequentially"
       },
       {
         "id": "D",
-        "text": "Pub/Sub dead-letter topics"
+        "text": "Chain the 35 SQL queries across Cloud Pub/Sub Dead-Letter Topics triggered by GCS object notifications"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "B"
     ],
-    "explanation": "Dataform is built natively into BigQuery at zero orchestration surcharge (you only pay BigQuery slot/query usage), offering SQLX DAG dependencies via `ref()`, incremental partition-pruned merges, assertions, and Git integration.",
+    "explanation": "Dataform is serverless inside BigQuery with zero orchestration surcharge (paying only BigQuery slots/bytes), delivering Git CI/CD, SQLX `ref()` DAGs, partition-pruned `incremental` merges, and `assertions` (B). Dataproc Hive (A), Spanner crons (C), and Pub/Sub DLQs (D) add cost or misapply services.",
     "certTracks": [
       "gcp-pde"
     ],
@@ -836,25 +836,25 @@
     "options": [
       {
         "id": "A",
-        "text": "The target side of `MERGE` lacks a static/dynamic partition filter; configure `bigquery: { partitionBy: 'DATE(event_ts)', updatePartitionFilter: 'event_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 3 DAY)' }`"
+        "text": "Switch Dataform config from `type: \"incremental\"` to `type: \"table\"` so BigQuery skips `MERGE` overhead"
       },
       {
         "id": "B",
-        "text": "Change `type: 'incremental'` to `type: 'table'`"
+        "text": "Remove `uniqueKey` from the SQLX block so Dataform drops and recreates the 25 TB table on every scheduled invocation"
       },
       {
         "id": "C",
-        "text": "Remove `uniqueKey` so Dataform drops and recreates the 25 TB table"
+        "text": "Target side of `MERGE` lacks pruning; configure `updatePartitionFilter` inside `bigquery: {}`"
       },
       {
         "id": "D",
-        "text": "Add `ORDER BY event_ts` at the end of the SQLX file"
+        "text": "Append `ORDER BY event_ts` at the end of the SQLX `SELECT` query so Capacitor stops scanning old partitions"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "C"
     ],
-    "explanation": "In a `MERGE target USING source ON target.id = source.id`, filtering only `source` still scans all partitions of `target` unless `target` is also pruned via `updatePartitionFilter` in Dataform.",
+    "explanation": "Filtering only `${when(incremental())}` prunes the *source* query, while `MERGE` still scans all 25 TB of the *target* unless `updatePartitionFilter` constrains the target partition range (C). `type: \"table\"` (A) and dropping `uniqueKey` (B) rebuild 25 TB every run, and `ORDER BY` doesn’t prune `MERGE` targets (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -875,25 +875,25 @@
     "options": [
       {
         "id": "A",
-        "text": "The Airflow Scheduler parses all DAG files every ~30 seconds; move GCS I/O and heavy processing inside `@task` / operators or offload to Dataproc/BigQuery"
+        "text": "Cloud Composer strictly supports declarative YAML workflows rather than Python-defined DAG modules"
       },
       {
         "id": "B",
-        "text": "Composer only supports YAML files, not Python"
+        "text": "Airflow prohibits importing `pandas` or `pyarrow` inside any `.py` file under the `/dags` GCS bucket"
       },
       {
         "id": "C",
-        "text": "Airflow forbids importing `pandas` anywhere"
+        "text": "Raise the XCom payload size limit inside Composer’s Cloud SQL PostgreSQL instance to absorb `ref.parquet` caches"
       },
       {
         "id": "D",
-        "text": "Increase XCom size limit in PostgreSQL"
+        "text": "Scheduler parses DAGs every ~30s; move GCS I/O into `@task`/operators or offload to Dataproc/BQ"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "D"
     ],
-    "explanation": "Top-level code in Airflow DAG files executes continuously during Scheduler DAG parsing cycles. Heavy I/O or API calls at module scope starve the Scheduler; execute work inside task runtime functions or external GCP engines.",
+    "explanation": "Top-level module code runs on every Scheduler parse loop (~30s), so reading Parquet from GCS outside `@task` starves the Scheduler and triggers `DagBag import timeout` (D). Composer runs Python DAGs (A), allows `pandas` inside tasks (B), and XCom isn’t involved in top-level imports (C).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -914,25 +914,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Set `deferrable=True` on the sensor (offloading async polling to the Airflow Triggerer) or trigger DAGs reactively via Eventarc + Cloud Functions"
+        "text": "Replace `GCSObjectExistenceSensor` with `time.sleep(10800)` inside a `PythonOperator` to avoid GCS polling calls"
       },
       {
         "id": "B",
-        "text": "Put `time.sleep(10800)` inside a PythonOperator"
+        "text": "Set `deferrable=True` (async Triggerer) on sensors, or trigger DAGs via Eventarc + Cloud Functions"
       },
       {
         "id": "C",
-        "text": "Return the 500 MB file through XCom"
+        "text": "Return the 500 MB vendor file directly through XCom so downstream tasks avoid re-reading Cloud Storage"
       },
       {
         "id": "D",
-        "text": "Disable `catchup=False`"
+        "text": "Set `catchup=True` across all 30 DAGs so missed sensor intervals queue sequentially without Celery contention"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "B"
     ],
-    "explanation": "Deferrable operators yield the Celery worker slot immediately and suspend in the async Triggerer process (`asyncio`), or Eventarc removes polling altogether.",
+    "explanation": "Deferrable sensors suspend immediately and hand async polling to the Airflow Triggerer (`asyncio`), freeing Celery workers; Eventarc removes polling completely (B). `time.sleep` still pins workers (A), 500 MB XComs crash Postgres (C), and `catchup=True` creates more runs (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -953,26 +953,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Parameterize SQL/paths by Airflow logical interval (`{{ ds }}` / `{{ ds_nodash }}`) with `WRITE_TRUNCATE` on partition decorators (`table${{ ds_nodash }}`) instead of `datetime.now()`"
+        "text": "Pass multi-hundred-MB DataFrames between tasks as XCom JSON dictionaries to avoid GCS staging buckets"
       },
       {
         "id": "B",
-        "text": "Pass large datasets between tasks via XCom JSON dictionaries"
+        "text": "Parameterize SQL/paths with `{{ ds }}` / `{{ ds_nodash }}` + `WRITE_TRUNCATE` on `table${{ ds_nodash }}`"
       },
       {
         "id": "C",
-        "text": "Pass only lightweight GCS URIs or job IDs via XCom while storing payloads in GCS/BigQuery"
+        "text": "Pass only lightweight GCS URIs or job IDs via XCom while persisting large intermediate datasets in GCS/BQ"
       },
       {
         "id": "D",
-        "text": "Hardcode service account JSON keys inside the DAG string"
+        "text": "Embed static Service Account JSON private keys directly as string constants inside the DAG Python file"
       }
     ],
     "correctOptionIds": [
-      "A",
+      "B",
       "C"
     ],
-    "explanation": "Temporal idempotency via `{{ ds }}` + partition decorators makes backfills safe (A), and passing only GCS/BQ URIs via XCom prevents bloating Airflow's Cloud SQL metadata DB (C).",
+    "explanation": "Using `{{ ds }}` + BigQuery partition decorators makes reruns and backfills idempotent (B), and passing only GCS/BQ URIs via XCom protects Composer’s Cloud SQL metadata DB (C). Large XComs bloat Postgres (A), and hardcoded JSON keys violate security (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -993,25 +993,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Leading monotonic timestamp directs all live writes to the last tablet/node; change row key to `sensor_id#reverse_timestamp` (or `hash_prefix#sensor_id#reverse_ts`)"
+        "text": "Switch Bigtable cluster disks from SSD to HDD to spread write compaction across higher-capacity spindles"
       },
       {
         "id": "B",
-        "text": "Switch Bigtable from SSD to HDD storage"
+        "text": "Replace Cloud Bigtable with a single-primary Cloud SQL PostgreSQL instance using partitioned daily tables"
       },
       {
         "id": "C",
-        "text": "Replace Bigtable with Cloud SQL single primary"
+        "text": "Strip `sensor_id` completely and use raw `epoch_ns` timestamps so row keys sort chronologically across Bigtable tablets"
       },
       {
         "id": "D",
-        "text": "Remove the `sensor_id` suffix and use only `timestamp`"
+        "text": "Monotonic timestamp hot-spots the tail tablet; key by `sensor_id#reverse_ts` (or hashed prefix)"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "D"
     ],
-    "explanation": "Bigtable sorts lexicographically by row key. A leading timestamp sends every concurrent write to the tail tablet on 1 node. Putting high-cardinality `sensor_id` (or salted hash) first distributes writes across all 20 nodes, and `reverse_timestamp` places newest readings first for fast recent prefix scans.",
+    "explanation": "Bigtable orders lexicographically by row key, so a leading timestamp pushes all 180k WPS onto the last tablet/node; leading with high-cardinality `sensor_id` (or salted hash) + `reverse_ts` distributes writes evenly and keeps recent scans fast (D). HDD hurts latency/QPS (A), Cloud SQL cannot absorb 180k WPS (B), and bare timestamps worsen hotspotting (C).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -1032,25 +1032,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Cloud Bigtable"
+        "text": "Cloud Bigtable configured with multi-cluster replication and SSD storage nodes"
       },
       {
         "id": "B",
-        "text": "Cloud Spanner (backed by TrueTime + Paxos + Interleaved Tables)"
+        "text": "Cloud SQL for MySQL with regional HA failover and 10 asynchronous cross-region Read Replicas across continents"
       },
       {
         "id": "C",
-        "text": "Cloud SQL for MySQL"
+        "text": "Cloud Spanner (TrueTime + Multi-Paxos + Interleaved Tables)"
       },
       {
         "id": "D",
-        "text": "Firestore"
+        "text": "Cloud Firestore in Native mode with multi-region `nam5` document replication"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "C"
     ],
-    "explanation": "Cloud Spanner is GCP's only globally distributed relational SQL database combining horizontal scale (>100 TB), external consistency via TrueTime, and ACID multi-row transactions. Bigtable lacks SQL/joins/multi-row ACID, and Cloud SQL is vertically bounded on a single primary.",
+    "explanation": "Cloud Spanner is GCP’s globally distributed relational SQL database supporting horizontal scale >80 TB, TrueTime external ACID consistency, and multi-table joins (C). Bigtable lacks SQL/joins/multi-row ACID (A), Cloud SQL caps vertically on one primary with async lag (B), and Firestore is a NoSQL document store (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -1071,25 +1071,25 @@
     "options": [
       {
         "id": "A",
-        "text": "`Archive` enforces a 365-day minimum storage duration (early deletion fee on day 15 charges the remaining 350 days) plus high per-GB data retrieval fees on weekly reads"
+        "text": "`Archive` replicates objects across 10x more continents than `Standard`, inflating base replication bandwidth charges"
       },
       {
         "id": "B",
-        "text": "`Archive` stores 10x more replicas than `Standard`"
+        "text": "`Archive` imposes a 365-day minimum retention (early deletion fee at day 15) plus high per-GB retrieval fees"
       },
       {
         "id": "C",
-        "text": "`Archive` has slower 5-hour time-to-first-byte latency"
+        "text": "`Archive` requires a 5-hour manual Glacier-style restore job before weekly scripts can open any object"
       },
       {
         "id": "D",
-        "text": "`Standard` charges more per GB retrieved than `Archive`"
+        "text": "`Standard` storage charges higher per-GB data retrieval and Class A/B operation fees than `Archive` storage"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "B"
     ],
-    "explanation": "GCS Archive has the same ms-level time-to-first-byte as Standard, but imposes a 365-day minimum retention charge and high retrieval + Class A/B operation costs—making it far more expensive than Standard or Autoclass for frequently read or short-lived objects.",
+    "explanation": "GCS Archive provides instant ms first-byte access (not 5-hour restores, C) and 11-nines durability, but charges a 365-day minimum retention fee (350-day early deletion penalty!) plus steep per-GB retrieval and operation fees (B). A and D are false.",
     "certTracks": [
       "gcp-pde"
     ],
@@ -1110,25 +1110,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Cloud Bigtable Data Boost (serverless compute reading storage directly) or a dedicated App Profile routing batch traffic to an isolated replica cluster"
+        "text": "Execute `SELECT *` full-table scans directly through the existing production online App Profile during off-peak hours"
       },
       {
         "id": "B",
-        "text": "Run `SELECT *` directly on the single production app profile"
+        "text": "Cloud Bigtable Data Boost (serverless compute) or a separate App Profile routing batch reads to a dedicated replica"
       },
       {
         "id": "C",
-        "text": "Downgrade production nodes from SSD to HDD"
+        "text": "Downgrade the live Bigtable cluster from SSD nodes to HDD nodes to increase sequential batch throughput"
       },
       {
         "id": "D",
-        "text": "Delete rows after reading"
+        "text": "Configure Bigtable garbage collection policies to delete rows immediately after the Spark job reads them"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "B"
     ],
-    "explanation": "Bigtable Data Boost executes serverless batch/Spark/BigQuery reads without consuming CPU on provisioned Bigtable serving nodes; alternatively, routing a separate App Profile to a dedicated replica cluster isolates workloads.",
+    "explanation": "Bigtable Data Boost executes serverless Spark/BigQuery batch scans directly from storage without consuming serving node CPU, and a separate App Profile targeting an isolated replica also protects online <8 ms p99 (B). Shared profile scans (A), HDD downgrades (C), and GC deletion (D) break live SLAs or data.",
     "certTracks": [
       "gcp-pde"
     ],
@@ -1153,22 +1153,22 @@
       },
       {
         "id": "B",
-        "text": "Define `OrderItems` with `INTERLEAVE IN PARENT Orders ON DELETE CASCADE` so child rows physically co-locate with their parent split"
+        "text": "Place `CreatedAt TIMESTAMP` as the leading column of the `Orders` `PRIMARY KEY` for chronological inserts"
       },
       {
         "id": "C",
-        "text": "Make `CreatedAt TIMESTAMP` the first column of `PRIMARY KEY`"
+        "text": "Define `OrderItems` with `INTERLEAVE IN PARENT Orders ON DELETE CASCADE` so child rows co-locate physically"
       },
       {
         "id": "D",
-        "text": "Disable `allow_commit_timestamp`"
+        "text": "Disable `allow_commit_timestamp` on all tables so TrueTime skips Paxos consensus ordering on writes"
       }
     ],
     "correctOptionIds": [
       "A",
-      "B"
+      "C"
     ],
-    "explanation": "Bit-reversed sequences / UUIDv4 prevent monotonic write hotspotting on the last Spanner split (A), while `INTERLEAVE IN PARENT` co-locates parent and child rows physically for ultra-fast local joins (B).",
+    "explanation": "Bit-reversed sequences / UUIDv4 spread inserts evenly across Spanner splits (A), and `INTERLEAVE IN PARENT` co-locates `OrderItems` next to `Orders` for single-hop local joins (C). Leading `CreatedAt` causes tail-split hotspotting (B), and `allow_commit_timestamp` does not disable Paxos (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -1189,25 +1189,25 @@
     "options": [
       {
         "id": "A",
-        "text": "VPC Service Controls (VPC-SC) creating a Service Perimeter around `prod-data-proj`"
+        "text": "VPC Firewall egress deny rules applied to Compute Engine subnets inside `prod-data-proj`"
       },
       {
         "id": "B",
-        "text": "VPC Firewall egress rules on Compute Engine subnets"
+        "text": "Switching dataset encryption from Customer-Managed Keys (CMEK) to Google-Managed Keys (GMEK)"
       },
       {
         "id": "C",
-        "text": "Switching from CMEK to GMEK"
+        "text": "Granting `roles/bigquery.dataViewer` on the dataset instead of `roles/editor` at the GCP project hierarchy level"
       },
       {
         "id": "D",
-        "text": "Granting `roles/bigquery.dataViewer` instead of `roles/editor`"
+        "text": "VPC Service Controls (VPC-SC) enclosing `prod-data-proj` APIs in a Service Perimeter"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "D"
     ],
-    "explanation": "VPC Firewall rules only govern VM network packets, and IAM `dataViewer` still allows authorized reads/copies unless restricted by network perimeter. VPC Service Controls wraps managed APIs (BigQuery, GCS) in a Service Perimeter that blocks cross-project data exfiltration from outside trusted IPs/identities.",
+    "explanation": "VPC Service Controls wraps managed GCP APIs (BigQuery, GCS) in a Service Perimeter that blocks cross-project exfiltration (`bq extract`, `gsutil cp`) even when an attacker holds valid IAM credentials (D). VPC Firewalls only filter VM packets (A), GMEK doesn’t stop authorized reads (B), and `dataViewer` still allows reading/copying out without VPC-SC (C).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -1228,25 +1228,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Character Masking (`*****`)"
+        "text": "Cloud DLP Character Masking replacing local-part characters with asterisks (`*****@domain`)"
       },
       {
         "id": "B",
-        "text": "Unsalted `MD5(email)` in SQL"
+        "text": "Unsalted `MD5(LOWER(TRIM(email)))` computed directly inside a BigQuery SQL view"
       },
       {
         "id": "C",
-        "text": "Cloud DLP Cryptographic Hashing (HMAC-SHA256 with a Cloud KMS wrapped secret key) or Format-Preserving Encryption (FPE)"
+        "text": "Cloud DLP Crypto-Hash (HMAC-SHA256 with KMS key) or Format-Preserving Encryption (FPE)"
       },
       {
         "id": "D",
-        "text": "Random UUID generation per row"
+        "text": "Generating a fresh random `GENERATE_UUID()` token per row during Dataflow ingestion"
       }
     ],
     "correctOptionIds": [
       "C"
     ],
-    "explanation": "Character masking and random UUIDs break cross-table joins; unsalted MD5 is trivially cracked via rainbow tables. Cloud DLP Crypto-Hash (HMAC with KMS-protected key) or FPE produces deterministic, joinable tokens resistant to dictionary/rainbow attacks.",
+    "explanation": "Cloud DLP Crypto-Hash (HMAC with KMS-wrapped secret key) and FPE generate deterministic pseudonymized tokens that preserve cross-table joinability while resisting rainbow-table attacks (C). Masking (A) and random UUIDs (D) break joins, while unsalted MD5 is trivially cracked via rainbow tables (B).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -1267,25 +1267,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Data Catalog Policy Tags combined with BigQuery Dynamic Data Masking rules"
+        "text": "Data Catalog Policy Tags alone on `ssn` and `salary` without attaching masking rules"
       },
       {
         "id": "B",
-        "text": "Policy Tags alone without masking rules"
+        "text": "Data Catalog Policy Tags paired with BigQuery Dynamic Data Masking rules"
       },
       {
         "id": "C",
-        "text": "Row-Level Access Policies"
+        "text": "BigQuery Row-Level Access Policies filtering `SESSION_USER()` on the `gold_customers` table"
       },
       {
         "id": "D",
-        "text": "CSEK (Customer-Supplied Encryption Keys) in BigQuery"
+        "text": "Customer-Supplied Encryption Keys (CSEK) configured per sensitive column inside BigQuery table options"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "B"
     ],
-    "explanation": "Policy Tags alone reject `SELECT *` with `Access Denied` for unauthorized users. Pairing Policy Tags with Dynamic Data Masking lets `SELECT *` succeed while returning masked/nullified values to non-privileged roles. (BigQuery also does not support CSEK.)",
+    "explanation": "Policy Tags alone cause `SELECT *` to fail with Access Denied for unauthorized analysts; adding Dynamic Data Masking returns `XXXX`/`NULL` for unauthorized roles while HR admins see cleartext (B). Row-level policies filter rows rather than masking columns (C), and BigQuery does not support CSEK (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -1306,25 +1306,25 @@
     "options": [
       {
         "id": "A",
-        "text": "GMEK (Google-Managed Encryption Keys)"
+        "text": "GMEK (Google-Managed Encryption Keys) enabled by default across BigQuery and Cloud Storage"
       },
       {
         "id": "B",
-        "text": "CMEK (Customer-Managed Encryption Keys) via Cloud KMS"
+        "text": "Strict TLS 1.3 transport encryption combined with HTTP/2 mTLS certificates on API gateways"
       },
       {
         "id": "C",
-        "text": "TLS 1.3 transport encryption only"
+        "text": "CMEK (Customer-Managed Encryption Keys) stored and controlled in Cloud KMS / Cloud HSM"
       },
       {
         "id": "D",
-        "text": "Uniform Bucket-Level Access"
+        "text": "Uniform Bucket-Level Access paired with organization-wide IAM Deny Policies on GCS buckets"
       }
     ],
     "correctOptionIds": [
-      "B"
+      "C"
     ],
-    "explanation": "CMEK stores the key encryption key in Cloud KMS under customer lifecycle/rotation control, enabling immediate cryptographic shredding via key destruction/disablement (GMEK is managed solely by Google).",
+    "explanation": "CMEK places key lifecycle, rotation, and immediate revocation/destruction under customer control in Cloud KMS—rendering data cryptographically unreadable in seconds (C). GMEK keys are controlled solely by Google (A), TLS only protects transit (B), and Uniform Access governs IAM, not encryption keys (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -1345,26 +1345,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Authenticate GitHub Actions via Workload Identity Federation (OIDC short-lived tokens) instead of exporting long-lived Service Account JSON keys"
+        "text": "Authenticate GitHub Actions via Workload Identity Federation (OIDC short-lived tokens) with zero JSON keys"
       },
       {
         "id": "B",
-        "text": "Grant `roles/editor` at the GCP Project level for simplicity"
+        "text": "Grant `roles/editor` at the GCP Project level to the CI/CD Service Account for simplified permissions"
       },
       {
         "id": "C",
-        "text": "Assign `roles/bigquery.jobUser` at project level and `roles/bigquery.dataViewer` / `dataEditor` scoped strictly per dataset"
+        "text": "Grant `roles/bigquery.jobUser` at project level and dataset-scoped `dataViewer`/`dataEditor` roles"
       },
       {
         "id": "D",
-        "text": "Enable Legacy GCS Object ACLs"
+        "text": "Enable legacy per-object GCS ACLs alongside `allAuthenticatedUsers` read grants on staging buckets"
       }
     ],
     "correctOptionIds": [
       "A",
       "C"
     ],
-    "explanation": "Workload Identity Federation removes downloadable JSON keys (A), and scoping `jobUser` vs dataset-level `dataViewer`/`dataEditor` enforces least privilege (C). `roles/editor` (B) is an antipattern.",
+    "explanation": "Workload Identity Federation exchanges OIDC tokens for short-lived credentials without static JSON keys (A), and separating project `jobUser` from dataset-level `dataViewer`/`dataEditor` enforces least privilege (C). `roles/editor` (B) and legacy ACLs/`allAuthenticatedUsers` (D) violate Zero-Trust.",
     "certTracks": [
       "gcp-pde"
     ],
@@ -1385,25 +1385,25 @@
     "options": [
       {
         "id": "A",
-        "text": "BigQuery ML `ARIMA_PLUS` (`CREATE MODEL ... OPTIONS(model_type='ARIMA_PLUS', holiday_region=...)`)"
+        "text": "Export 5,000 per-SKU CSV files to GCS and train custom PyTorch LSTMs on a Dataproc GPU cluster"
       },
       {
         "id": "B",
-        "text": "Export 5,000 CSVs and train custom LSTMs on Dataproc"
+        "text": "Call the pre-trained Cloud Vision API over plotted sales-history PNG charts to extrapolate 30-day forecasts"
       },
       {
         "id": "C",
-        "text": "Cloud Vision API"
+        "text": "BigQuery ML `KMEANS` clustering across historical SKU quantities to assign 30-day demand centroids"
       },
       {
         "id": "D",
-        "text": "BigQuery ML `KMEANS`"
+        "text": "BigQuery ML `ARIMA_PLUS` (`CREATE MODEL ... OPTIONS(model_type=\"ARIMA_PLUS\", holiday_region=...)`)"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "D"
     ],
-    "explanation": "BQML `ARIMA_PLUS` supports multi-time-series forecasting inside BigQuery SQL with automatic trend, seasonality, anomaly detection, and built-in holiday calendars—requiring zero data movement.",
+    "explanation": "BQML `ARIMA_PLUS` trains multi-SKU time-series models directly inside BigQuery SQL with automatic trend, seasonality, and built-in holiday calendars—zero data export or PyTorch code needed (D). Custom LSTMs on Dataproc add heavy engineering (A), Vision API is for images (B), and `KMEANS` is unsupervised clustering, not forecasting (C).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -1424,25 +1424,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Vertex AI Feature Store (point-in-time `AS OF` offline lookups + single shared feature definitions served <10ms online)"
+        "text": "Switch BQML `data_split_method` to `RANDOM` so historical rows shuffle uniformly across train and evaluation splits"
       },
       {
         "id": "B",
-        "text": "Switching BQML `data_split_method` to `RANDOM`"
+        "text": "Vertex AI Feature Store (`AS OF` offline lookups + shared features served <10ms online)"
       },
       {
         "id": "C",
-        "text": "Vertex AI Batch Prediction without feature timestamps"
+        "text": "Run Vertex AI Batch Prediction nightly without recording event-time feature timestamps in BigQuery"
       },
       {
         "id": "D",
-        "text": "Increasing Vertex Endpoint CPU count"
+        "text": "Scale up Vertex AI Online Endpoint machine types and attach extra vCPUs to lower inference tail latency"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "B"
     ],
-    "explanation": "Vertex AI Feature Store prevents temporal leakage via point-in-time (`AS OF`) joins during offline training generation and eliminates training-serving skew by serving the exact same curated feature values to the online store.",
+    "explanation": "Vertex AI Feature Store eliminates temporal leakage via point-in-time (`AS OF`) offline training joins and removes training-serving skew by serving the same governed feature definitions to the <10ms online store (B). `RANDOM` splits leak future time-series info (A), and Batch Prediction / more CPUs do not fix leakage or formula drift (C, D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -1463,25 +1463,25 @@
     "options": [
       {
         "id": "A",
-        "text": "Inside the `TRANSFORM(...)` clause of `CREATE MODEL`"
+        "text": "Place them inside the outer `SELECT` statement after `AS` while leaving `CREATE MODEL` options default"
       },
       {
         "id": "B",
-        "text": "In the outer `SELECT` statement after `AS` only"
+        "text": "Wrap them inside a scheduled Cloud Composer Python script running `scikit-learn` before BigQuery ingest"
       },
       {
         "id": "C",
-        "text": "Inside a separate Cloud Composer Python script"
+        "text": "Place them inside the `TRANSFORM(...)` clause of `CREATE MODEL` so BQML embeds training stats in the model"
       },
       {
         "id": "D",
-        "text": "Inside `OPTIONS(enable_global_explain=TRUE)`"
+        "text": "Enable `OPTIONS(enable_global_explain=TRUE)` so BigQuery ML stores feature scaling coefficients automatically"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "C"
     ],
-    "explanation": "BQML's `TRANSFORM(...)` clause serializes preprocessing statistics/vocabularies inside the saved model artifact so `ML.PREDICT` and `ML.EVALUATE` apply identical training parameters automatically.",
+    "explanation": "Placing preprocessing inside `TRANSFORM(...)` persists training means, standard deviations, and quantile buckets inside the BQML model artifact so `ML.PREDICT` applies them identically on raw inputs (C). Outer `SELECT` doesn’t save scalers into the model (A), external Composer re-introduces skew risk (B), and `enable_global_explain` computes feature importance only (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -1502,25 +1502,25 @@
     "options": [
       {
         "id": "A",
-        "text": "`ML.EXPLAIN_PREDICT(MODEL ..., ..., STRUCT(3 AS top_k_features))`"
+        "text": "`ML.CONFUSION_MATRIX(MODEL ...)` evaluated against the held-out loan validation split"
       },
       {
         "id": "B",
-        "text": "`ML.CONFUSION_MATRIX`"
+        "text": "`ML.EXPLAIN_PREDICT(MODEL ..., ..., STRUCT(3 AS top_k_features))`"
       },
       {
         "id": "C",
-        "text": "`ML.TRAINING_INFO`"
+        "text": "`ML.TRAINING_INFO(MODEL ...)` inspecting per-iteration loss and learning rate decay"
       },
       {
         "id": "D",
-        "text": "`ML.WEIGHTS`"
+        "text": "`ML.WEIGHTS(MODEL ...)` listing global linear/tree feature coefficients across the dataset"
       }
     ],
     "correctOptionIds": [
-      "A"
+      "B"
     ],
-    "explanation": "`ML.EXPLAIN_PREDICT` computes local per-instance feature attributions (Shapley values) explaining why a specific row received its score, whereas `ML.GLOBAL_EXPLAIN` / `ML.WEIGHTS` summarize global behavior.",
+    "explanation": "`ML.EXPLAIN_PREDICT` returns per-row Shapley attributions (`top_feature_attributions`) explaining why each individual loan scored as it did (B). `ML.CONFUSION_MATRIX` reports aggregate classification counts (A), `ML.TRAINING_INFO` logs loss curves (C), and `ML.WEIGHTS` reports global weights rather than per-applicant reasons (D).",
     "certTracks": [
       "gcp-pde"
     ],
@@ -1541,26 +1541,26 @@
     "options": [
       {
         "id": "A",
-        "text": "Use Vertex AI Batch Prediction (reading/writing BigQuery or GCS serverless) instead of looping 30M REST calls against an always-on Online Endpoint"
+        "text": "Use `data_split_method = \"RANDOM\"` on sequential time-series fraud logs to maximize class mixing"
       },
       {
         "id": "B",
-        "text": "Enable Vertex AI Model Monitoring (Feature Drift & Prediction Drift detection with alerting)"
+        "text": "Use Vertex AI Batch Prediction (serverless BigQuery/GCS reads/writes) instead of 30M REST calls to Online Endpoints"
       },
       {
         "id": "C",
-        "text": "Use `data_split_method = 'RANDOM'` on sequential time-series fraud logs"
+        "text": "Select the production fraud model purely by highest `Accuracy` on a 0.3% positive-rate dataset"
       },
       {
         "id": "D",
-        "text": "Optimize model selection purely using `Accuracy` on a 0.3% fraud-rate dataset"
+        "text": "Enable Vertex AI Model Monitoring to alert on Feature Drift and Prediction Drift in live fraud traffic"
       }
     ],
     "correctOptionIds": [
-      "A",
-      "B"
+      "B",
+      "D"
     ],
-    "explanation": "Batch Prediction scales horizontally serverless for 30M rows without keeping online GPU endpoints hot or hitting REST RTT bottlenecks (A), and Vertex AI Model Monitoring alerts on training-serving skew and prediction/feature drift (B). C causes temporal leakage and D fails on imbalanced classes.",
+    "explanation": "Vertex AI Batch Prediction scales serverless for 30M nightly rows without always-on GPU endpoints or 30M REST round-trips (B), and Vertex AI Model Monitoring detects live feature/prediction drift (D). `RANDOM` splits leak future fraud patterns (A), and `Accuracy` misleads at 0.3% prevalence where predicting all-negative gets 99.7% (C).",
     "certTracks": [
       "gcp-pde"
     ],

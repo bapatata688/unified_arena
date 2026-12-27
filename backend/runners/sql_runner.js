@@ -247,143 +247,33 @@ function splitPostgresStatements(sql) {
 }
 
 function splitMysqlStatements(sql) {
+  const tokens = scanMysqlTokens(sql);
   const statements = [];
-  let current = '';
-  let inSingleQuote = false;
-  let inDoubleQuote = false;
-  let inBacktick = false;
-  let inLineComment = false;
-  let inBlockComment = false;
+  let currentParts = [];
+  let hasCode = false;
 
-  for (let i = 0; i < sql.length; i++) {
-    const char = sql[i];
-    const nextChar = sql[i + 1];
-
-    if (inLineComment) {
-      current += char;
-      if (char === '\n' || char === '\r') {
-        inLineComment = false;
+  for (const tok of tokens) {
+    if (tok.type === 'semi') {
+      const stmtText = currentParts.join('');
+      if (hasCode && stmtText.trim().length > 0) {
+        statements.push(stmtText);
       }
+      currentParts = [];
+      hasCode = false;
       continue;
     }
-
-    if (inBlockComment) {
-      current += char;
-      if (char === '*' && nextChar === '/') {
-        current += nextChar;
-        i++;
-        inBlockComment = false;
-      }
-      continue;
+    currentParts.push(tok.text);
+    if (tok.type !== 'comment' && tok.text.trim().length > 0) {
+      hasCode = true;
     }
-
-    if (inSingleQuote) {
-      current += char;
-      if (char === '\\') {
-        if (i + 1 < sql.length) {
-          current += sql[++i];
-        }
-      } else if (char === "'") {
-        if (nextChar === "'") {
-          current += nextChar;
-          i++;
-        } else {
-          inSingleQuote = false;
-        }
-      }
-      continue;
-    }
-
-    if (inDoubleQuote) {
-      current += char;
-      if (char === '\\') {
-        if (i + 1 < sql.length) {
-          current += sql[++i];
-        }
-      } else if (char === '"') {
-        if (nextChar === '"') {
-          current += nextChar;
-          i++;
-        } else {
-          inDoubleQuote = false;
-        }
-      }
-      continue;
-    }
-
-    if (inBacktick) {
-      current += char;
-      if (char === '`') {
-        if (nextChar === '`') {
-          current += nextChar;
-          i++;
-        } else {
-          inBacktick = false;
-        }
-      }
-      continue;
-    }
-
-    // Comment detection: in MySQL, -- must be followed by whitespace, control char, or EOF
-    if (char === '-' && nextChar === '-') {
-      const afterDash = sql[i + 2];
-      if (afterDash === undefined || /\s/.test(afterDash)) {
-        inLineComment = true;
-        current += char + nextChar;
-        i++;
-        continue;
-      }
-    }
-    if (char === '#') {
-      inLineComment = true;
-      current += char;
-      continue;
-    }
-    if (char === '/' && nextChar === '*') {
-      inBlockComment = true;
-      current += char + nextChar;
-      i++;
-      continue;
-    }
-
-    // Quote detection
-    if (char === "'") {
-      inSingleQuote = true;
-      current += char;
-      continue;
-    }
-    if (char === '"') {
-      inDoubleQuote = true;
-      current += char;
-      continue;
-    }
-    if (char === '`') {
-      inBacktick = true;
-      current += char;
-      continue;
-    }
-
-    if (char === ';') {
-      statements.push(current);
-      current = '';
-      continue;
-    }
-
-    current += char;
   }
 
-  if (current.length > 0) {
-    statements.push(current);
+  const tail = currentParts.join('');
+  if (hasCode && tail.trim().length > 0) {
+    statements.push(tail);
   }
 
-  return statements.filter((stmt) => {
-    const stripped = stmt
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/--(?:\s|$).*$/gm, '')
-      .replace(/#.*$/gm, '')
-      .trim();
-    return stripped.length > 0;
-  });
+  return statements;
 }
 
 export function splitStatements(sql, dialect = getDialect()) {
@@ -427,6 +317,202 @@ const PG_DENIED_FUNCS_REGEX =
 
 const PG_DENIED_KEYWORDS_REGEX =
   /\b(SET|SHOW|RESET|DO|CALL|COPY|LISTEN|NOTIFY|INSERT|UPDATE|DELETE|MERGE|TRUNCATE|CREATE|ALTER|DROP|GRANT|REVOKE)\b/i;
+
+function scanMysqlTokens(sql) {
+  const tokens = [];
+  let i = 0;
+
+  while (i < sql.length) {
+    const char = sql[i];
+    const nextChar = sql[i + 1];
+
+    if (char === '-' && nextChar === '-' && (sql[i + 2] === undefined || /\s/.test(sql[i + 2]))) {
+      const start = i;
+      i += 2;
+      while (i < sql.length && sql[i] !== '\n' && sql[i] !== '\r') i++;
+      tokens.push({ type: 'comment', text: sql.slice(start, i) });
+      continue;
+    }
+    if (char === '#') {
+      const start = i;
+      i++;
+      while (i < sql.length && sql[i] !== '\n' && sql[i] !== '\r') i++;
+      tokens.push({ type: 'comment', text: sql.slice(start, i) });
+      continue;
+    }
+    if (char === '/' && nextChar === '*') {
+      const isConditional = sql[i + 2] === '!';
+      const start = i;
+      i += 2;
+      while (i < sql.length) {
+        if (sql[i] === '*' && sql[i + 1] === '/') {
+          i += 2;
+          break;
+        }
+        i++;
+      }
+      tokens.push({
+        type: isConditional ? 'conditional_comment' : 'comment',
+        text: sql.slice(start, i),
+      });
+      continue;
+    }
+    if (char === "'") {
+      const start = i;
+      i++;
+      while (i < sql.length) {
+        if (sql[i] === '\\') {
+          i += 2;
+        } else if (sql[i] === "'") {
+          if (sql[i + 1] === "'") {
+            i += 2;
+          } else {
+            i++;
+            break;
+          }
+        } else {
+          i++;
+        }
+      }
+      tokens.push({ type: 'string', text: sql.slice(start, i) });
+      continue;
+    }
+    if (char === '"') {
+      const start = i;
+      i++;
+      while (i < sql.length) {
+        if (sql[i] === '\\') {
+          i += 2;
+        } else if (sql[i] === '"') {
+          if (sql[i + 1] === '"') {
+            i += 2;
+          } else {
+            i++;
+            break;
+          }
+        } else {
+          i++;
+        }
+      }
+      tokens.push({ type: 'dstring', text: sql.slice(start, i) });
+      continue;
+    }
+    if (char === '`') {
+      const start = i;
+      i++;
+      while (i < sql.length) {
+        if (sql[i] === '`') {
+          if (sql[i + 1] === '`') {
+            i += 2;
+          } else {
+            i++;
+            break;
+          }
+        } else {
+          i++;
+        }
+      }
+      tokens.push({ type: 'ident', text: sql.slice(start, i) });
+      continue;
+    }
+    if (char === ';') {
+      tokens.push({ type: 'semi', text: ';' });
+      i++;
+      continue;
+    }
+    const start = i;
+    while (i < sql.length) {
+      const c = sql[i];
+      const n = sql[i + 1];
+      if (
+        c === ';' ||
+        c === "'" ||
+        c === '"' ||
+        c === '`' ||
+        c === '#' ||
+        (c === '/' && n === '*') ||
+        (c === '-' && n === '-' && (sql[i + 2] === undefined || /\s/.test(sql[i + 2])))
+      ) {
+        break;
+      }
+      i++;
+    }
+    tokens.push({ type: 'code', text: sql.slice(start, i) });
+  }
+  return tokens;
+}
+
+function unwrapMysqlConditionalComment(text) {
+  return text.replace(/^\/\*!\d*\s*/, '').replace(/\*\/$/, '');
+}
+
+function stripMysqlCommentsOnly(sql) {
+  return scanMysqlTokens(sql)
+    .map((t) => {
+      if (t.type === 'comment') return ' ';
+      if (t.type === 'conditional_comment') return ` ${unwrapMysqlConditionalComment(t.text)} `;
+      return t.text;
+    })
+    .join('');
+}
+
+function stripMysqlCommentsAndStrings(sql, { includeIdents = true } = {}) {
+  return scanMysqlTokens(sql)
+    .map((t) => {
+      if (t.type === 'comment') return ' ';
+      if (t.type === 'conditional_comment') {
+        return ` ${stripMysqlCommentsAndStrings(unwrapMysqlConditionalComment(t.text), { includeIdents })} `;
+      }
+      if (t.type === 'string' || t.type === 'dstring') return "''";
+      if (t.type === 'ident') {
+        return includeIdents ? ` ${t.text.slice(1, -1).replace(/``/g, '`')} ` : ' __IDENT__ ';
+      }
+      return t.text;
+    })
+    .join('');
+}
+
+const MYSQL_CROSS_SCHEMA_REGEX =
+  /(?:^|[^a-z0-9_$])(information_schema|performance_schema|mysql|sys)\s*\./i;
+
+const MYSQL_DENIED_FUNCS_REGEX = /\b(LOAD_FILE|SLEEP|BENCHMARK)\s*\(/i;
+
+const MYSQL_OUTFILE_REGEX = /\bINTO\s+(OUTFILE|DUMPFILE)\b/i;
+
+const MYSQL_DENIED_KEYWORDS_REGEX =
+  /\b(INSERT|UPDATE|DELETE|MERGE|TRUNCATE|CREATE|ALTER|DROP|GRANT|REVOKE|SET|SHOW|CALL|DO|LOCK|UNLOCK|LOAD|HANDLER|PREPARE|EXECUTE|DEALLOCATE)\b/i;
+
+export function validateMysqlStudentSQL(stmt) {
+  const tokens = scanMysqlTokens(stmt);
+  if (tokens.some((t) => t.type === 'conditional_comment')) {
+    return "MySQL conditional comments ('/*!...*/') are not permitted in the SQL sandbox.";
+  }
+
+  const strippedWithIdents = stripMysqlCommentsAndStrings(stmt, { includeIdents: true });
+  const strippedUnquoted = stripMysqlCommentsAndStrings(stmt, { includeIdents: false });
+
+  const schemaMatch = MYSQL_CROSS_SCHEMA_REGEX.exec(strippedWithIdents);
+  if (schemaMatch) {
+    return `Access to schema '${schemaMatch[1]}' is not permitted in the SQL sandbox.`;
+  }
+
+  const outfileMatch = MYSQL_OUTFILE_REGEX.exec(strippedUnquoted);
+  if (outfileMatch) {
+    return `Clause 'INTO ${outfileMatch[1].toUpperCase()}' is not permitted in the SQL sandbox.`;
+  }
+
+  const funcMatch = MYSQL_DENIED_FUNCS_REGEX.exec(strippedWithIdents);
+  if (funcMatch) {
+    return `Function '${funcMatch[1].toUpperCase()}' is not permitted in the SQL sandbox.`;
+  }
+
+  const kwMatch = MYSQL_DENIED_KEYWORDS_REGEX.exec(strippedUnquoted);
+  if (kwMatch) {
+    return `Command '${kwMatch[1].toUpperCase()}' is not permitted in the SQL sandbox.`;
+  }
+
+  return null;
+}
 
 export function validatePostgresStudentSQL(stmt) {
   const tokens = scanPostgresTokens(stmt);
@@ -500,12 +586,14 @@ function normalizeValue(val) {
     return `${y}-${m}-${day} ${h}:${min}:${s}`;
   }
   if (typeof val === 'number') {
+    if (Number.isNaN(val)) return '__SQL_NAN__';
+    if (!Number.isFinite(val)) return val > 0 ? '__SQL_POS_INF__' : '__SQL_NEG_INF__';
     return Number.isInteger(val) ? val : Number(val.toFixed(4));
   }
   if (typeof val === 'string') {
     if (/^-?(0|[1-9]\d*)(\.\d+)?$/.test(val)) {
       const num = Number(val);
-      if (!Number.isNaN(num)) {
+      if (Number.isFinite(num)) {
         return Number.isInteger(num) ? num : Number(num.toFixed(4));
       }
     }
@@ -604,11 +692,12 @@ function compareResultSets(problem, studentRows, studentColumns, expectedRows, e
   return { isMatch, diff };
 }
 
-async function executePostgresQuery(problem, statements) {
+async function executePostgresSingleDataset(problem, statements, seedDMLOverride) {
   await ensureAppSchema();
 
   const schemaDDL = problem.schemaDDL_pg ?? problem.schemaDDL;
-  const seedDML = problem.seedDML_pg ?? problem.seedDML;
+  const seedDML =
+    seedDMLOverride !== undefined ? seedDMLOverride : (problem.seedDML_pg ?? problem.seedDML);
   const solutionSQL = problem.solutionSQL_pg ?? problem.solutionSQL;
 
   const pgPool = getPool();
@@ -730,18 +819,20 @@ async function executePostgresQuery(problem, statements) {
       if (txActive) {
         try {
           await client.query('ROLLBACK');
-        } catch (_) {
+        } catch {
           destroyOnRelease = true;
         }
       }
       try {
         client.release(destroyOnRelease);
-      } catch (_) {}
+      } catch {
+        // Ignore release error
+      }
     }
   }
 }
 
-async function executeMysqlQuery(problem, statements) {
+async function executeMysqlSingleDataset(problem, statements, seedDMLOverride) {
   let conn;
   let studentResult;
   let studentFields;
@@ -755,8 +846,9 @@ async function executeMysqlQuery(problem, statements) {
     if (problem.schemaDDL) {
       await conn.query(problem.schemaDDL);
     }
-    if (problem.seedDML) {
-      await conn.query(problem.seedDML);
+    const seedDML = seedDMLOverride !== undefined ? seedDMLOverride : problem.seedDML;
+    if (seedDML) {
+      await conn.query(seedDML);
     }
 
     // 2. Execute Reference Solution
@@ -780,7 +872,9 @@ async function executeMysqlQuery(problem, statements) {
     // 3. Set query timeout for student execution
     try {
       await conn.query('SET SESSION max_execution_time = 5000;');
-    } catch (_) {}
+    } catch {
+      // Ignore if session variable not supported
+    }
 
     // 4. Execute Student SQL
     const queryToExecute = statements[0].trim().replace(/;+$/, '');
@@ -797,7 +891,9 @@ async function executeMysqlQuery(problem, statements) {
         try {
           conn.destroy();
           conn = null;
-        } catch (_) {}
+        } catch {
+          // Ignore destroy error
+        }
         return {
           status: 'TIME_LIMIT_EXCEEDED',
           error: 'Query execution time limit exceeded (5000ms)',
@@ -868,9 +964,76 @@ async function executeMysqlQuery(problem, statements) {
     if (conn) {
       try {
         conn.release();
-      } catch (_) {}
+      } catch {
+        // Ignore release error
+      }
     }
   }
+}
+
+function buildRedactedHiddenDatasetFailure(idx, dsRes, totalExecMs) {
+  if (dsRes.status === 'WRONG_ANSWER') {
+    return {
+      status: 'WRONG_ANSWER',
+      executionTimeMs: totalExecMs,
+      output: null,
+      expected: null,
+      error: `Wrong Answer on hidden verification dataset #${idx + 1} (dataset details redacted).`,
+      diff: {
+        hiddenDatasetFailure: true,
+        datasetIndex: idx + 1,
+        columnMismatch: Boolean(dsRes.diff?.columnMismatch),
+        columnOrderMismatch: Boolean(dsRes.diff?.columnOrderMismatch),
+        rowCountMismatch: Boolean(dsRes.diff?.rowCountMismatch),
+        actualColumns: dsRes.diff?.actualColumns || [],
+        expectedColumns: dsRes.diff?.expectedColumns || [],
+        actualRowCount: dsRes.diff?.actualRowCount ?? 0,
+        expectedRowCount: dsRes.diff?.expectedRowCount ?? 0,
+        sampleMismatches: [],
+      },
+    };
+  }
+  return {
+    status: dsRes.status,
+    executionTimeMs: totalExecMs,
+    output: null,
+    expected: null,
+    error:
+      dsRes.status === 'TIME_LIMIT_EXCEEDED'
+        ? dsRes.error
+        : `Error on hidden verification dataset #${idx + 1}: ${dsRes.error || 'Execution error'}`,
+  };
+}
+
+async function runWithHiddenDatasets(problem, statements, dialect, isSubmit) {
+  const runSingle =
+    dialect === 'postgres' ? executePostgresSingleDataset : executeMysqlSingleDataset;
+  const primary = await runSingle(problem, statements);
+  if (
+    !isSubmit ||
+    primary.status !== 'ACCEPTED' ||
+    !Array.isArray(problem.hiddenDatasets) ||
+    problem.hiddenDatasets.length === 0
+  ) {
+    return primary;
+  }
+
+  let totalExecMs = primary.executionTimeMs || 0;
+  for (let idx = 0; idx < problem.hiddenDatasets.length; idx++) {
+    const ds = problem.hiddenDatasets[idx] || {};
+    const seedOverride =
+      dialect === 'postgres' ? (ds.seedDML_pg ?? ds.seedDML ?? '') : (ds.seedDML ?? '');
+    const dsRes = await runSingle(problem, statements, seedOverride);
+    totalExecMs += dsRes.executionTimeMs || 0;
+    if (dsRes.status !== 'ACCEPTED') {
+      return buildRedactedHiddenDatasetFailure(idx, dsRes, totalExecMs);
+    }
+  }
+
+  return {
+    ...primary,
+    executionTimeMs: totalExecMs,
+  };
 }
 
 export async function executeQuery(problem, studentSQL, isSubmit = false) {
@@ -908,11 +1071,7 @@ export async function executeQuery(problem, studentSQL, isSubmit = false) {
   const cleanStmt =
     dialect === 'postgres'
       ? stripPostgresCommentsOnly(statements[0]).trim()
-      : statements[0]
-          .replace(/\/\*[\s\S]*?\*\//g, '')
-          .replace(/--(?:\s|$).*$/gm, '')
-          .replace(/#.*$/gm, '')
-          .trim();
+      : stripMysqlCommentsOnly(statements[0]).trim();
 
   const unparenthesized = cleanStmt.replace(/^(?:\s|\()+/, '').trim();
   const firstWord = unparenthesized.split(/\s+/)[0]?.toUpperCase();
@@ -938,12 +1097,18 @@ export async function executeQuery(problem, studentSQL, isSubmit = false) {
         expected: null,
       };
     }
+  } else {
+    const mysqlViolation = validateMysqlStudentSQL(statements[0]);
+    if (mysqlViolation) {
+      return {
+        status: 'ERROR',
+        error: mysqlViolation,
+        executionTimeMs: 0,
+        output: null,
+        expected: null,
+      };
+    }
   }
 
-  return sqlMutex.runExclusive(async () => {
-    if (dialect === 'postgres') {
-      return executePostgresQuery(problem, statements);
-    }
-    return executeMysqlQuery(problem, statements);
-  });
+  return sqlMutex.runExclusive(() => runWithHiddenDatasets(problem, statements, dialect, isSubmit));
 }

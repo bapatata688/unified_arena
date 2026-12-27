@@ -17,8 +17,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef select_active_customers(customers: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef select_active_customers(customers: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"customer_id\", \"name\", \"ltv\"]\n    if customers.empty:\n        return pd.DataFrame(columns=cols)\n    mask = customers[\"is_active\"].eq(True).fillna(False) & (customers[\"ltv\"].fillna(-1.0) >= 1000.0)\n    return (\n        customers.loc[mask, cols]\n        .sort_values(by=[\"ltv\", \"customer_id\"], ascending=[False, True])\n        .head(5)\n        .reset_index(drop=True)\n    )\n",
     "hints": [
-      "Guard against nullable booleans in `is_active` using `.eq(True).fillna(False)` before indexing with `.loc`.",
-      "Project only `[\"customer_id\", \"name\", \"ltv\"]`, sort by `[\"ltv\", \"customer_id\"]` with `ascending=[False, True]`, then `.head(5)`."
+      "What happens if `customers` is empty or contains `pd.NA` in `is_active` under 3-valued logic?",
+      "Guard nullable booleans using `.eq(True).fillna(False)` and null `ltv` values before indexing with `.loc`.",
+      "Project only `[\"customer_id\", \"name\", \"ltv\"]`, sort by `[\"ltv\", \"customer_id\"]` with `ascending=[False, True]`, apply `.head(5)`, and call `.reset_index(drop=True)`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -284,8 +285,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef distinct_customer_tiers(events: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef distinct_customer_tiers(events: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"customer_id\", \"tier\"]\n    if events.empty:\n        return pd.DataFrame(columns=cols)\n    df = events.dropna(subset=[\"customer_id\", \"tier\"]).copy()\n    if df.empty:\n        return pd.DataFrame(columns=cols)\n    df[\"tier\"] = df[\"tier\"].astype(\"string\").str.strip().str.upper()\n    df = df.loc[df[\"tier\"] != \"\", cols]\n    return (\n        df.drop_duplicates(subset=cols)\n        .sort_values(by=cols, ascending=[True, True])\n        .reset_index(drop=True)\n    )\n",
     "hints": [
-      "Use `.dropna(subset=[\"customer_id\", \"tier\"])` before normalizing strings.",
-      "Normalize with `.astype(\"string\").str.strip().str.upper()`, filter `tier != \"\"`, then call `.drop_duplicates()`."
+      "Think about row-level nulls vs whitespace-only strings: why must empty strings after trimming also be dropped?",
+      "Drop rows missing `customer_id` or `tier` with `.dropna(subset=[...])`, then normalize text via `.astype(\"string\").str.strip().str.upper()`.",
+      "Filter out `tier == \"\"`, deduplicate on `[\"customer_id\", \"tier\"]`, and sort ascending on both columns before `.reset_index(drop=True)`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -496,8 +498,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef top_k_products(sales: pd.DataFrame, k: int) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef top_k_products(sales: pd.DataFrame, k: int) -> pd.DataFrame:\n    cols = [\"product_id\", \"category\", \"revenue\"]\n    if sales.empty or k <= 0:\n        return pd.DataFrame(columns=cols)\n    valid = (\n        sales[\"units\"].notna()\n        & sales[\"unit_price\"].notna()\n        & (sales[\"units\"] > 0)\n        & (sales[\"unit_price\"] >= 0)\n    )\n    df = sales.loc[valid, [\"product_id\", \"category\", \"units\", \"unit_price\"]].copy()\n    if df.empty:\n        return pd.DataFrame(columns=cols)\n    df[\"revenue\"] = (df[\"units\"] * df[\"unit_price\"]).round(2)\n    return (\n        df[cols]\n        .sort_values(by=[\"revenue\", \"product_id\"], ascending=[False, True])\n        .head(k)\n        .reset_index(drop=True)\n    )\n",
     "hints": [
-      "Check `k <= 0` and `sales.empty` up front.",
-      "Filter out null/non-positive `units` and negative `unit_price` before computing `revenue`."
+      "Check edge boundaries first: what should the function return if `sales.empty` or `k <= 0`?",
+      "Build a boolean mask excluding null or non-positive `units` and negative `unit_price` before multiplying.",
+      "Round `units * unit_price` to 2 decimals, sort by `[\"revenue\", \"product_id\"]` (`[False, True]`), slice `.head(k)`, and reset the index."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -716,8 +719,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef triage_priority_orders(orders: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef triage_priority_orders(orders: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"order_id\", \"country\", \"amount\"]\n    if orders.empty:\n        return pd.DataFrame(columns=cols)\n    mask = (\n        orders[\"status\"].isin([\"PENDING\", \"PROCESSING\"])\n        & orders[\"amount\"].between(100.0, 5000.0, inclusive=\"both\").fillna(False)\n        & orders[\"country\"].notna()\n        & ~orders[\"country\"].isin([\"TEST\", \"INTERNAL\"])\n    )\n    return orders.loc[mask, cols].sort_values(\"order_id\").reset_index(drop=True)\n",
     "hints": [
-      "Remember `~orders[\"country\"].isin(...)` evaluates to `True` for `NaN` unless you also guard with `orders[\"country\"].notna()`.",
-      "Wrap every boolean condition in parentheses when combining with `&`."
+      "Think about SQL `NOT IN` vs Pandas: what does `~orders[\"country\"].isin([\"TEST\", \"INTERNAL\"])` evaluate to when `country` is `NaN`?",
+      "Combine `orders[\"country\"].notna()` explicitly and wrap every predicate in parentheses before joining with `&`.",
+      "Use `.between(100.0, 5000.0, inclusive=\"both\").fillna(False)` so nullable floats don't produce `pd.NA` in the `.loc` mask."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -950,8 +954,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef classify_risk_tiers(accounts: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef classify_risk_tiers(accounts: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"account_id\", \"risk_tier\"]\n    if accounts.empty:\n        return pd.DataFrame(columns=cols)\n    cb = accounts[\"chargebacks\"].fillna(0)\n    blk = accounts[\"is_blocked\"].eq(True).fillna(False)\n    util = accounts[\"utilization\"].fillna(-1.0)\n    bal = accounts[\"balance\"].fillna(0.0)\n\n    conditions = [\n        (cb >= 3) | blk,\n        (util >= 0.85) & (bal > 1000.0),\n        (util >= 0.50),\n    ]\n    choices = [\"CRITICAL\", \"HIGH\", \"MEDIUM\"]\n    out = accounts[[\"account_id\"]].copy()\n    out[\"risk_tier\"] = np.select(conditions, choices, default=\"LOW\")\n    return out.sort_values(\"account_id\").reset_index(drop=True)\n",
     "hints": [
-      "Use `np.select(conditions, choices, default=\"LOW\")` ordered from highest severity to lowest.",
-      "Normalize nulls safely with `.fillna(...)` before comparisons so `pd.NA` never breaks bitwise masks."
+      "In a multi-branch `CASE WHEN`, why does the order of conditions matter when an account qualifies for multiple tiers?",
+      "Sanitize nulls on each input column first (e.g., `.fillna(0)` / `.eq(True).fillna(False)` / `.fillna(-1.0)`) so `pd.NA` cannot trigger any condition or crash NumPy.",
+      "Pass the ordered masks and labels to `np.select(conditions, choices, default=\"LOW\")`, then sort by `account_id` and reset the index."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -1207,8 +1212,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef filter_valid_domains(users: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef filter_valid_domains(users: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"user_id\", \"domain\"]\n    if users.empty:\n        return pd.DataFrame(columns=cols)\n    df = users.copy()\n    email = df[\"email\"].astype(\"string\").str.strip().str.lower()\n    channel = df[\"signup_channel\"].astype(\"string\").str.strip().str.lower()\n    valid_fmt = email.str.match(r\"^[^@\\s]+@[^@\\s]+$\", na=False)\n    domain = email.str.split(\"@\", n=1).str[1]\n    mask = (\n        valid_fmt\n        & ~domain.isin([\"temp.io\", \"example.com\"]).fillna(True)\n        & channel.isin([\"organic\", \"referral\"]).fillna(False)\n    )\n    out = pd.DataFrame({\"user_id\": df.loc[mask, \"user_id\"], \"domain\": domain.loc[mask]})\n    return out.sort_values(\"user_id\").reset_index(drop=True)\n",
     "hints": [
-      "Use `.astype(\"string\").str.strip().str.lower()` for vectorized text normalization.",
-      "Validate `^[^@\\s]+@[^@\\s]+$` with `.str.match(..., na=False)` and extract the domain with `.str.split(\"@\", n=1).str[1]`."
+      "What edge cases exist in email validation (multiple `@`, leading spaces, missing local or domain part, uppercase channels)?",
+      "Normalize both columns vectorized with `.astype(\"string\").str.strip().str.lower()`, then check `^[^@\\s]+@[^@\\s]+$` via `.str.match(..., na=False)`.",
+      "Extract the domain with `.str.split(\"@\", n=1).str[1]`, exclude blocked domains (handling `NaN` safely), filter allowed channels, and sort by `user_id`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -1415,8 +1421,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef summarize_channel_metrics(orders: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef summarize_channel_metrics(orders: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"channel\", \"order_count\", \"total_revenue\", \"avg_order_value\"]\n    if orders.empty:\n        return pd.DataFrame(columns=cols)\n    grouped = orders.groupby(\"channel\", as_index=False, dropna=False).agg(\n        order_count=(\"order_id\", \"count\"),\n        total_revenue=(\"amount\", \"sum\"),\n        avg_order_value=(\"amount\", \"mean\"),\n    )\n    grouped[\"total_revenue\"] = grouped[\"total_revenue\"].fillna(0.0).round(2)\n    grouped[\"avg_order_value\"] = grouped[\"avg_order_value\"].fillna(0.0).round(2)\n    return grouped[cols].sort_values(\"channel\", na_position=\"last\").reset_index(drop=True)\n",
     "hints": [
-      "Pass `dropna=False` and `as_index=False` to `.groupby()` so null channels are preserved as a group.",
-      "Use `.fillna(0.0).round(2)` on `avg_order_value` to handle groups where every `amount` is `NaN`."
+      "How does Pandas `groupby()` differ from SQL `GROUP BY` when the grouping key contains `NULL`/`NaN`?",
+      "Pass `dropna=False` and `as_index=False` to `.groupby(\"channel\", ...)` with named aggregations (`count`, `sum`, `mean`).",
+      "Fill all-null group averages/sums with `.fillna(0.0).round(2)` and sort with `na_position=\"last\"`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -1640,8 +1647,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef campaign_conversion_rates(events: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef campaign_conversion_rates(events: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"campaign_id\", \"impressions\", \"clicks\", \"conversions\", \"cvr_pct\"]\n    if events.empty:\n        return pd.DataFrame(columns=cols)\n    enriched = events.assign(\n        _imp=(events[\"event_type\"] == \"impression\").astype(\"int64\"),\n        _clk=(events[\"event_type\"] == \"click\").astype(\"int64\"),\n        _conv=(events[\"event_type\"] == \"purchase\").astype(\"int64\"),\n    )\n    agg = enriched.groupby(\"campaign_id\", as_index=False).agg(\n        impressions=(\"_imp\", \"sum\"),\n        clicks=(\"_clk\", \"sum\"),\n        conversions=(\"_conv\", \"sum\"),\n    )\n    agg[\"cvr_pct\"] = np.where(\n        agg[\"clicks\"] > 0,\n        (100.0 * agg[\"conversions\"] / agg[\"clicks\"]).round(2),\n        0.0,\n    )\n    return agg[cols].sort_values(\"campaign_id\").reset_index(drop=True)\n",
     "hints": [
-      "Pre-compute binary indicator columns with `.assign(...)` before `.groupby()` so Cython sums them natively.",
-      "Use `np.where(agg[\"clicks\"] > 0, ..., 0.0)` to avoid division-by-zero errors."
+      "Why are Python `lambda` functions inside `.agg()` slower and brittle compared to pre-computed indicator columns?",
+      "Create binary indicator columns (`0`/`1` integers) with `.assign(...)` before `.groupby(\"campaign_id\", as_index=False)` so Cython sums them directly.",
+      "Guard the conversion rate division against `clicks == 0` using `np.where(agg[\"clicks\"] > 0, ..., 0.0)` and round to 2 decimals."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -1858,8 +1866,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef high_value_merchants(txns: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef high_value_merchants(txns: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"merchant_id\", \"unique_buyers\", \"settled_volume\"]\n    if txns.empty:\n        return pd.DataFrame(columns=cols)\n    enriched = txns.assign(\n        _settled_amt=np.where(\n            txns[\"status\"] == \"SETTLED\",\n            txns[\"amount\"].fillna(0.0),\n            0.0,\n        )\n    )\n    agg = enriched.groupby(\"merchant_id\", as_index=False).agg(\n        unique_buyers=(\"user_id\", \"nunique\"),\n        settled_volume=(\"_settled_amt\", \"sum\"),\n    )\n    having = (agg[\"unique_buyers\"] >= 2) & (agg[\"settled_volume\"] >= 500.0)\n    res = agg.loc[having, cols].copy()\n    res[\"settled_volume\"] = res[\"settled_volume\"].round(2)\n    return res.sort_values([\"settled_volume\", \"merchant_id\"], ascending=[False, True]).reset_index(drop=True)\n",
     "hints": [
-      "Note `nunique` matches SQL `COUNT(DISTINCT user_id)` by ignoring null `user_id` values.",
-      "Apply the `HAVING` filter after `.groupby(...).agg(...)`, then sort and reset index."
+      "How do you translate `SUM(CASE WHEN status = 'SETTLED' THEN amount ELSE 0 END)` without row loops or per-group lambdas?",
+      "Pre-compute a conditional settled amount column via `np.where(...)`, then aggregate `nunique` (which ignores nulls like SQL `COUNT(DISTINCT ...)`) and `sum`.",
+      "Apply the `HAVING` predicate mask on the aggregated frame, round `settled_volume`, and sort by `[\"settled_volume\", \"merchant_id\"]` (`[False, True]`)."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -2098,8 +2107,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef top_salaries_by_dept(employees: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef top_salaries_by_dept(employees: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"dept\", \"name\", \"salary\"]\n    if employees.empty:\n        return pd.DataFrame(columns=cols)\n    df = employees.dropna(subset=[\"salary\"]).copy()\n    if df.empty:\n        return pd.DataFrame(columns=cols)\n    ranks = df.groupby(\"dept\")[\"salary\"].rank(method=\"dense\", ascending=False)\n    res = df.loc[ranks.le(3).fillna(False), cols]\n    return res.sort_values(by=[\"dept\", \"salary\", \"name\"], ascending=[True, False, True]).reset_index(drop=True)\n",
     "hints": [
-      "Use `df.groupby(\"dept\")[\"salary\"].rank(method=\"dense\", ascending=False)`.",
-      "Filter with `.le(3).fillna(False)` and sort by `[\"dept\", \"salary\", \"name\"]`."
+      "Why must null salaries be dropped before ranking, and which `rank(method=...)` avoids gaps on ties?",
+      "Compute per-department ranks with `.groupby(\"dept\")[\"salary\"].rank(method=\"dense\", ascending=False)`.",
+      "Filter using `.le(3).fillna(False)` and sort by `[\"dept\", \"salary\", \"name\"]` with `[True, False, True]`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -2341,8 +2351,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef mom_revenue_delta(monthly: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef mom_revenue_delta(monthly: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"account_id\", \"month\", \"revenue\", \"prev_revenue\", \"delta\"]\n    if monthly.empty:\n        return pd.DataFrame(columns=cols)\n    df = monthly.sort_values([\"account_id\", \"month\"], ascending=[True, True]).reset_index(drop=True)\n    df[\"prev_revenue\"] = df.groupby(\"account_id\")[\"revenue\"].shift(1)\n    df[\"delta\"] = (df[\"revenue\"] - df[\"prev_revenue\"]).round(2)\n    return df[cols]\n",
     "hints": [
-      "Sort by `[\"account_id\", \"month\"]` BEFORE calling `.groupby(\"account_id\")[\"revenue\"].shift(1)`.",
-      "Subtracting `prev_revenue` from `revenue` naturally preserves `NaN` on each account's first row."
+      "Input rows may arrive out of chronological order—what happens to `.shift(1)` if you forget to sort first?",
+      "Sort by `[\"account_id\", \"month\"]` and reset the index before calling `.groupby(\"account_id\")[\"revenue\"].shift(1)`.",
+      "Compute `delta = (revenue - prev_revenue).round(2)` so the first month of each account naturally stays null."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -2591,8 +2602,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef account_running_share(ledger: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef account_running_share(ledger: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"account_id\", \"tx_seq\", \"amount\", \"running_balance\", \"pct_of_account_total\"]\n    if ledger.empty:\n        return pd.DataFrame(columns=cols)\n    df = ledger.sort_values([\"account_id\", \"tx_seq\"]).reset_index(drop=True)\n    df[\"_amt\"] = df[\"amount\"].fillna(0.0)\n    df[\"running_balance\"] = df.groupby(\"account_id\")[\"_amt\"].cumsum().round(2)\n    acct_total = df.groupby(\"account_id\")[\"_amt\"].transform(\"sum\")\n    df[\"pct_of_account_total\"] = np.where(\n        acct_total != 0.0,\n        (100.0 * df[\"_amt\"] / acct_total).round(2),\n        0.0,\n    )\n    return df[cols]\n",
     "hints": [
-      "Sort by `[\"account_id\", \"tx_seq\"]` first so `.cumsum()` follows transaction sequence.",
-      "Use `.groupby(\"account_id\")[\"_amt\"].transform(\"sum\")` to broadcast the partition total without collapsing rows."
+      "Null amounts should act as `0.0` in the running balance and share, yet the original `amount` column in the output must preserve nulls.",
+      "Sort by `[\"account_id\", \"tx_seq\"]`, compute a temporary filled column, and get the running sum via `.groupby(\"account_id\")[\"_amt\"].cumsum()`.",
+      "Broadcast the partition total via `.transform(\"sum\")` and guard division by zero with `np.where(acct_total != 0.0, ..., 0.0)`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -2840,8 +2852,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef find_customers_without_orders(customers: pd.DataFrame, orders: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef find_customers_without_orders(customers: pd.DataFrame, orders: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"customer_id\", \"name\"]\n    if customers.empty:\n        return pd.DataFrame(columns=cols)\n    order_keys = orders[[\"customer_id\"]].dropna().drop_duplicates()\n    merged = customers[cols].merge(order_keys, on=\"customer_id\", how=\"left\", indicator=True)\n    res = merged.loc[merged[\"_merge\"] == \"left_only\", cols]\n    return res.sort_values(\"customer_id\", na_position=\"last\").reset_index(drop=True)\n",
     "hints": [
-      "Deduplicate and `.dropna()` `orders[[\"customer_id\"]]` first to avoid fan-out and `NaN == NaN` matches.",
-      "Use `merge(..., how=\"left\", indicator=True)` and keep rows where `_merge == \"left_only\"`."
+      "Unlike SQL where `NULL = NULL` never joins, `pd.merge()` matches `NaN` with `NaN` by default—why is that dangerous here?",
+      "Extract deduplicated, non-null keys from `orders` via `orders[[\"customer_id\"]].dropna().drop_duplicates()` before merging.",
+      "Perform a left merge with `indicator=True`, filter `_merge == \"left_only\"`, and sort by `customer_id` (`na_position=\"last\"`)."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -3092,8 +3105,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef customer_health_summary(customers: pd.DataFrame, orders: pd.DataFrame, tickets: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef customer_health_summary(customers: pd.DataFrame, orders: pd.DataFrame, tickets: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"customer_id\", \"name\", \"order_count\", \"total_spent\", \"ticket_count\"]\n    if customers.empty:\n        return pd.DataFrame(columns=cols)\n    order_agg = (\n        orders.dropna(subset=[\"customer_id\"])\n        .groupby(\"customer_id\", as_index=False)\n        .agg(order_count=(\"order_id\", \"count\"), total_spent=(\"amount\", \"sum\"))\n    )\n    ticket_agg = (\n        tickets.dropna(subset=[\"customer_id\"])\n        .groupby(\"customer_id\", as_index=False)\n        .agg(ticket_count=(\"ticket_id\", \"count\"))\n    )\n    res = (\n        customers[[\"customer_id\", \"name\"]]\n        .merge(order_agg, on=\"customer_id\", how=\"left\", validate=\"one_to_one\")\n        .merge(ticket_agg, on=\"customer_id\", how=\"left\", validate=\"one_to_one\")\n        .fillna({\"order_count\": 0, \"total_spent\": 0.0, \"ticket_count\": 0})\n    )\n    res[\"order_count\"] = res[\"order_count\"].astype(\"int64\")\n    res[\"ticket_count\"] = res[\"ticket_count\"].astype(\"int64\")\n    res[\"total_spent\"] = res[\"total_spent\"].round(2)\n    return res[cols].sort_values(\"customer_id\").reset_index(drop=True)\n",
     "hints": [
-      "Aggregate `orders` by `customer_id` and `tickets` by `customer_id` into separate `1:1` frames first.",
-      "Use `validate=\"one_to_one\"` on both left merges and `.fillna(0)` for customers with no orders or tickets."
+      "Why does joining `customers -> orders -> tickets` directly inflate `total_spent` and `ticket_count`?",
+      "Aggregate `orders` by `customer_id` and `tickets` by `customer_id` separately (dropping null keys) into `1:1` frames first.",
+      "Left-merge both aggregated frames with `validate=\"one_to_one\"`, fill missing counts/amounts with `0`, cast counts to `int64`, and round `total_spent`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -3441,8 +3455,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef convert_trades_to_usd(trades: pd.DataFrame, fx_rates: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef convert_trades_to_usd(trades: pd.DataFrame, fx_rates: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"trade_id\", \"currency\", \"usd_amount\"]\n    if trades.empty:\n        return pd.DataFrame(columns=cols)\n    if fx_rates.empty:\n        out = trades[[\"trade_id\", \"currency\"]].copy()\n        out[\"usd_amount\"] = np.nan\n        return out.sort_values(\"trade_id\").reset_index(drop=True)\n    t = trades.copy()\n    fx = fx_rates.copy()\n    t[\"trade_ts\"] = pd.to_datetime(t[\"trade_ts\"], format=\"ISO8601\").astype(\"datetime64[ns]\")\n    fx[\"rate_ts\"] = pd.to_datetime(fx[\"rate_ts\"], format=\"ISO8601\").astype(\"datetime64[ns]\")\n    t[\"currency\"] = t[\"currency\"].astype(\"string\")\n    fx[\"currency\"] = fx[\"currency\"].astype(\"string\")\n    t = t.sort_values(\"trade_ts\").reset_index(drop=True)\n    fx = fx.sort_values(\"rate_ts\").reset_index(drop=True)\n    merged = pd.merge_asof(\n        t,\n        fx,\n        left_on=\"trade_ts\",\n        right_on=\"rate_ts\",\n        by=\"currency\",\n        direction=\"backward\",\n    )\n    merged[\"usd_amount\"] = (merged[\"amount\"] * merged[\"usd_rate\"]).round(2)\n    return merged[cols].sort_values(\"trade_id\").reset_index(drop=True)\n",
     "hints": [
-      "Cast both timestamp columns via `.astype(\"datetime64[ns]\")` so Pandas 3.0 doesn't raise `MergeError` on `[s]` vs `[us]`/`[ns]` mismatch.",
-      "Sort `trades` by `trade_ts` and `fx_rates` by `rate_ts` globally (not by `currency` first!) before `pd.merge_asof`."
+      "Handle empty `trades` or empty `fx_rates` explicitly before calling `pd.merge_asof()`.",
+      "Normalize both timestamp columns to identical `datetime64[ns]` dtype (Pandas 3.0 may infer `[s]` vs `[us]`/`[ns]`) and both `currency` columns to `string`.",
+      "Sort `trades` globally by `trade_ts` and `fx_rates` globally by `rate_ts` (not by `currency` first!), then call `pd.merge_asof(..., by=\"currency\", direction=\"backward\")`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -3734,8 +3749,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef pivot_quarterly_revenue(sales: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef pivot_quarterly_revenue(sales: pd.DataFrame) -> pd.DataFrame:\n    quarters = [\"Q1\", \"Q2\", \"Q3\", \"Q4\"]\n    cols = [\"region\", *quarters]\n    if sales.empty:\n        return pd.DataFrame(columns=cols)\n    pivoted = pd.pivot_table(\n        sales,\n        index=\"region\",\n        columns=\"quarter\",\n        values=\"revenue\",\n        aggfunc=\"sum\",\n        fill_value=0.0,\n    )\n    pivoted = pivoted.reindex(columns=quarters, fill_value=0.0).round(2).reset_index()\n    pivoted.columns.name = None\n    return pivoted[cols].sort_values(\"region\").reset_index(drop=True)\n",
     "hints": [
-      "Use `pd.pivot_table(..., aggfunc=\"sum\", fill_value=0.0)` to handle duplicate `(region, quarter)` entries.",
-      "Chain `.reindex(columns=[\"Q1\", \"Q2\", \"Q3\", \"Q4\"], fill_value=0.0)` so missing quarters always appear."
+      "Why can `df.pivot(...)` fail here if two rows share the same `(region, quarter)`, and what happens if `\"Q3\"` is absent from input?",
+      "Use `pd.pivot_table(..., index=\"region\", columns=\"quarter\", values=\"revenue\", aggfunc=\"sum\", fill_value=0.0)`.",
+      "Chain `.reindex(columns=[\"Q1\", \"Q2\", \"Q3\", \"Q4\"], fill_value=0.0).round(2).reset_index()`, clear `columns.name = None`, and sort by `region`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -3946,8 +3962,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef unpivot_quarterly_metrics(wide_df: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef unpivot_quarterly_metrics(wide_df: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"store_id\", \"quarter\", \"revenue\"]\n    if wide_df.empty:\n        return pd.DataFrame(columns=cols)\n    melted = wide_df.melt(\n        id_vars=[\"store_id\"],\n        value_vars=[\"Q1\", \"Q2\", \"Q3\", \"Q4\"],\n        var_name=\"quarter\",\n        value_name=\"revenue\",\n    )\n    melted = melted.dropna(subset=[\"revenue\"]).copy()\n    if melted.empty:\n        return pd.DataFrame(columns=cols)\n    melted[\"revenue\"] = melted[\"revenue\"].round(2)\n    return melted[cols].sort_values([\"store_id\", \"quarter\"]).reset_index(drop=True)\n",
     "hints": [
-      "Use `wide_df.melt(id_vars=[\"store_id\"], value_vars=[\"Q1\", \"Q2\", \"Q3\", \"Q4\"], var_name=\"quarter\", value_name=\"revenue\")`.",
-      "Call `.dropna(subset=[\"revenue\"])` after melting so missing cells are excluded."
+      "Think about empty inputs and rows where all four quarterly columns are `NaN`.",
+      "Unpivot with `wide_df.melt(id_vars=[\"store_id\"], value_vars=[\"Q1\", \"Q2\", \"Q3\", \"Q4\"], var_name=\"quarter\", value_name=\"revenue\")`.",
+      "Drop null `revenue` rows via `.dropna(subset=[\"revenue\"])`, round to 2 decimals, and sort by `[\"store_id\", \"quarter\"]`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -4175,8 +4192,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef count_article_tags(articles: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef count_article_tags(articles: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"tag\", \"article_count\"]\n    if articles.empty:\n        return pd.DataFrame(columns=cols)\n    df = articles[[\"article_id\", \"tags\"]].dropna(subset=[\"tags\"]).copy()\n    if df.empty:\n        return pd.DataFrame(columns=cols)\n    df[\"tag\"] = df[\"tags\"].astype(\"string\").str.split(\",\")\n    df = df.explode(\"tag\")\n    df[\"tag\"] = df[\"tag\"].astype(\"string\").str.strip()\n    df = df.loc[df[\"tag\"].notna() & (df[\"tag\"] != \"\")]\n    if df.empty:\n        return pd.DataFrame(columns=cols)\n    res = (\n        df.groupby(\"tag\", as_index=False)[\"article_id\"]\n        .nunique()\n        .rename(columns={\"article_id\": \"article_count\"})\n    )\n    return res[cols].sort_values([\"article_count\", \"tag\"], ascending=[False, True]).reset_index(drop=True)\n",
     "hints": [
-      "Split `tags` with `.astype(\"string\").str.split(\",\")`, then call `.explode(\"tag\")`.",
-      "Strip whitespace after exploding, filter out `\"\"`, and use `.groupby(\"tag\")[\"article_id\"].nunique()`."
+      "An article can list the same tag twice (e.g., `\"sql, pandas, sql\"`)—what is the difference between `.value_counts()` and `.nunique()`?",
+      "Drop null `tags`, split with `.astype(\"string\").str.split(\",\")`, and normalize to 1NF using `.explode(\"tag\")`.",
+      "Strip whitespace, drop empty tags, group by `tag` with `article_id` `.nunique()`, and sort by `[\"article_count\", \"tag\"]` (`[False, True]`)."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -4360,8 +4378,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef sensor_rolling_avg(readings: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef sensor_rolling_avg(readings: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"sensor_id\", \"reading_date\", \"rolling_avg_3\"]\n    if readings.empty:\n        return pd.DataFrame(columns=cols)\n    df = readings.copy()\n    df[\"_dt\"] = pd.to_datetime(df[\"reading_date\"], format=\"ISO8601\")\n    df = df.sort_values([\"sensor_id\", \"_dt\"]).reset_index(drop=True)\n    rolled = (\n        df.groupby(\"sensor_id\")[\"value\"]\n        .rolling(window=3, min_periods=1)\n        .mean()\n        .reset_index(level=0, drop=True)\n    )\n    df[\"rolling_avg_3\"] = rolled.round(2)\n    df[\"reading_date\"] = df[\"_dt\"].dt.strftime(\"%Y-%m-%d\")\n    return df[cols]\n",
     "hints": [
-      "Sort by `[\"sensor_id\", \"_dt\"]` and `.reset_index(drop=True)` before computing `.groupby(\"sensor_id\")[\"value\"].rolling(3, min_periods=1).mean()`.",
-      "Use `.reset_index(level=0, drop=True)` to align the MultiIndex returned by `groupby().rolling()` back to `df`."
+      "What happens to `.rolling(3)` if input dates for a sensor are unsorted or if `min_periods` defaults to `3`?",
+      "Parse dates, sort by `[\"sensor_id\", \"_dt\"]`, and `.reset_index(drop=True)` before calling `.groupby(\"sensor_id\")[\"value\"].rolling(window=3, min_periods=1).mean()`.",
+      "Drop the outer group level with `.reset_index(level=0, drop=True)`, round to 2 decimals, and format `reading_date` back to `\"%Y-%m-%d\"`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -4596,8 +4615,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef daily_revenue_complete(orders: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef daily_revenue_complete(orders: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"order_date\", \"daily_revenue\"]\n    if orders.empty:\n        return pd.DataFrame(columns=cols)\n    df = orders.copy()\n    df[\"order_date\"] = pd.to_datetime(df[\"order_date\"], format=\"ISO8601\")\n    daily = df.groupby(\"order_date\")[\"amount\"].sum()\n    full_idx = pd.date_range(daily.index.min(), daily.index.max(), freq=\"D\")\n    res = (\n        daily.reindex(full_idx, fill_value=0.0)\n        .round(2)\n        .rename_axis(\"order_date\")\n        .reset_index(name=\"daily_revenue\")\n    )\n    res[\"order_date\"] = res[\"order_date\"].dt.strftime(\"%Y-%m-%d\")\n    return res[cols]\n",
     "hints": [
-      "Aggregate by `order_date` first, then build a continuous `pd.date_range(min, max, freq=\"D\")` and `.reindex(full_idx, fill_value=0.0)`.",
-      "Format the date back to string via `.dt.strftime(\"%Y-%m-%d\")`."
+      "If `orders` only has transactions on Oct 1 and Oct 3, how do you materialize Oct 2 with `0.0` revenue?",
+      "Convert `order_date` to datetime and sum `amount` per day via `.groupby(\"order_date\")[\"amount\"].sum()`.",
+      "Build `pd.date_range(daily.index.min(), daily.index.max(), freq=\"D\")`, `.reindex(full_idx, fill_value=0.0).round(2)`, and format dates as `\"%Y-%m-%d\"`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -4782,8 +4802,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef assign_session_ids(events: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef assign_session_ids(events: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"user_id\", \"event_id\", \"session_num\"]\n    if events.empty:\n        return pd.DataFrame(columns=cols)\n    df = events.copy()\n    df[\"_ts\"] = pd.to_datetime(df[\"event_ts\"], format=\"ISO8601\").astype(\"datetime64[ns]\")\n    df = df.sort_values([\"user_id\", \"_ts\", \"event_id\"]).reset_index(drop=True)\n    gap = df.groupby(\"user_id\")[\"_ts\"].diff()\n    new_sess = gap.isna() | (gap > pd.Timedelta(minutes=30))\n    df[\"session_num\"] = new_sess.groupby(df[\"user_id\"]).cumsum().astype(\"int64\")\n    return df[cols]\n",
     "hints": [
-      "Sort by `[\"user_id\", \"_ts\", \"event_id\"]` first so timestamp ties are deterministic.",
-      "Compute `gap = df.groupby(\"user_id\")[\"_ts\"].diff()`, mark `new_sess = gap.isna() | (gap > pd.Timedelta(minutes=30))`, and take `.cumsum()` per `user_id`."
+      "Notice tie-breaking: if two events for the same user share the exact same `event_ts`, why must `event_id` be in the sort key?",
+      "Parse `event_ts`, sort by `[\"user_id\", \"_ts\", \"event_id\"]`, and compute per-user inter-event gaps with `.groupby(\"user_id\")[\"_ts\"].diff()`.",
+      "Flag new sessions where `gap.isna() | (gap > pd.Timedelta(minutes=30))`, then take `.groupby(df[\"user_id\"]).cumsum().astype(\"int64\")`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -5028,8 +5049,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef compute_unit_economics(campaigns: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef compute_unit_economics(campaigns: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"campaign_id\", \"effective_spend\", \"roas\"]\n    if campaigns.empty:\n        return pd.DataFrame(columns=cols)\n    df = campaigns.copy()\n    eff = df[\"override_spend\"].combine_first(df[\"base_spend\"]).fillna(0.0).round(2)\n    rev = df[\"revenue\"].fillna(0.0)\n    roas = np.where(eff > 0.0, (rev / eff).round(2), 0.0)\n    df[\"effective_spend\"] = eff\n    df[\"roas\"] = roas\n    return df[cols].sort_values(\"campaign_id\").reset_index(drop=True)\n",
     "hints": [
-      "`a.combine_first(b).fillna(0.0)` is the Pandas idiomatic equivalent of `COALESCE(a, b, 0.0)`.",
-      "Protect the ratio with `np.where(eff > 0.0, (rev / eff).round(2), 0.0)`."
+      "How do you express `COALESCE(override_spend, base_spend, 0.0)` across columns without `apply(axis=1)`?",
+      "Chain `df[\"override_spend\"].combine_first(df[\"base_spend\"]).fillna(0.0).round(2)` to compute `effective_spend`.",
+      "Guard against `effective_spend == 0` (SQL `NULLIF(..., 0)`) using `np.where(eff > 0.0, (rev / eff).round(2), 0.0)`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -5248,8 +5270,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef compact_event_frame(df: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef compact_event_frame(df: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"event_id\", \"event_type\", \"status_code\", \"amount\"]\n    out = df[cols].copy()\n    out[\"event_id\"] = pd.to_numeric(out[\"event_id\"], downcast=\"integer\")\n    out[\"event_type\"] = out[\"event_type\"].astype(\"category\")\n    out[\"status_code\"] = pd.to_numeric(out[\"status_code\"], downcast=\"integer\")\n    out[\"amount\"] = pd.to_numeric(out[\"amount\"], downcast=\"float\")\n    return out.sort_values(\"event_id\").reset_index(drop=True)\n",
     "hints": [
-      "Use `pd.to_numeric(col, downcast=\"integer\")` and `downcast=\"float\"`.",
-      "Convert low-cardinality string columns via `.astype(\"category\")`."
+      "What happens if you call `downcast=\"integer\"` on an empty column or a column containing nulls?",
+      "Copy only the target columns `[\"event_id\", \"event_type\", \"status_code\", \"amount\"]` first so CoW isolation holds cleanly.",
+      "Apply `pd.to_numeric(..., downcast=\"integer\")` / `downcast=\"float\"` and `.astype(\"category\")`, then sort by `event_id` and reset index."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,
@@ -5478,8 +5501,9 @@
     "starterCode": "import pandas as pd\nimport numpy as np\n\ndef apply_vectorized_discounts(txns: pd.DataFrame) -> pd.DataFrame:\n    pass\n",
     "referenceSolution": "import pandas as pd\nimport numpy as np\n\ndef apply_vectorized_discounts(txns: pd.DataFrame) -> pd.DataFrame:\n    cols = [\"tx_id\", \"customer_id\", \"discount_rate\", \"net_amount\"]\n    if txns.empty:\n        return pd.DataFrame(columns=cols)\n    df = txns.copy()\n    df[\"_dt\"] = pd.to_datetime(df[\"tx_date\"], format=\"ISO8601\")\n    df = df.sort_values([\"customer_id\", \"_dt\", \"tx_id\"]).reset_index(drop=True)\n\n    tier_clean = df[\"tier\"].astype(\"string\").str.strip().str.upper().fillna(\"\")\n    base = np.select(\n        [tier_clean.eq(\"GOLD\").to_numpy(), tier_clean.eq(\"SILVER\").to_numpy(), tier_clean.eq(\"BRONZE\").to_numpy()],\n        [0.15, 0.10, 0.05],\n        default=0.0,\n    )\n    vol_bonus = np.where(df[\"gross_amount\"].fillna(0.0) >= 1000.0, 0.05, 0.0)\n    tx_seq = df.groupby(\"customer_id\").cumcount() + 1\n    loyalty_bonus = np.where(tx_seq >= 3, 0.05, 0.0)\n\n    df[\"discount_rate\"] = np.minimum(base + vol_bonus + loyalty_bonus, 0.25).round(2)\n    df[\"net_amount\"] = (df[\"gross_amount\"] * (1.0 - df[\"discount_rate\"])).round(2)\n    return df[cols].sort_values(\"tx_id\").reset_index(drop=True)\n",
     "hints": [
-      "Replace the per-customer stateful counter with `df.sort_values([\"customer_id\", \"_dt\", \"tx_id\"]).groupby(\"customer_id\").cumcount() + 1`.",
-      "Combine `np.select` (for tiers), `np.where` (for volume and loyalty bonuses), and `np.minimum(..., 0.25)`."
+      "How can you compute a per-customer chronological transaction counter (`1, 2, 3, ...`) without `.iterrows()` or Python state?",
+      "Sort by `[\"customer_id\", \"_dt\", \"tx_id\"]` and replace the loop counter with `(df.groupby(\"customer_id\").cumcount() + 1) >= 3`.",
+      "Combine `np.select` (for normalized `tier` rates), `np.where` (for volume & loyalty bonuses), `np.minimum(..., 0.25)`, and sort output by `tx_id`."
     ],
     "timeLimitMs": 3000,
     "memoryLimitMb": 256,

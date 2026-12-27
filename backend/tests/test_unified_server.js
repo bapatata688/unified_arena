@@ -22,6 +22,9 @@ async function runTests() {
     ? fs.statSync(repoSqlProgressPath)
     : null;
 
+  const prevWriteKey = process.env.ARENA_WRITE_KEY;
+  delete process.env.ARENA_WRITE_KEY;
+
   const app = createApp({
     rateLimitMax: 30,
     rateLimitWindowMs: 10_000,
@@ -385,6 +388,96 @@ async function runTests() {
     assert.equal(socConfirm.mode, 'FULL_SOLUTION_CONFIRMED');
     console.log('[PASS] POST /api/socratic verified');
 
+    // 10b. Ordered Module Flow (/api/modules/:arena/:topicId/flow, /api/modules/progress 401/200)
+    //      & Matplotlib Analytics Charts (/api/analytics/charts/:chartType)
+    const flowRes = await fetch(`${baseUrl}/api/modules/sql/nulls/flow`);
+    assert.equal(flowRes.status, 200, 'GET /api/modules/sql/nulls/flow must return 200');
+    const flowJson = await flowRes.json();
+    assert.equal(flowJson.arena, 'sql');
+    assert.equal(flowJson.topicId, 'nulls');
+    assert.equal(flowJson.readingCompleted, false);
+    assert.equal(flowJson.videoCompleted, false);
+    assert.ok(Array.isArray(flowJson.videoMiniQuizzes) && flowJson.videoMiniQuizzes.length >= 2);
+    assert.ok(flowJson.postExerciseQuizzes && flowJson.postExerciseQuizzes['nulls-1']);
+    for (const vq of flowJson.videoMiniQuizzes) {
+      assert.equal('correctOptionIds' in vq, false);
+      assert.equal('explanation' in vq, false);
+    }
+
+    const E2E_WRITE_KEY = 'e2e-module-progress-key';
+    process.env.ARENA_WRITE_KEY = E2E_WRITE_KEY;
+    try {
+      const mod401 = await fetch(`${baseUrl}/api/modules/progress`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ arena: 'sql', topicId: 'nulls', readingCompleted: true }),
+      });
+      assert.equal(mod401.status, 401, 'POST /api/modules/progress must return 401 without X-Arena-Key');
+
+      const mod200 = await fetch(`${baseUrl}/api/modules/progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Arena-Key': E2E_WRITE_KEY,
+        },
+        body: JSON.stringify({
+          arena: 'sql',
+          topicId: 'nulls',
+          readingCompleted: true,
+          videoCompleted: true,
+        }),
+      });
+      assert.equal(mod200.status, 200, 'POST /api/modules/progress must return 200 with valid X-Arena-Key');
+      const mod200Json = await mod200.json();
+      assert.equal(mod200Json.ok, true);
+      assert.equal(mod200Json.persisted, true);
+      assert.equal(mod200Json.progress.readingCompleted, true);
+      assert.equal(mod200Json.progress.videoCompleted, true);
+
+      // Seed a daily session so study-hours-trend chart renders populated data too
+      const sessRes = await fetch(`${baseUrl}/api/sessions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Arena-Key': E2E_WRITE_KEY,
+        },
+        body: JSON.stringify({
+          sessionDate: '2027-01-05',
+          studyMinutes: 95,
+          exercisesCompleted: 4,
+          energyRating: 4,
+        }),
+      });
+      assert.equal(sessRes.status, 200);
+    } finally {
+      delete process.env.ARENA_WRITE_KEY;
+    }
+
+    const chartTrendSvg = await fetch(`${baseUrl}/api/analytics/charts/study-hours-trend?format=svg`);
+    assert.equal(chartTrendSvg.status, 200, 'study-hours-trend SVG must return 200');
+    assert.ok((chartTrendSvg.headers.get('content-type') || '').includes('image/svg+xml'));
+    const trendSvgBody = await chartTrendSvg.text();
+    assert.ok(trendSvgBody.includes('<svg') && trendSvgBody.includes('</svg>'));
+
+    const chartArenaPng = await fetch(`${baseUrl}/api/analytics/charts/arena-progress?format=png`);
+    assert.equal(chartArenaPng.status, 200, 'arena-progress PNG must return 200');
+    assert.ok((chartArenaPng.headers.get('content-type') || '').includes('image/png'));
+    const arenaPngBuf = Buffer.from(await chartArenaPng.arrayBuffer());
+    assert.equal(arenaPngBuf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+
+    const chartVelSvg = await fetch(`${baseUrl}/api/analytics/charts/milestone-velocity?format=svg`);
+    assert.equal(chartVelSvg.status, 200, 'milestone-velocity SVG must return 200');
+    assert.ok((chartVelSvg.headers.get('content-type') || '').includes('image/svg+xml'));
+    const velSvgBody = await chartVelSvg.text();
+    assert.ok(velSvgBody.includes('<svg') && velSvgBody.includes('</svg>'));
+
+    const badChartType = await fetch(`${baseUrl}/api/analytics/charts/unknown-chart?format=svg`);
+    assert.equal(badChartType.status, 400, 'Invalid chartType must return 400');
+
+    const badChartFormat = await fetch(`${baseUrl}/api/analytics/charts/study-hours-trend?format=jpg`);
+    assert.equal(badChartFormat.status, 400, 'Invalid chart format must return 400');
+    console.log('[PASS] Ordered module flow (401/200) & /api/analytics/charts SVG/PNG/400 verified');
+
     // 11. Security invariants: CORS 403, invalid JSON 400, empty 400, >10k chars 413, >64KB 413, rate limit 429
     const cors403 = await fetch(`${baseUrl}/api/arenas`, {
       headers: { Origin: 'https://evil.example.com' },
@@ -436,6 +529,8 @@ async function runTests() {
 
     console.log('\nALL UNIFIED SINGLE-SERVER E2E ACCEPTANCE TESTS PASSED!');
   } finally {
+    if (prevWriteKey === undefined) delete process.env.ARENA_WRITE_KEY;
+    else process.env.ARENA_WRITE_KEY = prevWriteKey;
     await new Promise((resolve) => server.close(resolve));
     await pool.end();
     fs.rmSync(tmpDir, { recursive: true, force: true });

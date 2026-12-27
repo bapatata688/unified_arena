@@ -28,9 +28,11 @@ import {
   buildBitacoraExport,
   getDailySessions,
   getMilestoneStates,
+  getModuleProgress,
   getProgressState,
   getQuizAttempts,
   recordQuizAttempt,
+  saveModuleProgress,
   syncProgressState,
   upsertDailySession,
   upsertMilestoneState,
@@ -198,9 +200,9 @@ export function createApp({
           .map((r) => r.problemId)
       );
 
-      const allQuizzes = loadQuizzes();
+      const allQuizzes = loadQuizzes({ quizKind: 'arena' });
       const quizIndex = new Map(allQuizzes.map((q) => [q.id, q]));
-      const quizAttempts = await getQuizAttempts({}, telemetryBaseDir);
+      const quizAttempts = await getQuizAttempts({ quizKind: 'arena' }, telemetryBaseDir);
       const latestQuizMap = new Map();
       for (const att of quizAttempts) {
         if (quizIndex.has(att.questionId)) {
@@ -326,6 +328,7 @@ export function createApp({
       isInPlace: Boolean(problem.isInPlace),
       inPlaceParam: problem.inPlaceParam || 'nums',
       unordered: Boolean(problem.unordered),
+      innerUnordered: Boolean(problem.innerUnordered),
       forbidLoops: problem.forbidLoops !== undefined ? Boolean(problem.forbidLoops) : true,
       orderMatters: problem.orderMatters !== undefined ? Boolean(problem.orderMatters) : true,
       checkIndex: Boolean(problem.checkIndex),
@@ -449,12 +452,18 @@ export function createApp({
     }
   });
 
-  // Quiz Endpoints (System Design & GCP Data Engineer)
+  // Quiz Endpoints (System Design, Data Eng, GCP DE + Video & Post-Exercise Mini-Quizzes)
   app.get('/api/quizzes', async (req, res) => {
     try {
-      const { arena, topicId, difficulty, track } = req.query || {};
-      const quizzes = loadQuizzes({ arena, topicId, difficulty, track });
-      const attempts = await getQuizAttempts({ arena, topicId }, telemetryBaseDir);
+      const { arena, topicId, difficulty, track, quizKind = 'arena', parentId } = req.query || {};
+      const validKinds = new Set(['arena', 'video', 'post_exercise', 'all']);
+      if (!validKinds.has(quizKind)) {
+        return res.status(400).json({
+          error: "Bad Request: quizKind must be one of 'arena', 'video', 'post_exercise', or 'all'.",
+        });
+      }
+      const quizzes = loadQuizzes({ arena, topicId, difficulty, track, quizKind, parentId });
+      const attempts = await getQuizAttempts({ arena, topicId, quizKind, parentId }, telemetryBaseDir);
       const latestByQuestion = new Map();
       for (const att of attempts) {
         latestByQuestion.set(att.questionId, att);
@@ -480,7 +489,7 @@ export function createApp({
 
   app.post('/api/quiz/submit', async (req, res) => {
     const body = req.body || {};
-    const { questionId, selectedOptionIds, notes } = body;
+    const { questionId, selectedOptionIds, notes, quizKind: requestedQuizKind } = body;
 
     if (typeof questionId !== 'string' || !questionId.trim()) {
       return res.status(400).json({ error: 'Bad Request: questionId must be a non-empty string.' });
@@ -500,6 +509,14 @@ export function createApp({
       return res.status(404).json({ error: `Quiz question '${questionId}' not found.` });
     }
 
+    const resolvedKind = quiz.quizKind || 'arena';
+    if (requestedQuizKind !== undefined && requestedQuizKind !== resolvedKind) {
+      return res.status(400).json({
+        error: `Bad Request: quizKind '${requestedQuizKind}' does not match question kind '${resolvedKind}'.`,
+      });
+    }
+    const resolvedParentId = quiz.parentId || '';
+
     const normalizedSelected = Array.from(new Set(selectedOptionIds.map((id) => id.trim())));
     const correctSet = new Set((quiz.correctOptionIds || []).map(String));
     const selectedSet = new Set(normalizedSelected);
@@ -516,6 +533,8 @@ export function createApp({
             questionId: quiz.id,
             arena: quiz.arena,
             topicId: quiz.topicId || '',
+            quizKind: resolvedKind,
+            parentId: resolvedParentId,
             selectedOptionIds: normalizedSelected,
             isCorrect,
             notes: typeof notes === 'string' ? notes : '',
@@ -524,12 +543,19 @@ export function createApp({
         );
       }
 
-      const arenaQuizzes = loadQuizzes({ arena: quiz.arena });
-      const arenaQuizIds = new Set(arenaQuizzes.map((q) => q.id));
-      const arenaAttempts = await getQuizAttempts({ arena: quiz.arena }, telemetryBaseDir);
+      const scopeFilter =
+        resolvedKind === 'video'
+          ? { arena: quiz.arena, topicId: quiz.topicId, quizKind: 'video' }
+          : resolvedKind === 'post_exercise'
+            ? { arena: quiz.arena, parentId: resolvedParentId, quizKind: 'post_exercise' }
+            : { arena: quiz.arena, quizKind: 'arena' };
+
+      const scopedQuizzes = loadQuizzes(scopeFilter);
+      const scopedQuizIds = new Set(scopedQuizzes.map((q) => q.id));
+      const scopedAttempts = await getQuizAttempts(scopeFilter, telemetryBaseDir);
       const latestMap = new Map();
-      for (const att of arenaAttempts) {
-        if (arenaQuizIds.has(att.questionId)) {
+      for (const att of scopedAttempts) {
+        if (scopedQuizIds.has(att.questionId)) {
           latestMap.set(att.questionId, att);
         }
       }
@@ -537,7 +563,7 @@ export function createApp({
         latestMap.set(quiz.id, { questionId: quiz.id, isCorrect });
       }
 
-      const total = arenaQuizzes.length;
+      const total = scopedQuizzes.length;
       const answered = latestMap.size;
       const correct = Array.from(latestMap.values()).filter((a) => a.isCorrect).length;
       const accuracyPct = answered > 0 ? Number(((correct / answered) * 100).toFixed(1)) : 0;
@@ -545,6 +571,9 @@ export function createApp({
       res.json({
         questionId: quiz.id,
         arena: quiz.arena,
+        topicId: quiz.topicId || '',
+        quizKind: resolvedKind,
+        parentId: resolvedParentId,
         isCorrect,
         correctOptionIds: quiz.correctOptionIds,
         explanation: quiz.explanation || '',
@@ -563,6 +592,128 @@ export function createApp({
     }
   });
 
+  // Ordered Module Flow Endpoints (Step 1 Reading -> Step 2 Video & Mini-Quiz -> Step 3 Post-Exercise)
+  app.get('/api/modules/:arena/:topicId/flow', async (req, res) => {
+    const { arena, topicId } = req.params;
+    const topic = findTopicById(topicId, arena);
+    if (!topic) {
+      return res.status(404).json({ error: `Module '${arena}/${topicId}' not found.` });
+    }
+
+    try {
+      const [progressMap, videoAttempts, postAttempts] = await Promise.all([
+        getModuleProgress({ arena, topicId }, telemetryBaseDir),
+        getQuizAttempts({ arena, topicId, quizKind: 'video' }, telemetryBaseDir),
+        getQuizAttempts({ arena, topicId, quizKind: 'post_exercise' }, telemetryBaseDir),
+      ]);
+
+      const prog = progressMap[`${arena}:${topicId}`] || null;
+
+      const latestVideo = new Map();
+      for (const att of videoAttempts) {
+        latestVideo.set(att.questionId, att);
+      }
+      const latestPost = new Map();
+      for (const att of postAttempts) {
+        latestPost.set(att.questionId, att);
+      }
+
+      const rawVideoQuizzes = loadQuizzes({ arena, topicId, quizKind: 'video' });
+      const videoMiniQuizzes = rawVideoQuizzes.map((q) => {
+        const safe = stripQuizSecrets(q);
+        const att = latestVideo.get(q.id);
+        return {
+          ...safe,
+          attempted: Boolean(att),
+          lastCorrect: att ? Boolean(att.isCorrect) : null,
+          lastSelectedOptionIds: att ? att.selectedOptionIds : [],
+        };
+      });
+      const videoQuizPassedIds = rawVideoQuizzes
+        .filter((q) => latestVideo.get(q.id)?.isCorrect)
+        .map((q) => q.id);
+
+      const rawPostQuizzes = loadQuizzes({ arena, topicId, quizKind: 'post_exercise' });
+      const postExerciseQuizzes = {};
+      const postQuizPassedIds = [];
+      for (const q of rawPostQuizzes) {
+        const safe = stripQuizSecrets(q);
+        const att = latestPost.get(q.id);
+        const key = q.parentId || q.id;
+        postExerciseQuizzes[key] = {
+          ...safe,
+          attempted: Boolean(att),
+          lastCorrect: att ? Boolean(att.isCorrect) : null,
+          lastSelectedOptionIds: att ? att.selectedOptionIds : [],
+        };
+        if (att?.isCorrect) {
+          postQuizPassedIds.push(q.id);
+        }
+      }
+
+      res.json({
+        arena,
+        topicId,
+        readingCompleted: Boolean(prog?.readingCompleted),
+        readingCompletedAt: prog?.readingCompletedAt || null,
+        videoCompleted: Boolean(prog?.videoCompleted),
+        videoCompletedAt: prog?.videoCompletedAt || null,
+        videoMiniQuizzes,
+        postExerciseQuizzes,
+        videoQuizPassedIds,
+        postQuizPassedIds,
+      });
+    } catch (err) {
+      console.error('Get module flow error:', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/modules/progress', async (req, res) => {
+    if (!isWriteAuthorized(req)) {
+      return res.status(401).json({ error: 'Unauthorized: Valid X-Arena-Key header required.' });
+    }
+
+    const { arena, topicId, readingCompleted, videoCompleted } = req.body || {};
+    if (typeof arena !== 'string' || !arena.trim() || typeof topicId !== 'string' || !topicId.trim()) {
+      return res.status(400).json({
+        error: 'Bad Request: arena and topicId must be non-empty strings.',
+      });
+    }
+    const topic = findTopicById(topicId.trim(), arena.trim());
+    if (!topic) {
+      return res.status(404).json({ error: `Module '${arena}/${topicId}' not found.` });
+    }
+
+    if (readingCompleted !== undefined && typeof readingCompleted !== 'boolean') {
+      return res.status(400).json({ error: 'Bad Request: readingCompleted must be a boolean.' });
+    }
+    if (videoCompleted !== undefined && typeof videoCompleted !== 'boolean') {
+      return res.status(400).json({ error: 'Bad Request: videoCompleted must be a boolean.' });
+    }
+    if (readingCompleted === undefined && videoCompleted === undefined) {
+      return res.status(400).json({
+        error: 'Bad Request: Provide readingCompleted and/or videoCompleted boolean.',
+      });
+    }
+
+    try {
+      const progress = await saveModuleProgress(
+        {
+          arena: arena.trim(),
+          topicId: topicId.trim(),
+          readingCompleted,
+          videoCompleted,
+        },
+        telemetryBaseDir
+      );
+      res.json({ ok: true, persisted: true, progress });
+    } catch (err) {
+      console.error('Save module progress error:', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   // Roadmap, Routine 2027, Daily Sessions, Progress Sync & Bitácora Export
   app.get('/api/roadmap', async (req, res) => {
     try {
@@ -571,14 +722,26 @@ export function createApp({
         return res.status(404).json({ error: 'Roadmap configuration not found.' });
       }
       const allProblems = loadProblems();
-      const allQuizzes = loadQuizzes();
+      const allQuizzes = loadQuizzes({ quizKind: 'arena' });
+      const allVideoQuizzes = loadQuizzes({ quizKind: 'video' });
+      const allPostQuizzes = loadQuizzes({ quizKind: 'post_exercise' });
       const problemMap = new Map(allProblems.map((p) => [p.id, p]));
       const quizMap = new Map(allQuizzes.map((q) => [q.id, q]));
 
-      const [milestoneStates, telemetry, quizAttempts] = await Promise.all([
+      const [
+        milestoneStates,
+        telemetry,
+        quizAttempts,
+        videoAttempts,
+        postAttempts,
+        moduleProgressMap,
+      ] = await Promise.all([
         getMilestoneStates(telemetryBaseDir),
         getTelemetrySummary(allProblems, telemetryBaseDir),
-        getQuizAttempts({}, telemetryBaseDir),
+        getQuizAttempts({ quizKind: 'arena' }, telemetryBaseDir),
+        getQuizAttempts({ quizKind: 'video' }, telemetryBaseDir),
+        getQuizAttempts({ quizKind: 'post_exercise' }, telemetryBaseDir),
+        getModuleProgress({}, telemetryBaseDir),
       ]);
 
       const solvedProblemIds = new Set(
@@ -595,6 +758,15 @@ export function createApp({
           .filter(([, att]) => att.isCorrect)
           .map(([qid]) => qid)
       );
+
+      const latestVideoByQ = new Map();
+      for (const att of videoAttempts) {
+        latestVideoByQ.set(att.questionId, att);
+      }
+      const latestPostByQ = new Map();
+      for (const att of postAttempts) {
+        latestPostByQ.set(att.questionId, att);
+      }
 
       const phases = Array.isArray(roadmap.phases)
         ? roadmap.phases.map((phase) => {
@@ -654,10 +826,57 @@ export function createApp({
                       ? solvedQuizIds.has(item.id)
                       : solvedProblemIds.has(item.id)
                   ).length;
+
+                  const modProg = moduleProgressMap[`${phase.arena}:${mod.topicId}`];
+                  const readingCompleted = Boolean(modProg?.readingCompleted);
+                  const videoCompleted = Boolean(modProg?.videoCompleted);
+                  const modItemIds = new Set(safeItems.map((it) => it.id));
+                  const modVideoQuizzes = allVideoQuizzes.filter(
+                    (q) => (!q.arena || q.arena === phase.arena) && q.topicId === mod.topicId
+                  );
+                  const videoQuizTotalCount = modVideoQuizzes.length;
+                  const videoQuizPassedCount = modVideoQuizzes.filter(
+                    (q) => latestVideoByQ.get(q.id)?.isCorrect
+                  ).length;
+
+                  const modPostQuizzes = allPostQuizzes.filter(
+                    (q) =>
+                      (!q.arena || q.arena === phase.arena) &&
+                      (q.topicId === mod.topicId || modItemIds.has(q.parentId))
+                  );
+                  const postQuizTotalCount = modPostQuizzes.length;
+                  const postQuizPassedCount = modPostQuizzes.filter(
+                    (q) => latestPostByQ.get(q.id)?.isCorrect
+                  ).length;
+
+                  const masteryStepsTotal =
+                    2 + videoQuizTotalCount + safeItems.length + postQuizTotalCount;
+                  const masteryStepsDone =
+                    (readingCompleted ? 1 : 0) +
+                    (videoCompleted ? 1 : 0) +
+                    videoQuizPassedCount +
+                    modCompletedCount +
+                    postQuizPassedCount;
+                  const masteryPct =
+                    masteryStepsTotal > 0
+                      ? Number(((masteryStepsDone / masteryStepsTotal) * 100).toFixed(1))
+                      : 0;
+
                   return {
                     ...mod,
                     totalCount: safeItems.length,
                     completedCount: modCompletedCount,
+                    readingCompleted,
+                    readingCompletedAt: modProg?.readingCompletedAt || null,
+                    videoCompleted,
+                    videoCompletedAt: modProg?.videoCompletedAt || null,
+                    videoQuizPassedCount,
+                    videoQuizTotalCount,
+                    postQuizPassedCount,
+                    postQuizTotalCount,
+                    masteryStepsDone,
+                    masteryStepsTotal,
+                    masteryPct,
                     items: safeItems,
                   };
                 })
@@ -672,9 +891,75 @@ export function createApp({
           })
         : [];
 
+      const crossArenaMilestones = Array.isArray(roadmap.crossArenaMilestones)
+        ? roadmap.crossArenaMilestones.map((cm) => {
+            const reqs = Array.isArray(cm.requirements)
+              ? cm.requirements.map((r) => {
+                  const threshold = Number(r.threshold || 0);
+                  let current = 0;
+                  if (Array.isArray(r.topicIds) && r.topicIds.length > 0) {
+                    const topicSet = new Set(r.topicIds);
+                    const matchingProblems = allProblems.filter(
+                      (p) => p.arena === r.arena && topicSet.has(p.topicId)
+                    );
+                    const matchingQuizzes = allQuizzes.filter(
+                      (q) => q.arena === r.arena && topicSet.has(q.topicId)
+                    );
+                    current =
+                      matchingProblems.filter((p) => solvedProblemIds.has(p.id)).length +
+                      matchingQuizzes.filter((q) => solvedQuizIds.has(q.id)).length;
+                  } else {
+                    const stat = telemetry.byArena?.[r.arena];
+                    current = stat
+                      ? stat.kind === 'quiz'
+                        ? stat.correctCount ?? 0
+                        : stat.solvedCount ?? 0
+                      : 0;
+                  }
+                  const met = current >= threshold;
+                  const progressPct =
+                    threshold > 0 ? Math.min(100, Number(((current / threshold) * 100).toFixed(1))) : 100;
+                  return {
+                    ...r,
+                    current,
+                    met,
+                    progressPct,
+                  };
+                })
+              : [];
+
+            const allMet = reqs.length > 0 && reqs.every((r) => r.met);
+            const totalRequired = reqs.reduce((acc, r) => acc + Number(r.threshold || 0), 0);
+            const totalCurrent = reqs.reduce(
+              (acc, r) => acc + Math.min(r.current, Number(r.threshold || 0)),
+              0
+            );
+            const overallPct =
+              totalRequired > 0 ? Number(((totalCurrent / totalRequired) * 100).toFixed(1)) : 0;
+            const persisted = milestoneStates[cm.id];
+            const computedStatus = allMet ? 'completed' : totalCurrent > 0 ? 'in_progress' : 'pending';
+
+            return {
+              ...cm,
+              requirements: reqs,
+              allMet,
+              overallPct,
+              status: persisted?.status
+                ? String(persisted.status).toLowerCase()
+                : computedStatus,
+              evidenceNote:
+                persisted?.evidenceNote !== undefined
+                  ? persisted.evidenceNote
+                  : cm.evidenceNote || '',
+              completedAt: persisted?.completedAt || null,
+            };
+          })
+        : undefined;
+
       res.json({
         ...roadmap,
         phases,
+        ...(crossArenaMilestones !== undefined ? { crossArenaMilestones } : {}),
         milestonesState: milestoneStates,
       });
     } catch (err) {
@@ -932,6 +1217,95 @@ export function createApp({
     }
   });
 
+  app.get('/api/analytics/charts/:chartType', async (req, res) => {
+    const chartType = String(req.params.chartType || '').trim();
+    const rawFormat = req.query?.format ? String(req.query.format).trim().toLowerCase() : 'svg';
+    if (rawFormat !== 'svg' && rawFormat !== 'png') {
+      return res.status(400).json({
+        error: "Bad Request: format must be 'svg' or 'png'.",
+        code: 'INVALID_CHART_FORMAT',
+      });
+    }
+
+    let renderProgressChart;
+    try {
+      ({ renderProgressChart } = await import('./analytics/chart_service.js'));
+    } catch (importErr) {
+      return res.status(503).json({
+        error: 'matplotlib unavailable',
+        code: 'CHART_SERVICE_UNAVAILABLE',
+        detail: importErr.message,
+      });
+    }
+
+    try {
+      const allProblems = loadProblems();
+      const [sessions, telemetry, milestoneStates] = await Promise.all([
+        getDailySessions({ limit: 90 }, telemetryBaseDir),
+        getTelemetrySummary(allProblems, telemetryBaseDir),
+        getMilestoneStates(telemetryBaseDir),
+      ]);
+
+      const roadmap = loadRoadmap();
+      const milestones = [];
+      if (roadmap && Array.isArray(roadmap.phases)) {
+        for (const phase of roadmap.phases) {
+          for (const m of phase.milestones || []) {
+            const persisted = milestoneStates[m.id];
+            milestones.push({
+              id: m.id,
+              title: m.title,
+              arena: m.arena || phase.arena,
+              threshold: m.threshold ?? 0,
+              status: persisted?.status
+                ? String(persisted.status).toLowerCase()
+                : m.status || 'pending',
+              completedAt: persisted?.completedAt || null,
+            });
+          }
+        }
+      }
+      if (roadmap && Array.isArray(roadmap.crossArenaMilestones)) {
+        for (const cm of roadmap.crossArenaMilestones) {
+          const persisted = milestoneStates[cm.id];
+          milestones.push({
+            id: cm.id,
+            title: cm.title,
+            arena: cm.afterPhaseId || 'cross-arena',
+            threshold: Array.isArray(cm.requirements)
+              ? cm.requirements.reduce((acc, r) => acc + Number(r.threshold || 0), 0)
+              : 0,
+            status: persisted?.status
+              ? String(persisted.status).toLowerCase()
+              : cm.status || 'pending',
+            completedAt: persisted?.completedAt || null,
+          });
+        }
+      }
+
+      const rendered = await renderProgressChart({
+        chartType,
+        format: rawFormat,
+        sessions,
+        byArena: telemetry.byArena || {},
+        milestones,
+      });
+
+      res.setHeader('Content-Type', rendered.contentType);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.send(rendered.bodyBuffer);
+    } catch (err) {
+      const statusCode = Number(err?.status) || 500;
+      if (statusCode >= 500) {
+        console.error('Chart render error:', err);
+      }
+      return res.status(statusCode).json({
+        error: err?.message || 'Chart generation failed',
+        code: err?.code || 'CHART_RENDER_ERROR',
+      });
+    }
+  });
+
   // Single-server static SPA serving when frontend/dist exists
   app.use((req, res, next) => {
     if (req.path.startsWith('/api/')) return next();
@@ -941,7 +1315,7 @@ export function createApp({
     next();
   });
 
-  app.get('*', (req, res, next) => {
+  app.get('*', (req, res) => {
     if (req.path.startsWith('/api/')) {
       return res.status(404).json({ error: 'API route not found' });
     }

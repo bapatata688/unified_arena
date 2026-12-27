@@ -268,6 +268,8 @@ export default function Navbar({
                   <div className="relative sm:col-span-4">
                     <Award className="w-3.5 h-3.5 text-amber-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <select
+                      id="navbar-track-select"
+                      name="certificationTrack"
                       aria-label="Certification Track"
                       value={selectedTrack}
                       onChange={(e) => onSelectTrack(e.target.value)}
@@ -284,6 +286,8 @@ export default function Navbar({
 
                   <div className="relative sm:col-span-4">
                     <select
+                      id="navbar-topic-select"
+                      name="activeTopic"
                       aria-label="Seleccionar módulo"
                       value={currentTopic?.id || ''}
                       onChange={(e) => {
@@ -306,6 +310,9 @@ export default function Navbar({
                   <div className="relative sm:col-span-4">
                     <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
+                      id="navbar-picker-search"
+                      name="pickerSearch"
+                      aria-label="Buscar en arena"
                       type="text"
                       value={pickerSearch}
                       onChange={(e) => setPickerSearch(e.target.value)}
@@ -474,8 +481,13 @@ export default function Navbar({
 
                   <form onSubmit={handleApplyKey} className="space-y-2">
                     <div className="relative">
+                      <label htmlFor="navbar-owner-key-input" className="sr-only">
+                        ARENA_WRITE_KEY
+                      </label>
                       <KeyRound className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
+                        id="navbar-owner-key-input"
+                        name="arenaWriteKey"
                         type="password"
                         value={keyInput}
                         onChange={(e) => setKeyInput(e.target.value)}
@@ -606,6 +618,8 @@ export default function Navbar({
           </div>
           <div className="p-2 border-b border-slate-800 grid grid-cols-2 gap-1.5">
             <select
+              id="navbar-mobile-topic-select"
+              name="mobileActiveTopic"
               aria-label="Seleccionar módulo móvil"
               value={currentTopic?.id || ''}
               onChange={(e) => {
@@ -623,6 +637,9 @@ export default function Navbar({
               ))}
             </select>
             <input
+              id="navbar-mobile-picker-search"
+              name="mobilePickerSearch"
+              aria-label="Buscar ejercicio móvil"
               type="text"
               value={pickerSearch}
               onChange={(e) => setPickerSearch(e.target.value)}

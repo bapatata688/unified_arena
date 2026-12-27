@@ -1,0 +1,5187 @@
+[
+  {
+    "id": "vq-sql-nulls-1",
+    "arena": "sql",
+    "topicId": "nulls",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "En SQL, ¿por qué la expresión `COALESCE(bonus, 0)` es más portable y flexible que `IFNULL(bonus, 0)` al evaluar múltiples columnas anulables?",
+    "options": [
+      {
+        "id": "A",
+        "text": "COALESCE sigue ANSI SQL, admite N argumentos y devuelve el primero no nulo en orden."
+      },
+      {
+        "id": "B",
+        "text": "IFNULL ignora los índices B+ Tree en MySQL 8 mientras COALESCE fuerza siempre un Index Scan."
+      },
+      {
+        "id": "C",
+        "text": "COALESCE convierte automáticamente cadenas vacías en valores NULL antes de aplicar el reemplazo."
+      },
+      {
+        "id": "D",
+        "text": "IFNULL evalúa las subconsultas en orden inverso y falla si el segundo argumento es entero."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "COALESCE pertenece al estándar ANSI SQL (compatible con MySQL, PostgreSQL, BigQuery y Snowflake) y evalúa una lista arbitraria de expresiones en orden cortocircuitando al hallar el primer valor distinto de NULL. IFNULL es específico de MySQL y solo admite dos argumentos; además, ninguno convierte strings vacíos ni fuerza Index Scans por sí solo.",
+    "tags": [
+      "3vl",
+      "coalesce",
+      "ansi-sql"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=X_cPXHV2NQ4",
+    "videoTitle": "SQL NULL Functions | COALESCE, ISNULL, NULLIF, IS (NOT) NULL | #SQL Course 18",
+    "certTracks": [
+      "sql-intermediate-advanced"
+    ]
+  },
+  {
+    "id": "vq-sql-nulls-2",
+    "arena": "sql",
+    "topicId": "nulls",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "Si la subconsulta en `WHERE c.id NOT IN (SELECT o.customer_id FROM Orders o)` devuelve `{1, 3, NULL}`, ¿qué ocurre bajo lógica trivalente (3VL)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "El motor descarta únicamente el valor NULL de la lista y retorna los clientes fuera de {1, 3}."
+      },
+      {
+        "id": "B",
+        "text": "La expresión evalúa a FALSE o UNKNOWN para toda fila y la consulta devuelve 0 registros."
+      },
+      {
+        "id": "C",
+        "text": "El optimizador reescribe automáticamente el predicado a NOT EXISTS sin importar si admite NULLs."
+      },
+      {
+        "id": "D",
+        "text": "SQL lanza una excepción de tipo InvalidNullComparisonError durante la ejecución de la consulta."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "En 3VL, `x NOT IN (1, 3, NULL)` equivale a `x <> 1 AND x <> 3 AND x <> NULL`. Como `x <> NULL` siempre evalúa a UNKNOWN, si `x` no coincide con 1 ni 3 la conjunción resulta `TRUE AND TRUE AND UNKNOWN = UNKNOWN`, y WHERE solo retiene filas TRUE (0 filas). El CBO solo puede reescribirlo a Anti-Join si existe restricción NOT NULL en la columna.",
+    "tags": [
+      "3vl",
+      "not-in-trap",
+      "anti-join"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=U-C44y1xBDE",
+    "videoTitle": "NOT EXISTS vs NOT IN en SQL: el NULL que hace desaparecer filas",
+    "certTracks": [
+      "sql-intermediate-advanced"
+    ]
+  },
+  {
+    "id": "vq-sql-nulls-3",
+    "arena": "sql",
+    "topicId": "nulls",
+    "quizKind": "video",
+    "type": "multi_select",
+    "difficulty": "Medium",
+    "question": "Selecciona las DOS afirmaciones verdaderas sobre `NULLIF(a, b)` y los operadores `IS NULL` / `IS DISTINCT FROM`:",
+    "options": [
+      {
+        "id": "A",
+        "text": "`NULLIF(denom, 0)` retorna NULL cuando `denom = 0`, evitando excepciones de división por cero."
+      },
+      {
+        "id": "B",
+        "text": "En SQL estándar, la comparación `NULL = NULL` evalúa a TRUE dentro de una cláusula WHERE."
+      },
+      {
+        "id": "C",
+        "text": "`IS DISTINCT FROM` compara nulos determinísticamente, dando FALSE en `NULL IS DISTINCT FROM NULL`."
+      },
+      {
+        "id": "D",
+        "text": "`COUNT(columna)` incluye filas donde `columna` es NULL dentro del conteo total retornado."
+      }
+    ],
+    "correctOptionIds": [
+      "A",
+      "C"
+    ],
+    "explanation": "A es correcta: `NULLIF(x, 0)` convierte el cero en NULL para que `num / NULL` evalúe a NULL en vez de fallar. C es correcta: `IS DISTINCT FROM` (y `<=>` en MySQL) es null-safe. B falla porque `NULL = NULL` es UNKNOWN, y D falla porque `COUNT(col)` omite los NULL (a diferencia de `COUNT(*)`).",
+    "tags": [
+      "nullif",
+      "is-distinct-from",
+      "3vl"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=X_cPXHV2NQ4",
+    "videoTitle": "SQL NULL Functions | COALESCE, ISNULL, NULLIF, IS (NOT) NULL | #SQL Course 18",
+    "certTracks": [
+      "sql-intermediate-advanced"
+    ]
+  },
+  {
+    "id": "vq-sql-rounding-1",
+    "arena": "sql",
+    "topicId": "rounding",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: Envolver el divisor con `NULLIF(COUNT(c.action), 0)` hace que una división devuelva `NULL` en lugar de lanzar error por división entre cero, permitiendo luego sustituirlo con `COALESCE(..., 0)`.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "T"
+    ],
+    "explanation": "Verdadero. `NULLIF(expr, 0)` devuelve NULL cuando `expr` vale 0; en aritmética SQL cualquier división entre NULL evalúa a NULL de forma segura sin abortar la consulta, y `COALESCE(..., 0)` permite materializar 0.00 cuando no hubo intentos.",
+    "tags": [
+      "nullif",
+      "division-by-zero",
+      "coalesce"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=cYLm__SkCiQ",
+    "videoTitle": "SQL Tutorial | How to Avoid a Divide By Zero Error in SQL | NULLIF",
+    "certTracks": [
+      "sql-intermediate-advanced"
+    ]
+  },
+  {
+    "id": "vq-sql-rounding-2",
+    "arena": "sql",
+    "topicId": "rounding",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En PostgreSQL 16 (a diferencia de MySQL 8), ¿qué sucede al ejecutar `ROUND(SUM(x) / COUNT(*), 2)` si ambas agregaciones son de tipo entero (`BIGINT`)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "PostgreSQL promueve automáticamente ambos operandos enteros a DOUBLE PRECISION antes de dividir."
+      },
+      {
+        "id": "B",
+        "text": "ROUND(double precision, integer) funciona de forma idéntica sin requerir conversión explícita a NUMERIC."
+      },
+      {
+        "id": "C",
+        "text": "PostgreSQL aplica división entera truncando decimales y falla `ROUND(..., 2)` sin cast a NUMERIC."
+      },
+      {
+        "id": "D",
+        "text": "El motor redondea usando IEEE-754 half-to-even y descarta cualquier parte fraccionaria restante."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "En PostgreSQL la división entero/entero trunca a entero (ej. `3 / 4 = 0`) y además `ROUND(val, n)` exige `NUMERIC` cuando se especifica escala `n`. Por eso es obligatorio multiplicar por `1.0` o hacer `::NUMERIC` antes de dividir y redondear.",
+    "tags": [
+      "postgres-vs-mysql",
+      "integer-division",
+      "numeric"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=7mz73uXD9DA",
+    "videoTitle": "SQL for Data Analytics - Learn SQL in 4 Hours",
+    "certTracks": [
+      "sql-intermediate-advanced"
+    ]
+  },
+  {
+    "id": "vq-sql-strings-1",
+    "arena": "sql",
+    "topicId": "strings",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "Al validar límites de texto con emojis o tildes bajo codificación UTF-8 (`utf8mb4`), ¿cuál es la diferencia exacta entre `LENGTH(s)` y `CHAR_LENGTH(s)` en MySQL?",
+    "options": [
+      {
+        "id": "A",
+        "text": "LENGTH cuenta caracteres lógicos visibles y CHAR_LENGTH cuenta solo caracteres ASCII de un byte."
+      },
+      {
+        "id": "B",
+        "text": "Ambos devuelven exactamente el mismo entero siempre que el collation sea utf8mb4_0900_ai_ci."
+      },
+      {
+        "id": "C",
+        "text": "CHAR_LENGTH incluye espacios finales rellenados y LENGTH recorta automáticamente espacios laterales."
+      },
+      {
+        "id": "D",
+        "text": "LENGTH mide la longitud en bytes almacenados, mientras CHAR_LENGTH cuenta caracteres lógicos."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "En `utf8mb4`, un emoji ocupa 4 bytes y una `ñ` ocupa 2 bytes. `LENGTH()` retorna el tamaño en bytes (4 para un emoji), mientras `CHAR_LENGTH()` (o `LENGTH()` en PostgreSQL) cuenta puntos de código / caracteres lógicos (1). El collation no cambia el conteo de bytes.",
+    "tags": [
+      "utf8mb4",
+      "char-length",
+      "strings"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=W5YA5B2RQBU",
+    "videoTitle": "SQL String Functions - Manipulate String Values - SQL Tutorial #28",
+    "certTracks": [
+      "sql-intermediate-advanced"
+    ]
+  },
+  {
+    "id": "vq-sql-strings-2",
+    "arena": "sql",
+    "topicId": "strings",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: Envolver una columna indexada en `WHERE LOWER(email) = ...` mejora automáticamente el uso de un índice B-Tree estándar sin requerir un índice funcional o expresión explícita.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "F"
+    ],
+    "explanation": "Falso. Aplicar funciones como `LOWER(col)` sobre la columna indexada rompe la propiedad SARGable e impide usar un índice B-Tree estándar, salvo que exista un índice funcional sobre `LOWER(col)` o se use un collation case-insensitive sin función.",
+    "tags": [
+      "sargability",
+      "b-tree",
+      "collation"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=GQj6_6V_jVA",
+    "videoTitle": "Advanced SQL Tutorial | String Functions + Use Cases",
+    "certTracks": [
+      "sql-intermediate-advanced"
+    ]
+  },
+  {
+    "id": "vq-sql-joins-1",
+    "arena": "sql",
+    "topicId": "joins",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En `FROM Customers c LEFT JOIN Orders o ON c.id = o.customer_id`, ¿cuál es el efecto de mover un filtro `o.status = 'PAID'` de la cláusula `ON` hacia la cláusula `WHERE`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Descarta clientes sin pedidos porque NULL = 'PAID' es UNKNOWN, volviendo el join un INNER JOIN."
+      },
+      {
+        "id": "B",
+        "text": "Mantiene idénticas todas las filas de Customers pero pone NULL en las columnas de Orders."
+      },
+      {
+        "id": "C",
+        "text": "Multiplica las filas mediante un producto cartesiano antes de aplicar el agrupamiento posterior."
+      },
+      {
+        "id": "D",
+        "text": "Fuerza al optimizador a cambiar de Hash Join a Nested Loop Join sin alterar el conjunto resultado."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "En el orden lógico de SQL, `ON` se evalúa durante la generación de la tabla externa preservando las filas de `Customers` sin match (con `o.*` en NULL). `WHERE` se evalúa después y exige `TRUE`; `NULL = 'PAID'` es `UNKNOWN`, eliminando a los clientes sin pedidos.",
+    "tags": [
+      "left-join",
+      "logical-query-processing",
+      "on-vs-where"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=9URM1_2S0ho",
+    "videoTitle": "Intermediate SQL Tutorial | Inner/Outer Joins | Use Cases",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-joins-2",
+    "arena": "sql",
+    "topicId": "joins",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "Cuando encadenas dos relaciones `1:N` independientes en una sola consulta (`Customers -> Orders` y `Customers -> SupportTickets`) antes de sumar montos, ¿qué anomalía se produce?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Eliminación automática de duplicados por parte del motor durante la fase de Hash Join."
+      },
+      {
+        "id": "B",
+        "text": "Fan-out cartesiano entre órdenes y tickets por cliente que infla las sumas multiplicativamente."
+      },
+      {
+        "id": "C",
+        "text": "Error de ambigüedad en tiempo de compilación si no se declara una clave primaria compuesta."
+      },
+      {
+        "id": "D",
+        "text": "Conversión implícita de ambos LEFT JOIN en FULL OUTER JOIN por parte del planificador."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Si un cliente tiene 3 pedidos y 4 tickets, unir ambas tablas directamente produce 3 × 4 = 12 filas por cliente, triplicando o cuadruplicando los totales. La solución canónica es pre-agregar cada relación `1:N` por `customer_id` en CTEs separadas antes de unir.",
+    "tags": [
+      "fan-out",
+      "multi-join",
+      "cte-aggregation"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=D2xUEYR-GIY",
+    "videoTitle": "Advanced SQL Full Course | Master Joins, Window Functions, Subqueries, CTEs in SQL",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-exists-1",
+    "arena": "sql",
+    "topicId": "exists_predicates",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "¿Por qué `WHERE EXISTS (SELECT 1 FROM Orders o WHERE o.customer_id = c.id)` es superior a un `INNER JOIN Orders` cuando solo deseas filtrar clientes con al menos un pedido?",
+    "options": [
+      {
+        "id": "A",
+        "text": "EXISTS ordena automáticamente la tabla externa por clave primaria sin necesidad de ORDER BY."
+      },
+      {
+        "id": "B",
+        "text": "SELECT 1 evalúa todas las columnas de Orders en memoria pero omite las filas con valores NULL."
+      },
+      {
+        "id": "C",
+        "text": "EXISTS ejecuta un Semi-Join con cortocircuito en el primer match sin duplicar filas."
+      },
+      {
+        "id": "D",
+        "text": "INNER JOIN no puede utilizar índices B-Tree en claves foráneas mientras EXISTS sí puede hacerlo."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "EXISTS implementa semánticamente un Semi-Join: detiene la búsqueda interna apenas encuentra una tupla coincidente (cortocircuito) y conserva exactamente la cardinalidad de `Customers` sin requerir `SELECT DISTINCT` para reparar fan-out de `INNER JOIN`.",
+    "tags": [
+      "exists",
+      "semi-join",
+      "short-circuit"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=BAiQq_u2pd8",
+    "videoTitle": "How to use the SQL EXISTS and NOT EXISTS conditional operators",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-exists-2",
+    "arena": "sql",
+    "topicId": "exists_predicates",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Medium",
+    "question": "Verdadero o Falso: Escribir `SELECT 1` dentro de `EXISTS (...)` es significativamente más rápido que `SELECT *` en motores modernos porque `SELECT *` obliga al motor a materializar todas las columnas.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "F"
+    ],
+    "explanation": "Falso. Es un mito clásico: el optimizador de SQL (MySQL, PostgreSQL, SQL Server) ignora la lista de proyección dentro de `EXISTS(...)` porque solo verifica existencia de tuplas (Semi-Join), aunque `SELECT 1` sigue siendo la convención idiomática más legible.",
+    "tags": [
+      "exists",
+      "select-1-myth",
+      "cbo"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=b7nttrh7ZnM",
+    "videoTitle": "How To Write SQL Server Queries Correctly: EXISTS and NOT EXISTS",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-dates-1",
+    "arena": "sql",
+    "topicId": "dates",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "Al filtrar transacciones de un mes completo sobre una columna `created_at DATETIME/TIMESTAMPTZ`, ¿por qué `created_at BETWEEN '2026-11-01' AND '2026-11-30'` es un antipatrón?",
+    "options": [
+      {
+        "id": "A",
+        "text": "BETWEEN excluye el límite inferior '2026-11-01 00:00:00' en dialectos compatibles con ANSI SQL."
+      },
+      {
+        "id": "B",
+        "text": "BETWEEN fuerza un Sequential Scan completo porque no es compatible con índices B-Tree."
+      },
+      {
+        "id": "C",
+        "text": "MySQL rechaza comparar DATETIME contra literales de fecha sin hora explícita en el filtro."
+      },
+      {
+        "id": "D",
+        "text": "'2026-11-30' equivale a medianoche 00:00:00 y omite las transacciones posteriores del día 30."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "'2026-11-30' se convierte implícitamente a '2026-11-30 00:00:00', perdiendo todas las transacciones ocurridas entre las 00:00:01 y las 23:59:59 del 30 de noviembre. El patrón SARGable y exacto es intervalo semi-abierto: `created_at >= '2026-11-01' AND created_at < '2026-12-01'`.",
+    "tags": [
+      "half-open-interval",
+      "between-trap",
+      "datetime"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=cCMKAR4EgnQ",
+    "videoTitle": "SQL Interview Prep 10: Date Functions (DATE_SUB, DATEDIFF, DATE_FORMAT)",
+    "certTracks": [
+      "sql-intermediate-advanced"
+    ]
+  },
+  {
+    "id": "vq-sql-dates-2",
+    "arena": "sql",
+    "topicId": "dates",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "En `DATEDIFF(fecha_a, fecha_b)` en MySQL frente a `fecha_a - fecha_b` en PostgreSQL, ¿qué detalle debes vigilar al calcular diferencias entre fechas?",
+    "options": [
+      {
+        "id": "A",
+        "text": "MySQL DATEDIFF(a, b) devuelve `a - b` en días; invertir argumentos cambia el signo."
+      },
+      {
+        "id": "B",
+        "text": "En PostgreSQL la resta entre dos columnas DATE devuelve siempre un string ISO-8601 formateado."
+      },
+      {
+        "id": "C",
+        "text": "En MySQL DATEDIFF incluye diferencias en horas y minutos redondeadas hacia arriba al entero."
+      },
+      {
+        "id": "D",
+        "text": "En ambos motores DATEDIFF exige un tercer parámetro obligatorio indicando la unidad temporal."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "MySQL `DATEDIFF(expr1, expr2)` toma solo 2 argumentos y retorna `expr1 - expr2` en días (ignorando la parte horaria). En PostgreSQL restar dos `DATE` devuelve directamente un `INTEGER` de días, mientras restar `TIMESTAMP` devuelve un `INTERVAL`.",
+    "tags": [
+      "datediff",
+      "mysql-vs-postgres",
+      "dates"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=RYphaulfsfc",
+    "videoTitle": "SQL DATEDIFF Function Explained",
+    "certTracks": [
+      "sql-intermediate-advanced"
+    ]
+  },
+  {
+    "id": "vq-sql-subqueries-1",
+    "arena": "sql",
+    "topicId": "subqueries",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Cuál es el riesgo de rendimiento de una subconsulta correlacionada ubicada en el `SELECT` o `WHERE` si el optimizador no logra descorrelacionarla?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Materializa toda la base de datos en disco temporal antes de leer la primera fila externa."
+      },
+      {
+        "id": "B",
+        "text": "Se ejecuta por cada tupla candidata de la consulta externa, degradando a O(N × M)."
+      },
+      {
+        "id": "C",
+        "text": "Bloquea en modo exclusivo la tabla interna durante toda la duración de la lectura analítica."
+      },
+      {
+        "id": "D",
+        "text": "Devuelve siempre NULL si la consulta externa usa alias distintos en la cláusula FROM."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Una subconsulta correlacionada depende de columnas de la consulta externa; si el CBO no logra reescribirla como Semi-Join o Derived Table + Hash Join, evalúa el subquery por cada tupla externa en patrón Nested Loop O(N × M).",
+    "tags": [
+      "correlated-subquery",
+      "cbo",
+      "complexity"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=Z0WKStK4cYw",
+    "videoTitle": "SQL Subqueries & CTEs Explained (WITH, Recursive CTE) (Part 4)",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-subqueries-2",
+    "arena": "sql",
+    "topicId": "subqueries",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: Una subconsulta escalar en la cláusula `SELECT` o comparación `=` retorna automáticamente la primera fila sin error si la subconsulta llega a producir múltiples filas.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "F"
+    ],
+    "explanation": "Falso. Una subconsulta escalar está restringida a devolver a lo sumo 1 columna y 1 fila; si devuelve más de 1 fila, el motor aborta en tiempo de ejecución con error (\"Subquery returns more than 1 row\").",
+    "tags": [
+      "scalar-subquery",
+      "cardinality",
+      "sql-errors"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=rEH6wHCF19g",
+    "videoTitle": "SQL Foundations Full Course | Tables, Joins, CTEs & Window Functions",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-ctes-1",
+    "arena": "sql",
+    "topicId": "ctes",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Cómo trata el optimizador moderno de MySQL 8.0 / PostgreSQL 12+ una CTE no recursiva referenciada una sola vez?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Siempre la materializa obligatoriamente en una tabla temporal en disco antes de continuar."
+      },
+      {
+        "id": "B",
+        "text": "La ejecuta en un hilo separado por cada columna proyectada dentro de la cláusula WITH."
+      },
+      {
+        "id": "C",
+        "text": "Aplica inlining al árbol de consulta y empuja predicados WHERE hacia abajo."
+      },
+      {
+        "id": "D",
+        "text": "Impide usar índices de las tablas base porque toda CTE destruye las estadísticas del catálogo."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Desde MySQL 8.0 (merged derived table) y PostgreSQL 12+ (`NOT MATERIALIZED` por defecto cuando se referencia una vez y no es volátil), el optimizador hace inlining de la CTE y puede aplicar Predicate Pushdown hacia las tablas base.",
+    "tags": [
+      "cte",
+      "inlining",
+      "predicate-pushdown"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=5x1uodxEIaM",
+    "videoTitle": "SQL CTE (Common Table Expression) Visually Explained | Full Guide WITH Clause | #SQL Course 28",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-ctes-2",
+    "arena": "sql",
+    "topicId": "ctes",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: En una cadena de CTEs (`WITH a AS (...), b AS (SELECT ... FROM a)`), cada CTE puede referenciar a las CTEs declaradas anteriormente en el mismo bloque `WITH`.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "T"
+    ],
+    "explanation": "Verdadero. Las CTEs declaradas en orden forman un DAG acíclico donde `b` puede leer de `a` (y así sucesivamente), separando etapas lógicas de agregación, filtrado y ranking con alta legibilidad.",
+    "tags": [
+      "chained-ctes",
+      "dag",
+      "modularity"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=9rFGR_sqprU",
+    "videoTitle": "Cómo usar CTEs (WITH) para hacer consultas más claras | WITH en SQL",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-win-1",
+    "arena": "sql",
+    "topicId": "window_functions",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "Con puntuaciones `[100, 90, 90, 80]` ordenadas descendentemente, ¿qué valores asignan respectivamente `ROW_NUMBER`, `RANK` y `DENSE_RANK` a la fila con valor `80`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "ROW_NUMBER = 4, RANK = 3, DENSE_RANK = 3"
+      },
+      {
+        "id": "B",
+        "text": "ROW_NUMBER = 3, RANK = 3, DENSE_RANK = 2"
+      },
+      {
+        "id": "C",
+        "text": "ROW_NUMBER = 4, RANK = 4, DENSE_RANK = 4"
+      },
+      {
+        "id": "D",
+        "text": "ROW_NUMBER = 4, RANK = 4, DENSE_RANK = 3"
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Las dos filas con 90 reciben rango 2 en RANK y DENSE_RANK. Al pasar a 80, ROW_NUMBER sigue secuencial (4), RANK salta el hueco del empate (4) y DENSE_RANK no deja huecos (3).",
+    "tags": [
+      "window-functions",
+      "row-number",
+      "rank-vs-dense-rank"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=5EUaRlmyoD8",
+    "videoTitle": "SQL Window Functions You MUST Know",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-win-2",
+    "arena": "sql",
+    "topicId": "window_functions",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Hard",
+    "question": "Al calcular un acumulado cronológico `SUM(amount) OVER (PARTITION BY customer_id ORDER BY tx_date)` cuando dos transacciones comparten la misma `tx_date`, ¿qué ocurre si omites `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "El marco por defecto RANGE agrupa peers de igual `tx_date` dando el mismo acumulado."
+      },
+      {
+        "id": "B",
+        "text": "SQL lanza un error de sintaxis exigiendo especificar el marco físico explícitamente cuando hay ORDER BY."
+      },
+      {
+        "id": "C",
+        "text": "El motor ordena aleatoriamente y aplica `ROWS BETWEEN 1 PRECEDING AND CURRENT ROW` automáticamente."
+      },
+      {
+        "id": "D",
+        "text": "La suma se reinicia a cero cada vez que cambia el valor de `tx_date` dentro de la partición."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Cuando hay `ORDER BY` en `OVER(...)` sin cláusula de marco explícita, el estándar ANSI aplica `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`, que incluye todos los peers con igual valor de ordenamiento. Para acumulados estrictos fila-a-fila debes agregar un desempate (`ORDER BY tx_date, id`) y/o especificar `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`.",
+    "tags": [
+      "range-vs-rows",
+      "window-frame",
+      "running-total"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=QKIGsShyEsQ",
+    "videoTitle": "SQL for Data Analytics – Intermediate Course + Project",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-win-3",
+    "arena": "sql",
+    "topicId": "window_functions",
+    "quizKind": "video",
+    "type": "multi_select",
+    "difficulty": "Medium",
+    "question": "Selecciona las DOS afirmaciones correctas sobre el procesamiento lógico y ejecución de Window Functions en SQL:",
+    "options": [
+      {
+        "id": "A",
+        "text": "Se evalúan después de FROM, WHERE, GROUP BY y HAVING, justo antes de DISTINCT y ORDER BY final."
+      },
+      {
+        "id": "B",
+        "text": "Pueden filtrarse directamente en el WHERE de la misma consulta sin envolverse en CTE o subconsulta."
+      },
+      {
+        "id": "C",
+        "text": "Preservan la cardinalidad de las filas de entrada en lugar de colapsar filas por grupo como GROUP BY."
+      },
+      {
+        "id": "D",
+        "text": "Impiden usar cláusulas GROUP BY dentro de la misma sentencia SELECT en todos los dialectos SQL."
+      }
+    ],
+    "correctOptionIds": [
+      "A",
+      "C"
+    ],
+    "explanation": "A y C son pilares de las Window Functions: ocurren después del agrupamiento (`GROUP BY`/`HAVING`) y preservan las filas resultantes. B es falsa (exigen CTE/subquery o `QUALIFY` en BigQuery/Snowflake) y D es falsa (puedes aplicar `RANK() OVER (...)` sobre columnas ya agregadas por `GROUP BY`).",
+    "tags": [
+      "logical-query-processing",
+      "window-functions"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=5EUaRlmyoD8",
+    "videoTitle": "SQL Window Functions You MUST Know",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-dedup-1",
+    "arena": "sql",
+    "topicId": "deduplication",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En pipelines CDC con entrega at-least-once, ¿por qué se prefiere deduplicación analítica (`ROW_NUMBER()`) con desempate determinista frente a `SELECT DISTINCT *`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "ROW_NUMBER() modifica físicamente los registros duplicados en disco antes de ejecutar el SELECT."
+      },
+      {
+        "id": "B",
+        "text": "SELECT DISTINCT falla cuando existen versiones del mismo ID con distinto timestamp."
+      },
+      {
+        "id": "C",
+        "text": "SELECT DISTINCT solo puede evaluar una única columna de la tabla y descarta las demás."
+      },
+      {
+        "id": "D",
+        "text": "ROW_NUMBER() siempre evita cualquier operación de ordenamiento en memoria o disco."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "En eventos CDC o perfiles actualizados, dos filas con el mismo `user_id` tienen distintos `updated_at` o atributos, por lo que `SELECT DISTINCT *` las retiene ambas. `ROW_NUMBER() OVER (PARTITION BY key ORDER BY updated_at DESC, id DESC) = 1` selecciona deterministamente la última versión.",
+    "tags": [
+      "deduplication",
+      "cdc",
+      "determinism"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=h48xzQR3wNQ",
+    "videoTitle": "How to remove Duplicate Data in SQL | SQL Query to remove duplicate",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-dedup-2",
+    "arena": "sql",
+    "topicId": "deduplication",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: Si un requerimiento de auditoría exige conservar *todos* los pedidos empatados en el monto máximo de cada cliente, `ROW_NUMBER() = 1` cumple mejor que `RANK() = 1` porque conserva todos los empates.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "F"
+    ],
+    "explanation": "Falso. `ROW_NUMBER()` siempre asigna números distintos (1, 2, ...) rompiendo empates arbitrariamente y descartando los demás; `RANK()` o `DENSE_RANK() = 1` son los que asignan rango `1` a todos los empates del máximo.",
+    "tags": [
+      "rank-vs-row-number",
+      "ties",
+      "deduplication"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=zPWSq48Id9Y",
+    "videoTitle": "Watch Me Remove Duplicate Transactions in SQL (The Right Way)",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-pivots-1",
+    "arena": "sql",
+    "topicId": "pivots",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "Al pivotar filas a columnas de forma portable con `SUM(CASE WHEN quarter = 'Q1' THEN amount ELSE 0 END)`, ¿qué sucede si omites `ELSE 0` en un producto sin ventas en Q1?",
+    "options": [
+      {
+        "id": "A",
+        "text": "El motor retorna 0 entero automáticamente gracias a la identidad aditiva de SUM."
+      },
+      {
+        "id": "B",
+        "text": "La fila completa de ese producto desaparece del resultado agrupado por GROUP BY."
+      },
+      {
+        "id": "C",
+        "text": "La celda Q1 resulta NULL en lugar de 0 al no haber valores no nulos en el grupo."
+      },
+      {
+        "id": "D",
+        "text": "SQL lanza una advertencia de agregación y omite el producto de las demás columnas."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Un `CASE WHEN` sin `ELSE` retorna `NULL` por defecto; y si todas las filas de un grupo evalúan a `NULL`, `SUM(NULL)` retorna `NULL`. Agregar `ELSE 0` (o envolver en `COALESCE`) garantiza `0`.",
+    "tags": [
+      "pivot",
+      "conditional-aggregation",
+      "nulls"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=7nPaYXgPKpA",
+    "videoTitle": "Pivoting in SQL | Create a Summary Table with CASE and GROUP BY",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-pivots-2",
+    "arena": "sql",
+    "topicId": "pivots",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Hard",
+    "question": "En problemas como HackerRank Occupations (pivotar nombres en columnas separadas sin sumar), ¿para qué sirve asignar `ROW_NUMBER() OVER (PARTITION BY occupation ORDER BY name) AS rn` antes del `GROUP BY rn`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Permite eliminar nombres duplicados alfabéticamente antes de aplicar la función MAX()."
+      },
+      {
+        "id": "B",
+        "text": "Convierte la función de agregación MAX(name) en una operación de ordenamiento O(1) sin hash."
+      },
+      {
+        "id": "C",
+        "text": "Evita que el motor genere NULLs cuando una ocupación tiene menos miembros que las otras."
+      },
+      {
+        "id": "D",
+        "text": "Crea un índice de fila `rn` que alinea el i-ésimo miembro de cada ocupación en la misma fila."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Sin `rn`, agrupar todo colapsaría todas las filas en una sola mostrando solo el `MAX(name)` por ocupación. `rn` asigna posición 1, 2, 3... dentro de cada ocupación para que `GROUP BY rn` alinee cada rango en su propia fila y `MAX(CASE ...)` extraiga el único valor no nulo de cada columna.",
+    "tags": [
+      "pivot",
+      "row-number",
+      "hackerrank"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=mKRSQLkvq2o",
+    "videoTitle": "CASE WHEN in SQL | Pivot Rows into Columns + 4 Interview Traps",
+    "certTracks": [
+      "sql-intermediate-advanced",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sql-rec-1",
+    "arena": "sql",
+    "topicId": "recursive_ctes",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Por qué las CTEs recursivas (`WITH RECURSIVE`) utilizan casi siempre `UNION ALL` en lugar de `UNION` para conectar el miembro ancla y el paso recursivo?",
+    "options": [
+      {
+        "id": "A",
+        "text": "UNION ALL evita la deduplicación global en cada iteración sobre árboles/series acíclicos."
+      },
+      {
+        "id": "B",
+        "text": "UNION ALL no soporta cláusulas WHERE en el miembro recursivo, lo cual acelera la iteración."
+      },
+      {
+        "id": "C",
+        "text": "MySQL 8 prohíbe sintácticamente el operador UNION dentro de cualquier bloque WITH RECURSIVE."
+      },
+      {
+        "id": "D",
+        "text": "UNION ALL limita automáticamente la recursión a 100 niveles sin necesidad de condición de parada."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "En árboles acíclicos (organigramas) o series de fechas crecientes cada iteración genera tuplas nuevas; `UNION ALL` evita ordenar/hashear todos los resultados previos. Nota: en grafos con posibles ciclos sí se usa `UNION` o un array/ruta de visitados más límite de profundidad (`cte_max_recursion_depth`).",
+    "tags": [
+      "recursive-cte",
+      "union-all",
+      "fixed-point"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=7hZYh9qXxe4",
+    "videoTitle": "Recursive SQL Queries Tutorial | Learn to write SQL Queries using Recursion",
+    "certTracks": [
+      "sql-intermediate-advanced"
+    ]
+  },
+  {
+    "id": "vq-sql-rec-2",
+    "arena": "sql",
+    "topicId": "recursive_ctes",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Medium",
+    "question": "Verdadero o Falso: Al generar una serie de fechas del `2023-01-01` al `2023-01-07` con `WITH RECURSIVE`, la condición de parada en el término recursivo debe ser `WHERE day <= '2023-01-07'` antes de sumar 1 día.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "F"
+    ],
+    "explanation": "Falso. Si pusieras `<= '2023-01-07'`, cuando `day` vale `2023-01-07` el paso recursivo sumaría 1 día más y generaría un registro extra para `2023-01-08`. Debe ser estrictamente `WHERE day < '2023-01-07'`.",
+    "tags": [
+      "recursive-cte",
+      "date-spine",
+      "off-by-one"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=91rHygnw8YI",
+    "videoTitle": "Recursive CTE in SQL Explained | WITH RECURSIVE, UNION ALL & SUBSTRING",
+    "certTracks": [
+      "sql-intermediate-advanced"
+    ]
+  },
+  {
+    "id": "vq-pd-map-1",
+    "arena": "pandas",
+    "topicId": "pandas-sql-mental-map",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "¿Por qué un DataFrame de Pandas respaldado por NumPy/PyArrow ejecuta operaciones columnares órdenes de magnitud más rápido que un bucle `for` con `.iterrows()`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Pandas compila automáticamente expresiones lambda a bytecode paralelo multi-hilo fuera del GIL."
+      },
+      {
+        "id": "B",
+        "text": "Opera en C/C++ sobre buffers columnares contiguos sin crear objetos Series por fila."
+      },
+      {
+        "id": "C",
+        "text": "Porque .iterrows() serializa cada fila a JSON en disco antes de devolver una tupla Python."
+      },
+      {
+        "id": "D",
+        "text": "Porque las columnas PyArrow comprimen los números en strings UTF-8 para acelerar el caché L1."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Las operaciones vectorizadas recorren arreglos contiguos en C/C++ (aprovechando localidad de caché L1/L2 e instrucciones SIMD) sin instanciar una nueva `pd.Series` Python en cada iteración como hace `.iterrows()`.",
+    "tags": [
+      "vectorization",
+      "memory-layout",
+      "pyarrow"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=ZyhVh-qRZPA",
+    "videoTitle": "Python Pandas Tutorial (Part 1): Getting Started with Data Analysis - Installation and Loading Data",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-map-2",
+    "arena": "pandas",
+    "topicId": "pandas-sql-mental-map",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: Tras filtrar o ordenar un DataFrame en Pandas, el índice original de filas se conserva intacto por defecto a menos que invoques `.reset_index(drop=True)`.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "T"
+    ],
+    "explanation": "Verdadero. Las operaciones de filtrado y `.sort_values()` preservan los labels del índice original, lo cual puede provocar desalineación silenciosa al asignar otra Series no indexada o al validar igualdad exacta de índices; `.reset_index(drop=True)` normaliza un `RangeIndex(0, n)` limpio.",
+    "tags": [
+      "index",
+      "reset-index",
+      "projection"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=zmdjNSmRXF4",
+    "videoTitle": "Python Pandas Tutorial (Part 2): DataFrame and Series Basics - Selecting Rows and Columns",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-filt-1",
+    "arena": "pandas",
+    "topicId": "pandas-vectorized-filtering",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "Al combinar dos condiciones booleanas en Pandas, ¿por qué `(df[\"a\"] > 10) & (df[\"b\"] == \"X\")` requiere obligatoriamente `&` y paréntesis alrededor de cada predicado?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Porque `&` realiza un cortocircuito perezoso en Python mientras `and` evalúa ambas columnas."
+      },
+      {
+        "id": "B",
+        "text": "Porque sin paréntesis Pandas interpreta los corchetes como slicing posicional en lugar de máscara."
+      },
+      {
+        "id": "C",
+        "text": "`and` falla por ambigüedad en Series, y `&` tiene mayor precedencia que `>` o `==`."
+      },
+      {
+        "id": "D",
+        "text": "Porque `>` retorna strings y `&` convierte automáticamente tipos booleanos a enteros de 64 bits."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "En Python `and`/`or` esperan un booleano escalar y fallan con `ValueError: The truth value of a Series is ambiguous`. Se deben usar operadores bitwise elemento a elemento (`&`, `|`, `~`), y como tienen mayor precedencia que `>`, `==`, cada comparación debe ir entre paréntesis.",
+    "tags": [
+      "boolean-mask",
+      "operator-precedence",
+      "vectorization"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=Lw2rlcxScZY",
+    "videoTitle": "Python Pandas Tutorial (Part 4): Filtering - Using Conditionals to Filter Rows and Columns",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-filt-2",
+    "arena": "pandas",
+    "topicId": "pandas-vectorized-filtering",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Cuál es la ventaja principal de usar `np.select(conditions, choices, default=...)` frente a múltiples asignaciones encadenadas con `.loc` o `.apply(axis=1)`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Permite ejecutar callbacks Python arbitrarios por fila ignorando errores de tipos mixtos."
+      },
+      {
+        "id": "B",
+        "text": "Ordena automáticamente el DataFrame según las categorías resultantes antes de retornar el resultado."
+      },
+      {
+        "id": "C",
+        "text": "Evita asignar memoria para la columna de salida mutando el buffer del índice in-place."
+      },
+      {
+        "id": "D",
+        "text": "Evalúa condiciones ordenadas vectorizadamente en C/NumPy equivalente a SQL CASE WHEN."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "`np.select` implementa el equivalente exacto de `CASE WHEN c1 THEN v1 WHEN c2 THEN v2 ELSE default END` en C/NumPy sin loops por fila ni riesgo de `SettingWithCopyWarning`.",
+    "tags": [
+      "np-select",
+      "case-when",
+      "vectorization"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=W9XjRYFkkyw",
+    "videoTitle": "Python Pandas Tutorial (Part 3): Indexes - How to Set, Reset, and Use Indexes",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-grp-1",
+    "arena": "pandas",
+    "topicId": "pandas-groupby-agg",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Qué diferencia crítica existe por defecto entre `GROUP BY col` en SQL y `df.groupby(\"col\")` en Pandas cuando la columna de agrupación contiene valores nulos (`NaN`/`None`)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "SQL agrupa los NULL juntos; Pandas los descarta por defecto salvo pasar `dropna=False`."
+      },
+      {
+        "id": "B",
+        "text": "SQL lanza una excepción si la clave tiene NULLs, mientras Pandas los agrupa por defecto."
+      },
+      {
+        "id": "C",
+        "text": "Ambos descartan automáticamente los grupos nulos a menos que se envuelva la clave en COALESCE."
+      },
+      {
+        "id": "D",
+        "text": "Pandas crea un grupo separado por cada fila nula individual sin consolidarlos en uno solo."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "En SQL `GROUP BY` trata todos los `NULL` como equivalentes formando un solo grupo. En Pandas `dropna=True` es el valor por defecto en `.groupby()`, eliminando silenciosamente las filas con clave nula; debes pasar explícitamente `dropna=False` para lograr paridad SQL.",
+    "tags": [
+      "groupby",
+      "dropna",
+      "sql-parity"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=txMdrV1Ut64",
+    "videoTitle": "Python Pandas Tutorial (Part 8): Grouping and Aggregating - Analyzing and Exploring Your Data",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-grp-2",
+    "arena": "pandas",
+    "topicId": "pandas-groupby-agg",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "Dentro de una Named Aggregation `.groupby(\"k\").agg(...)`, ¿qué distingue a `\"count\"` de `\"size\"` sobre una columna `col`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "`size` retorna el tamaño en bytes del grupo y `count` cuenta únicamente valores distintos."
+      },
+      {
+        "id": "B",
+        "text": "`count` ignora nulos (`COUNT(col)`) mientras `size` cuenta todas las filas (`COUNT(*)`)."
+      },
+      {
+        "id": "C",
+        "text": "Ambos devuelven el mismo resultado excepto cuando la columna tiene dtype category."
+      },
+      {
+        "id": "D",
+        "text": "`count` incluye nulos por defecto y `size` excluye cualquier fila con campos faltantes."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "`count` equivale a SQL `COUNT(col)` (excluye nulos), mientras `size` equivale a SQL `COUNT(*)` (cuenta todas las tuplas en el grupo sin importar nulos).",
+    "tags": [
+      "agg",
+      "count-vs-size",
+      "nulls"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=Wb2Tp35dZ-I",
+    "videoTitle": "Python Pandas Tutorial 7. Group By (Split Apply Combine)",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-join-1",
+    "arena": "pandas",
+    "topicId": "pandas-joins-antijoins",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Hard",
+    "question": "¿Qué trampa silenciosa esconde `pd.merge(left, right, on=\"customer_id\", how=\"left\")` cuando AMBAS tablas tienen filas con `customer_id` nulo (`NaN`)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "pd.merge lanza ValueError cuando detecta claves nulas en el DataFrame izquierdo de entrada."
+      },
+      {
+        "id": "B",
+        "text": "pd.merge descarta automáticamente las filas con NaN de la tabla izquierda igual que INNER JOIN."
+      },
+      {
+        "id": "C",
+        "text": "pd.merge empareja NaN con NaN provocando un producto cartesiano entre huérfanos, opuesto a SQL."
+      },
+      {
+        "id": "D",
+        "text": "pd.merge rellena las claves nulas con -1 antes de construir la tabla hash en Cython."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "A diferencia de SQL donde `NULL = NULL` evalúa a UNKNOWN y nunca empareja, `pd.merge()` por defecto trata `NaN == NaN` como clave válida en el hash join! Si ambas tablas tienen N y M filas nulas, provoca un producto cartesiano N × M; en anti-joins hay que filtrar claves nulas o hacer dropna en la tabla derecha.",
+    "tags": [
+      "merge",
+      "nan-join-trap",
+      "anti-join"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=l7UpStklGc8",
+    "videoTitle": "Video 24: Merging and Joining Data sets in Pandas",
+    "certTracks": [
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-join-2",
+    "arena": "pandas",
+    "topicId": "pandas-joins-antijoins",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "Para unir `trades` con `fx_rates` mediante `pd.merge_asof(..., on=\"ts\", by=\"currency\", direction=\"backward\")`, ¿qué precondición estricta exige Pandas?",
+    "options": [
+      {
+        "id": "A",
+        "text": "La tabla `fx_rates` debe contener exactamente una fila por cada marca temporal en `trades`."
+      },
+      {
+        "id": "B",
+        "text": "La columna de unión `ts` debe haberse convertido previamente a strings ISO-8601 formateados."
+      },
+      {
+        "id": "C",
+        "text": "Los DataFrames deben tener longitudes idénticas y el índice reiniciado con claves únicas en `by`."
+      },
+      {
+        "id": "D",
+        "text": "Ambas tablas deben estar ordenadas globalmente por `ts` ascendente y tener dtypes compatibles."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "`pd.merge_asof` ejecuta un merge-sort de dos punteros en O(N + M) asumiendo que tanto left como right están globalmente ordenados por `on` (la columna temporal/numérica) y con dtypes exactamente compatibles (ej. ambos `datetime64` o ambos `int64`).",
+    "tags": [
+      "merge-asof",
+      "time-series",
+      "joins"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=CgH6-mNnQrA",
+    "videoTitle": "Pandas merge_asof() - A Simple Guide",
+    "certTracks": [
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-win-1",
+    "arena": "pandas",
+    "topicId": "pandas-window-transform",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Cuál es la diferencia estructural clave entre `.groupby(\"dept\")[\"salary\"].mean()` y `.groupby(\"dept\")[\"salary\"].transform(\"mean\")`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "transform devuelve una Series alineada de longitud N preservando filas como OVER()."
+      },
+      {
+        "id": "B",
+        "text": "transform ordena el DataFrame automáticamente por departamento antes de calcular la media."
+      },
+      {
+        "id": "C",
+        "text": "mean preserva las N filas originales mientras transform colapsa el resultado a G grupos."
+      },
+      {
+        "id": "D",
+        "text": "transform admite múltiples funciones en una sola llamada de diccionario igual que .agg()."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "`.groupby().mean()` / `.agg()` colapsa N filas a G grupos (como `GROUP BY`). `.groupby().transform()` difunde el escalar de cada grupo de regreso a las N filas originales alineado por índice, equivalente a `AVG(salary) OVER (PARTITION BY dept)`.",
+    "tags": [
+      "transform",
+      "window-functions",
+      "cardinality"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=enkUCyaHszc",
+    "videoTitle": "Pandas Transform Method: From Beginner to PRO in One Video! 🎓",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-win-2",
+    "arena": "pandas",
+    "topicId": "pandas-window-transform",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: En Pandas, `.groupby(\"dept\")[\"salary\"].rank(method=\"min\", ascending=False)` equivale a `DENSE_RANK()` porque no deja huecos numéricos después de los empates.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "F"
+    ],
+    "explanation": "Falso. `method=\"min\"` deja huecos después de los empates (equivale a SQL `RANK()`), mientras `method=\"dense\"` es el que equivale a `DENSE_RANK()` sin huecos.",
+    "tags": [
+      "rank",
+      "dense-rank",
+      "window-functions"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=5aPaswzC2jY",
+    "videoTitle": "How to Rank Data in Pandas — Explained with Real Examples",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-win-3",
+    "arena": "pandas",
+    "topicId": "pandas-window-transform",
+    "quizKind": "video",
+    "type": "multi_select",
+    "difficulty": "Medium",
+    "question": "Selecciona las DOS afirmaciones correctas al traducir `LAG()` y `SUM() OVER (ORDER BY ...)` a Pandas:",
+    "options": [
+      {
+        "id": "A",
+        "text": "Debes ordenar explícitamente el DataFrame antes de llamar a `.groupby(...).shift(1)` porque Pandas respeta el orden físico actual."
+      },
+      {
+        "id": "B",
+        "text": "`.groupby(...).shift(1)` ordena internamente cada grupo alfabéticamente por todas las columnas antes de desplazar."
+      },
+      {
+        "id": "C",
+        "text": "`.groupby(...).cumsum()` preserva la longitud original N permitiendo calcular saldos acumulados sin bucles."
+      },
+      {
+        "id": "D",
+        "text": "`.shift(1)` rellena automáticamente la primera fila de cada grupo con `0.0` en lugar de `NaN`."
+      }
+    ],
+    "correctOptionIds": [
+      "A",
+      "C"
+    ],
+    "explanation": "A es crítica: a diferencia de `OVER (ORDER BY ...)`, `.shift()` y `.cumsum()` operan sobre el orden actual de las filas, así que debes hacer `.sort_values(...)` antes. C es correcta porque `cumsum()` preserva longitud N. B y D son falsas (`shift` produce `NaN` en el límite).",
+    "tags": [
+      "shift",
+      "cumsum",
+      "ordering"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=enkUCyaHszc",
+    "videoTitle": "Pandas Transform Method: From Beginner to PRO in One Video! 🎓",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-reshp-1",
+    "arena": "pandas",
+    "topicId": "pandas-reshaping-pivots",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Cuándo debes usar `pd.pivot_table()` en lugar de `df.pivot()` al transformar un DataFrame de formato Long a Wide?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Cuando deseas convertir columnas anchas en formato largo apilado mediante `id_vars`."
+      },
+      {
+        "id": "B",
+        "text": "Cuando hay combinaciones duplicadas de `(index, columns)` que deben agregarse vía `aggfunc`."
+      },
+      {
+        "id": "C",
+        "text": "Cuando el DataFrame tiene listas anidadas que requieren desempacarse en múltiples filas."
+      },
+      {
+        "id": "D",
+        "text": "Cuando todas las llaves de índice son únicas y buscas evitar la especificación de `fill_value`."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "`df.pivot()` realiza solo remodelado sin agregación y lanza `ValueError: Index contains duplicate entries` si existen múltiples filas para el mismo `(index, column)`. `pd.pivot_table(..., aggfunc=\"sum\", fill_value=0)` agrega duplicados.",
+    "tags": [
+      "pivot",
+      "pivot-table",
+      "reshaping"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=xSjAKdvUb3g",
+    "videoTitle": "Pretty Powerful Pandas - Reshaping with Pivot and Melt",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-reshp-2",
+    "arena": "pandas",
+    "topicId": "pandas-reshaping-pivots",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: Al expandir una columna de listas con `.explode(\"tags\")`, Pandas preserva el índice original de la fila padre en todas las filas hijas expandidas a menos que encadenes `.reset_index(drop=True)` o uses `ignore_index=True`.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "T"
+    ],
+    "explanation": "Verdadero. `.explode()` repite la etiqueta de índice original para cada elemento desanidado (útil para alinear o hacer join, pero requiere `ignore_index=True` o `.reset_index(drop=True)` cuando se espera un RangeIndex limpio).",
+    "tags": [
+      "explode",
+      "1nf",
+      "reshaping"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=NNz6yOA_G1A",
+    "videoTitle": "Python Pandas Explode Columns Tutorial",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-ts-1",
+    "arena": "pandas",
+    "topicId": "pandas-timeseries-rolling",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En Pandas, si aplicas `.groupby(\"sensor_id\")[\"value\"].rolling(window=3, min_periods=1).mean()`, ¿qué detalle de estructura devuelve el resultado?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Un DataFrame resumido con una única fila por sensor igual que `.groupby().mean()`."
+      },
+      {
+        "id": "B",
+        "text": "Una Series con índice RangeIndex reiniciado automáticamente desde cero en todo el conjunto."
+      },
+      {
+        "id": "C",
+        "text": "Un MultiIndex `(sensor_id, índice_original)` que suele exigir `.reset_index(level=0, drop=True)`."
+      },
+      {
+        "id": "D",
+        "text": "Una excepción si cualquier sensor tiene menos de 3 registros totales aunque `min_periods=1`."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "`.groupby().rolling()` antepone la clave de agrupación al índice generando un MultiIndex `(group_key, original_index)`. Para asignarlo de vuelta como columna en `df` debes alinear o hacer `.reset_index(level=0, drop=True)` (o usar `droplevel(0)`).",
+    "tags": [
+      "rolling",
+      "multiindex",
+      "time-series"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=0fWa9-Vj89g",
+    "videoTitle": "Practical Python Data Science Techniques : Time Series Analysis with Pandas | packtpub.com",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-ts-2",
+    "arena": "pandas",
+    "topicId": "pandas-timeseries-rolling",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Hard",
+    "question": "¿Cómo implementa el patrón vectorizado Gaps & Islands en Pandas la detección de nuevas sesiones de usuario cuando el intervalo entre eventos supera 30 minutos?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Ejecutando `.resample(\"30min\").count()` sobre el timestamp y descartando los bins vacíos con dropna."
+      },
+      {
+        "id": "B",
+        "text": "Aplicando `.expanding().max()` sobre los timestamps sin agrupar por la columna `user_id`."
+      },
+      {
+        "id": "C",
+        "text": "Iterando con `.rolling(\"30min\")` para reasignar IDs de sesión mediante funciones lambda en Python."
+      },
+      {
+        "id": "D",
+        "text": "Marcando `diff() > 30min` o `isna()` por usuario y acumulando con `.groupby(\"user_id\").cumsum()`."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Primero se ordena por `(user_id, ts)`, luego `.groupby(\"user_id\")[\"ts\"].diff()` marca `NaT` en el primer evento de cada usuario y el delta en los siguientes; donde `is_new = diff.isna() | (diff > 30min)`, un `.groupby(\"user_id\").cumsum()` asigna el `session_num` incremental 1, 2, 3... en O(N).",
+    "tags": [
+      "gaps-and-islands",
+      "sessionization",
+      "diff-cumsum"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=5Bv-5GCj6GQ",
+    "videoTitle": "Learn Python Pandas Expanding Easily (10 Examples)",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-perf-1",
+    "arena": "pandas",
+    "topicId": "pandas-nulls-memory-perf",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "¿Cuál es el equivalente idiomático en Pandas del patrón SQL `COALESCE(col_a, col_b, 0.0)`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "`df[\"col_a\"].combine_first(df[\"col_b\"]).fillna(0.0)`"
+      },
+      {
+        "id": "B",
+        "text": "`df[\"col_a\"].replace(0.0, df[\"col_b\"])`"
+      },
+      {
+        "id": "C",
+        "text": "`df[\"col_a\"].where(df[\"col_a\"].isna(), df[\"col_b\"])`"
+      },
+      {
+        "id": "D",
+        "text": "`df[[\"col_a\", \"col_b\"]].dropna(how=\"any\")`"
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "`s1.combine_first(s2)` sustituye únicamente los elementos nulos de `s1` con el elemento alineado de `s2`, y encadenar `.fillna(0.0)` provee el fallback final igual que `COALESCE(a, b, 0.0)`. (Nota: `where` hace lo inverso: conserva cuando la condición es True).",
+    "tags": [
+      "coalesce",
+      "combine-first",
+      "nulls"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=KdmPHEnPJPs",
+    "videoTitle": "Python Pandas Tutorial (Part 9): Cleaning Data - Casting Datatypes and Handling Missing Values",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-perf-2",
+    "arena": "pandas",
+    "topicId": "pandas-nulls-memory-perf",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En una columna de texto con baja cardinalidad (ej. `country` con 20 valores distintos en 10 millones de filas), ¿por qué convertir a `category` reduce drásticamente el consumo de RAM?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Comprime cada string individual con gzip en tiempo real dentro de un array de objetos Python."
+      },
+      {
+        "id": "B",
+        "text": "Guarda cada string único una vez en diccionario y almacena códigos enteros compactos por fila."
+      },
+      {
+        "id": "C",
+        "text": "Elimina las filas con valores repetidos dejando solo una tabla de dimensiones en memoria RAM."
+      },
+      {
+        "id": "D",
+        "text": "Convierte las cadenas a valores float32 hash irreversibles para acelerar el filtrado booleano."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "El dtype `category` implementa dictionary encoding: mantiene un índice pequeño de strings únicos (`categories`) y un buffer compacto de códigos enteros (`int8`/`int16`), ahorrando >90% de RAM frente a millones de punteros PyObject.",
+    "tags": [
+      "memory-optimization",
+      "category",
+      "downcasting"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=q3k3UrunY3M",
+    "videoTitle": "Three ways to optimize your Pandas data frame's memory footprint",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-pd-perf-3",
+    "arena": "pandas",
+    "topicId": "pandas-nulls-memory-perf",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Medium",
+    "question": "Verdadero o Falso: Hacer downcast de una columna financiera `float64` a `float32` es siempre una operación sin pérdida (lossless) sin importar la magnitud ni los decimales de los montos.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "F"
+    ],
+    "explanation": "Falso. `float32` tiene solo ~7 dígitos decimales significativos; hacer downcast de `float64` (15-17 dígitos) a `float32` en montos monetarios introduce errores de redondeo, a diferencia del downcast de `int64` a `int8`/`int16`/`int32` cuando el rango cabe.",
+    "tags": [
+      "downcasting",
+      "float32-precision",
+      "finops"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=q3k3UrunY3M",
+    "videoTitle": "Three ways to optimize your Pandas data frame's memory footprint",
+    "certTracks": [
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-rest-1",
+    "arena": "backend",
+    "topicId": "rest-http-query-params",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "Al construir un cliente HTTP con `requests.get(url, params=...)`, ¿por qué es mala práctica concatenar query parameters manualmente mediante f-strings?",
+    "options": [
+      {
+        "id": "A",
+        "text": "El parámetro `params=` comprime el cuerpo de la petición GET con gzip antes de abrir el socket."
+      },
+      {
+        "id": "B",
+        "text": "Las f-strings siempre convierten el método HTTP GET en POST cuando detectan el carácter `?`."
+      },
+      {
+        "id": "C",
+        "text": "La concatenación manual omite el percent-encoding RFC 3986, rompiendo espacios, `&` o `+`."
+      },
+      {
+        "id": "D",
+        "text": "La librería requests prohíbe leer respuestas JSON si la URL contiene un signo de interrogación."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Pasar un diccionario a `params={...}` delega en `urllib`/`requests` la codificación RFC 3986 segura de caracteres especiales (`&`, `=`, espacios, UTF-8), evitando inyección de query params y URLs malformadas.",
+    "tags": [
+      "http",
+      "query-params",
+      "requests"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=tb8gHvYlCFs",
+    "videoTitle": "Python Requests Tutorial: Request Web Pages, Download Images, POST Data, Read JSON, and More",
+    "certTracks": [
+      "rest-api-intermediate",
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-rest-2",
+    "arena": "backend",
+    "topicId": "rest-http-query-params",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En un cliente ETL Python que consulta `/products/{id}`, si el servidor responde `404 Not Found` para un ID inexistente pero `500` por fallo interno, ¿cómo debe manejarse?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Llamar `resp.raise_for_status()` sin inspeccionar `404`, tratando ambos códigos como éxito parcial."
+      },
+      {
+        "id": "B",
+        "text": "Capturar únicamente `json.JSONDecodeError` y reintentar la petición 404 indefinidamente."
+      },
+      {
+        "id": "C",
+        "text": "Ignorar todos los códigos `>= 400` y retornar un diccionario vacío independientemente del error."
+      },
+      {
+        "id": "D",
+        "text": "Verificar `if resp.status_code == 404: return None` antes de invocar `resp.raise_for_status()`."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Un `404` puede ser un resultado de negocio esperado (recurso no encontrado -> `None`), mientras `401`/`403`/`500` son errores reales que deben propagarse vía `raise_for_status()`. Verificar `404` primero evita que `raise_for_status()` lo enmascare como excepción fatal.",
+    "tags": [
+      "status-codes",
+      "404",
+      "error-handling"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=KG-7MCF6BUI",
+    "videoTitle": "APIs for Data Engineers: Requests, Pagination & Retries in Python",
+    "certTracks": [
+      "rest-api-intermediate",
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-rest-3",
+    "arena": "backend",
+    "topicId": "rest-http-query-params",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: Reutilizar un objeto `requests.Session()` en bucles de múltiples peticiones HTTP mantiene conexiones TCP/TLS abiertas (Connection Pooling), reduciendo la latencia de handshakes.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "T"
+    ],
+    "explanation": "Verdadero. `requests.Session()` reutiliza el pool subyacente de `urllib3` (HTTP Keep-Alive), evitando pagar un nuevo handshake TCP + TLS en cada página o recurso consultado.",
+    "tags": [
+      "connection-pooling",
+      "requests-session",
+      "latency"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=KG-7MCF6BUI",
+    "videoTitle": "APIs for Data Engineers: Requests, Pagination & Retries in Python",
+    "certTracks": [
+      "rest-api-intermediate",
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-page-1",
+    "arena": "backend",
+    "topicId": "rest-page-pagination",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "Al consumir un endpoint 1-indexado `?page=1` que devuelve `total_pages`, ¿cuál es la condición de terminación más limpia y segura contra colecciones vacías (`total_pages = 0`)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Iniciar en `page = 1`, leer `total_pages` en la respuesta y salir cuando `page >= total_pages`."
+      },
+      {
+        "id": "B",
+        "text": "Usar `do-while` asumiendo siempre al menos `page = 1` y `page = 2` antes de validar `total_pages`."
+      },
+      {
+        "id": "C",
+        "text": "Multiplicar `per_page * total` para estimar el número de páginas ignorando `total_pages`."
+      },
+      {
+        "id": "D",
+        "text": "Detener el bucle únicamente cuando `resp.status_code == 404` tras consultar una página inexistente."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Al iniciar en `page = 1` e inspeccionar `total_pages` en la respuesta (con condición `page >= total_pages` o `while page <= total_pages` tras la página 1, verificando si `data` está vacía), manejas correctamente `total_pages = 0`, `1` o `N` sin iteraciones extra ni bucles infinitos.",
+    "tags": [
+      "pagination",
+      "offset",
+      "termination"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=f1zggIOxmJg",
+    "videoTitle": "Python FastAPI Tutorial (Part 13): Pagination - Loading More Data with Query Parameters",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-page-2",
+    "arena": "backend",
+    "topicId": "rest-page-pagination",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Cuál es el defecto estructural fundamental de la paginación por `OFFSET` (`?page=n`) sobre un feed donde se insertan o borran filas en tiempo real mientras paginas?",
+    "options": [
+      {
+        "id": "A",
+        "text": "HTTP prohíbe enviar el parámetro `page` más de 10 veces consecutivas sobre la misma conexión TLS."
+      },
+      {
+        "id": "B",
+        "text": "Desplaza la ventana física entre llamadas provocando registros duplicados o filas saltadas."
+      },
+      {
+        "id": "C",
+        "text": "OFFSET comprime la base de datos en cada consulta bloqueando cualquier escritura entrante."
+      },
+      {
+        "id": "D",
+        "text": "Los servidores FastAPI devuelven error 422 automáticamente cuando `page` supera el valor 5."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Si se inserta una fila nueva al principio mientras pasas de la página 1 a la 2, la última fila de la página 1 se desplaza a la primera posición de la página 2 (duplicado). Además, en SQL `OFFSET 1000000` obliga a escanear y descartar 1M de filas.",
+    "tags": [
+      "offset-pagination",
+      "consistency",
+      "drift"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=powvddxPs_c",
+    "videoTitle": "Mastering API Pagination with Python & FastAPI (Limit-Offset & Cursor Explained)",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-cur-1",
+    "arena": "backend",
+    "topicId": "rest-cursor-filtering",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "Al consumir una API con Cursor Pagination (`next_cursor`), ¿qué condiciones previenen un bucle infinito ante respuestas anómalas del servidor?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Detenerse únicamente cuando el arreglo `items` tenga menos elementos que el tamaño máximo configurado."
+      },
+      {
+        "id": "B",
+        "text": "Enviar `cursor=0` en la primera llamada y sumarle `+1` numéricamente en cada iteración del cliente."
+      },
+      {
+        "id": "C",
+        "text": "Cortar si `next_cursor` es falsy o ya fue visitado en un conjunto `seen_cursors`."
+      },
+      {
+        "id": "D",
+        "text": "Reemplazar el cursor opaco por un timestamp local del cliente al momento de recibir la respuesta."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Un cursor es un token opaco (a menudo Base64 de `(ts, id)`): no debe parsearse ni incrementarse. Si `next_cursor` es falsy (`None`/`\"\"`) termina normalmente; llevar un `seen_cursors` protege contra bugs del servidor que devuelven el mismo cursor en ciclo.",
+    "tags": [
+      "cursor-pagination",
+      "keyset",
+      "safety"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=powvddxPs_c",
+    "videoTitle": "Mastering API Pagination with Python & FastAPI (Limit-Offset & Cursor Explained)",
+    "certTracks": [
+      "rest-api-intermediate",
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-cur-2",
+    "arena": "backend",
+    "topicId": "rest-cursor-filtering",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: Al ordenar un Top-N con desempate determinista en Python (ej. mayor conteo descendente y luego título ascendente), puedes usar `key=lambda x: (-x[\"count\"], x[\"title\"])` porque Python `sort()` usa Timsort estable.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "T"
+    ],
+    "explanation": "Verdadero. Negar la métrica numérica en la tupla clave ordena descendentemente por puntaje y ascendentemente por desempate lexicográfico en una sola pasada con Timsort.",
+    "tags": [
+      "sorting",
+      "tie-breaking",
+      "determinism"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=KG-7MCF6BUI",
+    "videoTitle": "APIs for Data Engineers: Requests, Pagination & Retries in Python",
+    "certTracks": [
+      "rest-api-intermediate",
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-etl-1",
+    "arena": "backend",
+    "topicId": "rest-resilient-etl",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "Cuando un endpoint responde `429 Too Many Requests` con el header `Retry-After: 2`, ¿cómo debe reaccionar un cliente ETL resiliente?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Reintentar inmediatamente en un bucle cerrado sin pausa para recuperar el slot de concurrencia."
+      },
+      {
+        "id": "B",
+        "text": "Abortar inmediatamente todo el pipeline sin reintentar porque 429 indica un payload JSON inválido."
+      },
+      {
+        "id": "C",
+        "text": "Cambiar el método de GET a POST para evitar el contador del Rate Limiter en el API Gateway."
+      },
+      {
+        "id": "D",
+        "text": "Esperar `Retry-After` (o backoff exponencial + jitter) hasta `max_retries` antes de fallar."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "HTTP 429 indica limitación de tasa transitoria; el servidor señala cuándo volver en `Retry-After`. Reintentar sin pausa agrava el bloqueo (thundering herd); esperar `Retry-After` o aplicar backoff exponencial con jitter hasta `max_retries` absorbe la congestión limpiamente.",
+    "tags": [
+      "429",
+      "retry-after",
+      "exponential-backoff"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=jQDRS7Hxdr0",
+    "videoTitle": "Retries with Exponential Backoff and Retry-After in Python",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-etl-2",
+    "arena": "backend",
+    "topicId": "rest-resilient-etl",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "Para cruzar `/users` (N usuarios) con `/orders` (M órdenes) evitando el antipatrón de peticiones `N + 1`, ¿cuál es la estrategia óptima?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Paginar ambos recursos en bulk y ejecutar un Hash Join en memoria indexado por `user_id`."
+      },
+      {
+        "id": "B",
+        "text": "Lanzar un hilo por cada usuario para invocar `/orders?user_id={id}` en paralelo sin límite."
+      },
+      {
+        "id": "C",
+        "text": "Ordenar las respuestas JSON en disco y hacer un Nested Loop leyendo línea por línea."
+      },
+      {
+        "id": "D",
+        "text": "Solicitar únicamente `/users` y estimar las órdenes por usuario mediante los metadatos de paginación."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Consultar ambos endpoints paginados en bloque e indexar un diccionario `orders_by_user[uid]` realiza un Hash Join en memoria en O(U + O) con mínimo número de viajes HTTP, eliminando las N llamadas extra por usuario.",
+    "tags": [
+      "n-plus-1",
+      "hash-join",
+      "etl"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=Hui1IvaIAfM",
+    "videoTitle": "Python Requests: How To Retry Failed Requests",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-rt-1",
+    "arena": "backend",
+    "topicId": "fastapi-routing-params",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "En FastAPI, si defines `@app.get(\"/users/{user_id}\")` donde `user_id: int` ANTES de `@app.get(\"/users/me\")`, ¿qué ocurre cuando un cliente solicita `GET /users/me`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "FastAPI evalúa rutas por especificidad y enruta automáticamente hacia `/users/me`."
+      },
+      {
+        "id": "B",
+        "text": "Starlette coincide con `{user_id}` primero y falla con HTTP 422 porque `\"me\"` no es `int`."
+      },
+      {
+        "id": "C",
+        "text": "FastAPI lanza un error de arranque impidiendo iniciar el servidor ASGI Uvicorn."
+      },
+      {
+        "id": "D",
+        "text": "El router convierte `\"me\"` en `0` mediante coerción por defecto y ejecuta la ruta dinámica."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Starlette evalúa las rutas en orden de registro secuencial. Si `/users/{user_id}` aparece primero, captura `\"me\"` como parámetro de ruta y Pydantic rechaza `\"me\"` al intentar validarlo como `int` (HTTP 422). Las rutas estáticas deben declararse siempre antes que las dinámicas.",
+    "tags": [
+      "fastapi",
+      "routing-precedence",
+      "422"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=SORiTsvnU28",
+    "videoTitle": "How to Use FastAPI: A Detailed Python Tutorial",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-rt-2",
+    "arena": "backend",
+    "topicId": "fastapi-routing-params",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Medium",
+    "question": "Verdadero o Falso: Un placeholder estándar `GET /files/{file_path}` (sin `:path`) ya captura automáticamente rutas multi-segmento con barras `/` como `reports/2027/q1.csv`.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "F"
+    ],
+    "explanation": "Falso. Por defecto `{param}` solo captura un segmento hasta el siguiente `/` y devuelve `404` ante subrutas; necesitas el convertidor `{file_path:path}` de Starlette para capturar múltiples `/`.",
+    "tags": [
+      "fastapi",
+      "path-converter",
+      "routing"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=t-prCXQGxGk",
+    "videoTitle": "FastAPI: Full Tutorial for Beginners",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-pyd-1",
+    "arena": "backend",
+    "topicId": "fastapi-pydantic-validation",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "En Pydantic v2, ¿cuál es el efecto de declarar `model_config = ConfigDict(extra=\"forbid\")` en un esquema de entrada `BaseModel`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Ignora silenciosamente cualquier campo adicional que no pertenezca al esquema tipado."
+      },
+      {
+        "id": "B",
+        "text": "Almacena los campos desconocidos en un diccionario privado `model_extra` del objeto instanciado."
+      },
+      {
+        "id": "C",
+        "text": "Si el JSON incluye campos no declarados, FastAPI rechaza el request con HTTP 422."
+      },
+      {
+        "id": "D",
+        "text": "Permite omitir campos obligatorios siempre que se incluya al menos un campo opcional."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Por defecto Pydantic v2 usa `extra=\"ignore\"` (descarta campos extra silenciosamente). Configurar `extra=\"forbid\"` implementa validación estricta de contrato rechazando propiedades desconocidas con `422`.",
+    "tags": [
+      "pydantic-v2",
+      "configdict",
+      "validation"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=w_dp6EzMST0",
+    "videoTitle": "FastAPI Tutorial EP2 - Posting Data to an API (with Pydantic)",
+    "certTracks": [
+      "python-basic",
+      "rest-api-intermediate",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-pyd-2",
+    "arena": "backend",
+    "topicId": "fastapi-pydantic-validation",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Cuándo debes usar `@model_validator(mode=\"after\")` en Pydantic v2 en lugar de `@field_validator`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Cuando únicamente deseas convertir a minúsculas un campo string individual antes de validarlo."
+      },
+      {
+        "id": "B",
+        "text": "Cuando quieres evitar que FastAPI serialice los errores de validación en formato JSON 422."
+      },
+      {
+        "id": "C",
+        "text": "Cuando necesitas capturar un header HTTP personalizado antes de entrar al cuerpo de la función."
+      },
+      {
+        "id": "D",
+        "text": "Para validar invariantes cruzadas entre múltiples campos ya tipados (ej. `end > start`)."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "`@field_validator` valida un campo aislado; `@model_validator(mode=\"after\")` recibe `self` con todos los campos ya tipados y validados individualmente para verificar reglas cruzadas entre múltiples atributos.",
+    "tags": [
+      "pydantic-v2",
+      "model-validator",
+      "invariants"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=VyoGAoxQhxM",
+    "videoTitle": "Python FastAPI Tutorial (Part 6): Completing CRUD - Update and Delete (PUT, PATCH, DELETE)",
+    "certTracks": [
+      "python-basic",
+      "rest-api-intermediate",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-err-1",
+    "arena": "backend",
+    "topicId": "fastapi-responses-errors",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "¿Qué vulnerabilidad OWASP API Security mitiga principalmente el uso de `response_model=UserPublic` en un endpoint FastAPI que lee objetos internos de base de datos?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Excessive Data Exposure (API3:2023), filtrando `hashed_password` y secretos antes de serializar."
+      },
+      {
+        "id": "B",
+        "text": "SQL Injection en parámetros de ruta al escapar comillas simples en tiempo de ejecución."
+      },
+      {
+        "id": "C",
+        "text": "Denegación de servicio por desbordamiento de pila al limitar el tamaño de las listas JSON."
+      },
+      {
+        "id": "D",
+        "text": "Cross-Site Request Forgery (CSRF) añadiendo cabeceras SameSite en cada respuesta HTTP."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "`response_model` actúa como una proyección DTO estricta en salida: aunque el dict o modelo ORM devuelto contenga `hashed_password` o `api_secret`, FastAPI valida y proyecta únicamente los campos declarados en `UserPublic`.",
+    "tags": [
+      "response-model",
+      "owasp-api3",
+      "dto"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=4WeTHD3kwIM",
+    "videoTitle": "FastAPI Tutorial #11 - Pydantic Response Models",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-err-2",
+    "arena": "backend",
+    "topicId": "fastapi-responses-errors",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Medium",
+    "question": "Verdadero o Falso: En HTTP REST, una respuesta `204 No Content` (ej. tras un `DELETE` exitoso) debe incluir un cuerpo JSON `{\"deleted\": true}` para que los clientes puedan parsearla correctamente.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "F"
+    ],
+    "explanation": "Falso. RFC 9110 prohíbe un message body en respuestas `204 No Content` (Starlette lanza `RuntimeError` si intentas enviar cuerpo con 204); por eso se retorna `Response(status_code=204)` o `None`.",
+    "tags": [
+      "http-204",
+      "http-409",
+      "rest-semantics"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=FXwBWS4qDAA",
+    "videoTitle": "Refactor a Messy FastAPI App Into Clean Architecture",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-dep-1",
+    "arena": "backend",
+    "topicId": "fastapi-deps-testing",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Qué propiedad clave ofrece `Depends()` en FastAPI respecto al testing y la arquitectura de dependencias compartidas?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Ejecuta cada dependencia una única vez al arrancar Uvicorn y comparte estado entre usuarios."
+      },
+      {
+        "id": "B",
+        "text": "Resuelve un DAG por request con caché y soporta `app.dependency_overrides` en tests."
+      },
+      {
+        "id": "C",
+        "text": "Convierte funciones síncronas bloqueantes en corrutinas nativas `asyncio` sin usar threadpools."
+      },
+      {
+        "id": "D",
+        "text": "Omite la validación de headers cuando el cliente invoca los endpoints mediante `TestClient`."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "FastAPI resuelve el grafo de `Depends()` por request (cacheando dependencias compartidas dentro del mismo request salvo `use_cache=False`) y permite sustituir dependencias reales (BD, auth) vía `app.dependency_overrides` en pruebas rápidas con `TestClient`.",
+    "tags": [
+      "depends",
+      "dependency-injection",
+      "testing"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=9gC3Ot0LoUQ",
+    "videoTitle": "Mastering API Testing with FastAPI: Databases, Dependencies, and More!",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-be-dep-2",
+    "arena": "backend",
+    "topicId": "fastapi-deps-testing",
+    "quizKind": "video",
+    "type": "multi_select",
+    "difficulty": "Medium",
+    "question": "Selecciona las DOS afirmaciones correctas sobre `PUT` vs `PATCH` y `exclude_unset=True` en FastAPI/Pydantic:",
+    "options": [
+      {
+        "id": "A",
+        "text": "PATCH aplica actualizaciones parciales mientras PUT reemplaza el recurso completo de forma idempotente."
+      },
+      {
+        "id": "B",
+        "text": "`model.model_dump(exclude_unset=True)` extrae solo los campos que el cliente envió explícitamente en el payload PATCH."
+      },
+      {
+        "id": "C",
+        "text": "`exclude_unset=True` elimina todos los campos cuyo valor sea `False` o `0` del diccionario resultante."
+      },
+      {
+        "id": "D",
+        "text": "En FastAPI, `TestClient` requiere levantar un servidor TCP real en el puerto 8000 para enviar peticiones PATCH."
+      }
+    ],
+    "correctOptionIds": [
+      "A",
+      "B"
+    ],
+    "explanation": "A y B describen el estándar de PATCH parcial en FastAPI: `model_dump(exclude_unset=True)` distingue entre un campo no enviado y un campo enviado explícitamente (incluso si vale `False`, `0` o `None`). D es falsa porque `TestClient` invoca la app ASGI en memoria.",
+    "tags": [
+      "patch-vs-put",
+      "model-dump",
+      "crud"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=XlnmN4BfCxw",
+    "videoTitle": "How I Actually Build FastAPI Backends for Production",
+    "certTracks": [
+      "rest-api-intermediate",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-arr-1",
+    "arena": "dsa",
+    "topicId": "arrays-and-hashing",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "En Two Sum con HashMap en una sola pasada (`O(N)`), ¿por qué buscas `target - num` en el diccionario *antes* de insertar `nums[i]`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Porque en Python insertar una clave antes de consultar duplica la capacidad del dict inmediatamente."
+      },
+      {
+        "id": "B",
+        "text": "Para obligar a que el índice retornado aparezca siempre ordenado de mayor a menor en la tupla."
+      },
+      {
+        "id": "C",
+        "text": "Evita emparejar un índice consigo mismo cuando `nums[i] == target / 2`."
+      },
+      {
+        "id": "D",
+        "text": "Porque consultar una clave inexistente en un dict cuesta O(N) si se ejecuta tras una inserción."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Si `target = 6` y `nums[0] = 3`, insertar `3` antes de buscar el complemento `6 - 3 = 3` haría que `nums[0]` se emparejara consigo mismo (`[0, 0]`). Consultar primero y registrar después garantiza `i != j` en tiempo O(1) amortizado por elemento.",
+    "tags": [
+      "hash-map",
+      "two-sum",
+      "invariants"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=KLlXCFG5TnA",
+    "videoTitle": "Two Sum - Leetcode 1 - HashMap - Python",
+    "certTracks": [
+      "problem-solving",
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-arr-2",
+    "arena": "dsa",
+    "topicId": "arrays-and-hashing",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En Group Anagrams, ¿por qué usar una tupla de conteo de 26 letras (`O(N · K)`) como clave hash supera a ordenar cada palabra (`O(N · K log K)`) cuando `K` es grande?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Python prohíbe usar strings ordenados como claves dentro de un `collections.defaultdict(list)`."
+      },
+      {
+        "id": "B",
+        "text": "El arreglo de 26 posiciones ordena los caracteres in-place modificando las cadenas de entrada."
+      },
+      {
+        "id": "C",
+        "text": "Una lista mutable `[0]*26` puede usarse directamente como clave en `dict` sin convertirla a tupla."
+      },
+      {
+        "id": "D",
+        "text": "La tupla de 26 enteros es hashable y evita ordenar cada cadena en `O(K log K)`."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Para alfabeto ASCII minúsculo (`a`–`z`), construir un vector de frecuencias de 26 posiciones toma O(K) lineal y convertirlo a `tuple` lo vuelve hashable en Python (`list` es mutable y unhashable). Esto reduce la complejidad de O(N·K log K) a O(N·K).",
+    "tags": [
+      "anagrams",
+      "counting-signature",
+      "complexity"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=vzdNOK2oB2E",
+    "videoTitle": "Group Anagrams - Categorize Strings by Count - Leetcode 49",
+    "certTracks": [
+      "problem-solving",
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-tp-1",
+    "arena": "dsa",
+    "topicId": "two-pointers",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: En Valid Palindrome sobre un string `s`, avanzar dos punteros `L` y `R` desde los extremos saltando caracteres no alfanuméricos logra espacio auxiliar `O(1)`, mientras crear un string limpio `\"\".join(...)` consume `O(N)` de memoria extra.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "T"
+    ],
+    "explanation": "Verdadero. Comparar in-place con índices `L` y `R` usando `.isalnum()` y `.lower()` evita asignar un nuevo buffer filtrado de tamaño O(N).",
+    "tags": [
+      "two-pointers",
+      "space-complexity",
+      "palindrome"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=jJXJ16kPFWg",
+    "videoTitle": "Valid Palindrome - Leetcode 125 - Python",
+    "certTracks": [
+      "problem-solving",
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-tp-2",
+    "arena": "dsa",
+    "topicId": "two-pointers",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En Container With Most Water (`area = min(h[L], h[R]) * (R - L)`), ¿por qué es matemáticamente seguro mover el puntero de *menor* altura hacia el centro?",
+    "options": [
+      {
+        "id": "A",
+        "text": "El ancho cae y mover el muro alto nunca supera el tope fijado por el muro bajo."
+      },
+      {
+        "id": "B",
+        "text": "Porque las alturas del arreglo están garantizadas en orden creciente a partir del índice central."
+      },
+      {
+        "id": "C",
+        "text": "Porque mover la pared más alta reduciría el área exactamente a la mitad en cada iteración del bucle."
+      },
+      {
+        "id": "D",
+        "text": "Porque el área máxima siempre ocurre en dos paredes adyacentes cuando `R - L == 1` en la entrada."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "La altura del agua está acotada por `min(h[L], h[R])`. Si `h[L] < h[R]`, cualquier pareja `(L, k)` con `k < R` tiene ancho menor y altura `<= h[L]`, por lo que nunca superará el área actual `(L, R)`. Descartar `L` poda todo ese subespacio sin perder el óptimo global.",
+    "tags": [
+      "two-pointers",
+      "greedy-proof",
+      "pruning"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=jzZsG8n2R9A",
+    "videoTitle": "3Sum - Leetcode 15 - Python",
+    "certTracks": [
+      "problem-solving",
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-stk-1",
+    "arena": "dsa",
+    "topicId": "stack-and-monotonic",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: En Valid Parentheses, si al terminar de recorrer toda la cadena `s` la pila LIFO no está vacía, el algoritmo debe retornar `True` porque todos los cierres encontrados coincidieron.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "F"
+    ],
+    "explanation": "Falso. Si la pila aún contiene elementos al final (ej. `\"(((\"` o `\"(()\"`), quedaron paréntesis abiertos sin cerrar; solo es válido si `not stack` al finalizar.",
+    "tags": [
+      "stack",
+      "valid-parentheses",
+      "edge-case"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=WTzjTskDFMg",
+    "videoTitle": "Valid Parentheses - Stack - Leetcode 20 - Python",
+    "certTracks": [
+      "problem-solving",
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-stk-2",
+    "arena": "dsa",
+    "topicId": "stack-and-monotonic",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Hard",
+    "question": "En Largest Rectangle in Histogram, ¿qué complejidad temporal alcanza el algoritmo de Pila Monótona creciente y por qué?",
+    "options": [
+      {
+        "id": "A",
+        "text": "O(N²), porque cada barra debe re-escanear todas las barras previas presentes en la pila."
+      },
+      {
+        "id": "B",
+        "text": "O(N) amortizado: cada barra entra y sale de la pila a lo sumo una vez."
+      },
+      {
+        "id": "C",
+        "text": "O(N log N), porque mantener el invariante creciente requiere ordenar la pila en cada paso."
+      },
+      {
+        "id": "D",
+        "text": "O(log N), porque el ancho máximo del rectángulo se halla mediante búsqueda binaria sobre alturas."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Aunque hay un bucle `while` dentro del `for`, cada barra es apilada (`push`) exactamente una vez y desapilada (`pop`) a lo sumo una vez, haciendo el total de operaciones de pila <= 2N = O(N) amortizado.",
+    "tags": [
+      "monotonic-stack",
+      "amortized-analysis",
+      "histogram"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=zx5Sw9130L0",
+    "videoTitle": "LARGEST RECTANGLE IN HISTOGRAM - Leetcode 84 - Python",
+    "certTracks": [
+      "problem-solving",
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-sw-1",
+    "arena": "dsa",
+    "topicId": "sliding-window",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "En Best Time to Buy and Sell Stock (una transacción), ¿qué invariante mantienen los punteros `L` (compra) y `R` (venta) al recorrer `prices`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Movemos `L` un paso a la derecha cada vez que `prices[R]` supera el promedio móvil previo."
+      },
+      {
+        "id": "B",
+        "text": "Reiniciamos ambos punteros al final del arreglo si la diferencia `prices[R] - prices[L]` es negativa."
+      },
+      {
+        "id": "C",
+        "text": "Si `prices[R] < prices[L]`, fijamos `L = R` porque todo futuro vende más caro desde allí."
+      },
+      {
+        "id": "D",
+        "text": "Ordenamos el arreglo `prices` ascendentemente antes de fijar `L = 0` y `R = len(prices) - 1`."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "No podemos ordenar porque vender debe ocurrir después de comprar (`L < R`). Si encontramos un precio más bajo en `R`, `R` domina estrictamente a `L` como mejor día de compra para cualquier día futuro `k > R`.",
+    "tags": [
+      "sliding-window",
+      "greedy",
+      "one-pass"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=1pkOgXD63yU",
+    "videoTitle": "Sliding Window: Best Time to Buy and Sell Stock - Leetcode 121 - Python",
+    "certTracks": [
+      "problem-solving",
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-sw-2",
+    "arena": "dsa",
+    "topicId": "sliding-window",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Hard",
+    "question": "En Minimum Window Substring, ¿cómo se evita verificar todo el mapa de frecuencias de `t` (`O(|Σ|)`) en cada avance del puntero derecho `R`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Ordenando los caracteres de la ventana `[L, R]` en cada paso para compararlos con `sorted(t)`."
+      },
+      {
+        "id": "B",
+        "text": "Ejecutando una búsqueda binaria sobre todas las longitudes posibles entre `1` y `len(s)`."
+      },
+      {
+        "id": "C",
+        "text": "Eliminando del string `s` todos los caracteres repetidos antes de inicializar la ventana deslizante."
+      },
+      {
+        "id": "D",
+        "text": "Con dos contadores escalares `have` y `need` de caracteres distintos ya satisfechos."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Con `need = len(countT)` y `have` incrementándose en O(1) solo cuando `window[c] == countT[c]` (y decrementándose cuando cae por debajo al encoger `L`), verificamos validez de ventana en O(1) logrando O(|S| + |T|) total.",
+    "tags": [
+      "sliding-window",
+      "frequency-map",
+      "o-n"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=jSto0O4AJbM",
+    "videoTitle": "Minimum Window Substring - Airbnb Interview Question - Leetcode 76",
+    "certTracks": [
+      "problem-solving",
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-bs-1",
+    "arena": "dsa",
+    "topicId": "binary-search",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: En Python, `(l + r) // 2` desborda enteros de 32 bits (`OverflowError`) igual que en C++ cuando `l + r > 2^31 - 1`, por lo que Python requiere `l + (r - l) // 2` para evitar fallos.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "F"
+    ],
+    "explanation": "Falso. Python usa `int` de precisión arbitraria (nunca desborda `2^31 - 1`), aunque escribir `l + (r - l) // 2` sigue siendo una excelente costumbre portable para C++/Java/Rust.",
+    "tags": [
+      "binary-search",
+      "overflow",
+      "best-practices"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=s4DPM8ct1pI",
+    "videoTitle": "Binary Search - Leetcode 704 - Python",
+    "certTracks": [
+      "problem-solving",
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-bs-2",
+    "arena": "dsa",
+    "topicId": "binary-search",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En Search in Rotated Sorted Array (`nums` sin duplicados), ¿cómo decides en cada paso qué mitad descartar en `O(log N)`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Una mitad (`[L, mid]` o `[mid, R]`) está ordenada; verificas si `target` cae dentro de ese rango."
+      },
+      {
+        "id": "B",
+        "text": "Siempre descartas la mitad derecha si `nums[mid] > nums[0]` sin importar el valor de `target`."
+      },
+      {
+        "id": "C",
+        "text": "Primero haces un escaneo lineal para restaurar la rotación y luego aplicas búsqueda binaria estándar."
+      },
+      {
+        "id": "D",
+        "text": "Comparas únicamente `nums[mid]` con `target` asumiendo que todo el arreglo crece monotónicamente."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Al partir un arreglo ordenado rotado por `mid`, siempre hay una mitad sin el punto de corte (ordenada). Si `nums[L] <= nums[mid]`, la izquierda está ordenada y comprobamos si `nums[L] <= target < nums[mid]`; de lo contrario buscamos en la otra mitad.",
+    "tags": [
+      "binary-search",
+      "rotated-array",
+      "invariant"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=U8XENwh8Oy8",
+    "videoTitle": "Search in rotated sorted array - Leetcode 33 - Python",
+    "certTracks": [
+      "problem-solving",
+      "python-basic",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-ll-1",
+    "arena": "dsa",
+    "topicId": "linked-lists",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "Al invertir una lista enlazada iterativamente (`prev, curr`), ¿por qué el enfoque iterativo suele preferirse en producción frente al recursivo?",
+    "options": [
+      {
+        "id": "A",
+        "text": "El recursivo tiene complejidad temporal O(N²) mientras el iterativo corre en O(N)."
+      },
+      {
+        "id": "B",
+        "text": "El iterativo usa O(1) espacio; el recursivo apila O(N) frames y puede causar RecursionError."
+      },
+      {
+        "id": "C",
+        "text": "El iterativo no requiere puntero `prev` porque los nodos `ListNode` tienen referencia `.prev` nativa."
+      },
+      {
+        "id": "D",
+        "text": "Python prohíbe reasignar `curr.next` dentro de llamadas recursivas sobre objetos en el heap."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Ambos corren en tiempo O(N), pero la recursión apila N marcos de llamada (`O(N)` memoria) y alcanza el `RecursionError` (~1000 frames) en listas largas, mientras el bucle iterativo usa O(1) espacio.",
+    "tags": [
+      "linked-list",
+      "iterative-vs-recursive",
+      "call-stack"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=G0_I-ZF0S38",
+    "videoTitle": "Reverse Linked List - Iterative AND Recursive - Leetcode 206 - Python",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-ll-2",
+    "arena": "dsa",
+    "topicId": "linked-lists",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "En el algoritmo Tortoise and Hare de Floyd para detectar ciclos, ¿por qué los punteros `slow` (1 paso) y `fast` (2 pasos) garantizan encontrarse si existe un ciclo?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Porque `fast` recorre la lista en sentido inverso desde el último nodo hasta alcanzar a `slow`."
+      },
+      {
+        "id": "B",
+        "text": "Porque ambos punteros siempre colisionan exactamente en el primer nodo de entrada al ciclo."
+      },
+      {
+        "id": "C",
+        "text": "Dentro del ciclo la brecha entre `fast` y `slow` cae 1 nodo por paso hasta llegar a 0."
+      },
+      {
+        "id": "D",
+        "text": "Porque el tamaño del ciclo es siempre un número par en listas simplemente enlazadas de prueba."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Una vez ambos están en el ciclo de longitud C, en cada paso la brecha se cierra exactamente en `2 - 1 = 1` posición (`(d - 1) mod C`), así que `fast` nunca salta sobre `slow` sin coincidir. (Ojo: colisionan en algún nodo del ciclo, no necesariamente en la entrada).",
+    "tags": [
+      "floyd-cycle",
+      "two-pointers",
+      "o-1-space"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=gBTe7lFR3vc",
+    "videoTitle": "Linked List Cycle - Floyd's Tortoise and Hare - Leetcode 141 - Python",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-tree-1",
+    "arena": "dsa",
+    "topicId": "trees-and-bst",
+    "quizKind": "video",
+    "type": "multi_select",
+    "difficulty": "Easy",
+    "question": "Selecciona las DOS afirmaciones correctas sobre recorridos DFS vs BFS en árboles binarios:",
+    "options": [
+      {
+        "id": "A",
+        "text": "BFS utiliza una cola FIFO (`collections.deque`) y visita los nodos nivel por nivel de arriba hacia abajo."
+      },
+      {
+        "id": "B",
+        "text": "Para un árbol completamente balanceado de N nodos, BFS consume O(N) en el último nivel (~N/2 nodos en cola)."
+      },
+      {
+        "id": "C",
+        "text": "DFS pre-order requiere siempre ordenar los hijos de cada nodo antes de bajar al siguiente nivel."
+      },
+      {
+        "id": "D",
+        "text": "Usar `list.pop(0)` en Python para BFS tiene complejidad O(1) idéntica a `deque.popleft()`."
+      }
+    ],
+    "correctOptionIds": [
+      "A",
+      "B"
+    ],
+    "explanation": "A y B son verdaderas (`deque.popleft()` es O(1), y el último nivel de un árbol binario lleno contiene ~N/2 nodos, dando espacio O(N) para BFS). D es falsa porque `list.pop(0)` desplaza todo el arreglo en O(N), degradando BFS a O(N²).",
+    "tags": [
+      "bfs",
+      "dfs",
+      "deque"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=hTM3phVI6YQ",
+    "videoTitle": "Maximum Depth of Binary Tree - 3 Solutions - Leetcode 104 - Python",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-tree-2",
+    "arena": "dsa",
+    "topicId": "trees-and-bst",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En Validate Binary Search Tree, ¿por qué verificar únicamente `node.left.val < node.val < node.right.val` en cada nodo falla?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Porque la regla del BST exige que todos los valores duplicados se inserten siempre como hijos izquierdos."
+      },
+      {
+        "id": "B",
+        "text": "Porque solo garantiza que las hojas sean menores que sus padres inmediatos pero no que el árbol esté balanceado."
+      },
+      {
+        "id": "C",
+        "text": "Porque en Python comparar `None < int` retorna `True` silenciosamente en lugar de lanzar TypeError."
+      },
+      {
+        "id": "D",
+        "text": "Un nieto derecho en el subárbol izquierdo puede violar la cota global impuesta por un ancestro."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "La invariante BST exige que *todo* el subárbol izquierdo sea `< root.val` y *todo* el subárbol derecho sea `> root.val`. Por ejemplo `[5, 1, 6, null, null, 3, 7]` cumple localmente en `6` (`3 < 6 < 7`), pero `3` está en el subárbol derecho de `5`! Se resuelve propagando `(low, high)` en DFS.",
+    "tags": [
+      "bst",
+      "tree-invariants",
+      "dfs"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=s6ATEkipzow",
+    "videoTitle": "Validate Binary Search Tree - Depth First Search - Leetcode 98",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-trie-1",
+    "arena": "dsa",
+    "topicId": "tries-prefix-trees",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Cuál es la complejidad temporal de `insert(word)`, `search(word)` y `startsWith(prefix)` en un Trie con `N` palabras almacenadas y longitud `L` de la consulta?",
+    "options": [
+      {
+        "id": "A",
+        "text": "O(L), completamente independiente del total N de palabras guardadas en el Trie."
+      },
+      {
+        "id": "B",
+        "text": "O(N · L), ya que debe compararse la cadena contra todas las ramas del Trie."
+      },
+      {
+        "id": "C",
+        "text": "O(L log N), ya que los nodos de cada nivel se buscan mediante búsqueda binaria."
+      },
+      {
+        "id": "D",
+        "text": "O(1) constante sin importar cuántos caracteres tenga la palabra o el prefijo buscado."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Cada carácter del string `word` o `prefix` desciende exactamente un nivel en el Trie usando un diccionario o arreglo de hijos (`O(1)` por carácter), por lo que toma `O(L)` pasos sin importar si hay 10 o 10 millones de palabras.",
+    "tags": [
+      "trie",
+      "prefix-tree",
+      "complexity"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=oobqoCJlHA0",
+    "videoTitle": "Implement Trie (Prefix Tree) - Leetcode 208",
+    "certTracks": [
+      "problem-solving"
+    ]
+  },
+  {
+    "id": "vq-dsa-trie-2",
+    "arena": "dsa",
+    "topicId": "tries-prefix-trees",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Hard",
+    "question": "Verdadero o Falso: En Word Search II, podar ramas vacías del Trie tras encontrar una palabra evita explorar subárboles ya agotados y reduce drásticamente el tiempo cuando muchas palabras comparten prefijos.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "T"
+    ],
+    "explanation": "Verdadero. Marcar `is_end = False` al hallar la palabra (para evitar duplicados) y podar nodos hoja sin hijos restantes evita re-visitar ramas muertas durante el backtracking en tableros grandes.",
+    "tags": [
+      "trie",
+      "backtracking",
+      "pruning"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=asbcE9mZz_U",
+    "videoTitle": "Word Search II - Backtracking Trie - Leetcode 212 - Python",
+    "certTracks": [
+      "problem-solving"
+    ]
+  },
+  {
+    "id": "vq-dsa-heap-1",
+    "arena": "dsa",
+    "topicId": "heaps-priority-queues",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "Para hallar el K-ésimo elemento *mayor* de un arreglo de `N` elementos usando un Heap acotado, ¿qué tipo de Heap usas y cuál es la complejidad?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Un Max-Heap de tamaño K (`O(N log K)`), expulsando el máximo cada vez que excede K."
+      },
+      {
+        "id": "B",
+        "text": "Un Min-Heap de tamaño K (`O(N log K)`), expulsando el menor cuando excede K."
+      },
+      {
+        "id": "C",
+        "text": "Un Min-Heap de tamaño N (`O(N)`), leyendo directamente el último índice del arreglo subyacente."
+      },
+      {
+        "id": "D",
+        "text": "Dos colas FIFO ordenadas manteniendo todos los elementos menores que el primer pivote."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Un Min-Heap de tamaño K retiene los K elementos más grandes vistos hasta el momento; su raíz (`heap[0]`) es el menor de esos K grandes, es decir, el K-ésimo mayor global. Cada inserción/pop cuesta O(log K), logrando O(N log K) tiempo y O(K) espacio.",
+    "tags": [
+      "min-heap",
+      "top-k",
+      "complexity"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=XEmy13g1Qxc",
+    "videoTitle": "Kth Largest Element in an Array - Quick Select - Leetcode 215 - Python",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-heap-2",
+    "arena": "dsa",
+    "topicId": "heaps-priority-queues",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Hard",
+    "question": "En Find Median from Data Stream usando dos Heaps (`small` Max-Heap y `large` Min-Heap), ¿qué dos invariantes garantizan `findMedian()` en `O(1)`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "`small` almacena siempre los índices pares del stream y `large` los índices impares."
+      },
+      {
+        "id": "B",
+        "text": "Ambos Heaps se mantienen completamente ordenados tras cada `addNum` en `O(N log N)`."
+      },
+      {
+        "id": "C",
+        "text": "Todo `small <= large` en valor, y `|len(small) - len(large)| <= 1` tras balancear."
+      },
+      {
+        "id": "D",
+        "text": "El tamaño de `large` debe ser siempre estrictamente el doble del tamaño de `small`."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Si `max(small) <= min(large)` y sus tamaños difieren en a lo sumo 1, la mediana es la raíz del Heap más grande (si el total es impar) o el promedio de ambas raíces (si el total es par), todo en O(1) con inserciones O(log N).",
+    "tags": [
+      "two-heaps",
+      "streaming-median",
+      "invariants"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=itmhHWaHupI",
+    "videoTitle": "Find Median from Data Stream - Heap & Priority Queue - Leetcode 295",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-graph-1",
+    "arena": "dsa",
+    "topicId": "graphs-and-topological-sort",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En Number of Islands sobre una cuadrícula `M × N`, ¿qué previene entrar en recursión o bucle infinito al recorrer tierra adyacente con DFS/BFS?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Limitar el recorrido únicamente a moverse hacia la derecha y hacia abajo en la matriz."
+      },
+      {
+        "id": "B",
+        "text": "Ordenar las coordenadas de tierra por fila antes de iniciar el conteo de componentes."
+      },
+      {
+        "id": "C",
+        "text": "Contar solo las celdas que tienen al menos dos vecinos `\"0\"` adyacentes en diagonal."
+      },
+      {
+        "id": "D",
+        "text": "Marcar cada celda como visitada al descubrirla/encolarla (mutando a `\"0\"` o en `visited`)."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Una cuadrícula es un grafo no dirigido con ciclos de longitud 4; marcar cada celda al visitarla (o en BFS justo al momento de encolar, no al desencolar) asegura que cada celda se procese O(1) veces, dando tiempo O(M × N).",
+    "tags": [
+      "grid-bfs-dfs",
+      "visited-set",
+      "connected-components"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=pV2kpPD66nE",
+    "videoTitle": "NUMBER OF ISLANDS - Leetcode 200 - Python",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-graph-2",
+    "arena": "dsa",
+    "topicId": "graphs-and-topological-sort",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En Course Schedule usando el algoritmo de Kahn (BFS topológico con `indegree`), ¿cómo detectas de forma exacta si el grafo dirigido contiene un ciclo?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Al vaciarse la cola, la cantidad de cursos procesados es menor que `numCourses`."
+      },
+      {
+        "id": "B",
+        "text": "Al iniciar el algoritmo ningún nodo tiene `indegree > 1` en la lista de adyacencia."
+      },
+      {
+        "id": "C",
+        "text": "Un nodo aparece más de una vez como prerrequisito de entrada en el arreglo original."
+      },
+      {
+        "id": "D",
+        "text": "El algoritmo termina antes de completar V + E iteraciones sobre las aristas del grafo."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Los nodos pertenecientes a un ciclo (o que dependen de un ciclo) nunca reducen su `indegree` a 0, por lo que jamás entran en la cola. Si `visited_count < numCourses`, existe al menos un ciclo.",
+    "tags": [
+      "topological-sort",
+      "kahns-algorithm",
+      "cycle-detection"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=EgI5nU9etnU",
+    "videoTitle": "Course Schedule - Graph Adjacency List - Leetcode 207",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-int-1",
+    "arena": "dsa",
+    "topicId": "intervals-and-events",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En Merge Intervals, tras ordenar por `start`, ¿cuándo se fusiona el intervalo actual `[s, e]` con el último intervalo fusionado `[last_s, last_e]`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Solo cuando `e <= last_e`, porque de lo contrario ambos rangos son disjuntos."
+      },
+      {
+        "id": "B",
+        "text": "Cuando `s <= last_e`, actualizando `last_e = max(last_e, e)`."
+      },
+      {
+        "id": "C",
+        "text": "Únicamente si `s == last_s` y la longitud del nuevo intervalo supera al anterior."
+      },
+      {
+        "id": "D",
+        "text": "Cuando `s > last_e`, reemplazando el inicio anterior por el nuevo inicio."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Al estar ordenados por inicio (`last_s <= s`), existe solapamiento si y solo si el nuevo inicio cae antes o en el fin actual (`s <= last_e`). El fin combinado debe ser `max(last_e, e)` para cubrir el caso en que el nuevo intervalo quede contenido dentro del previo.",
+    "tags": [
+      "merge-intervals",
+      "sorting",
+      "intervals"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=44H3cEC2fFM",
+    "videoTitle": "Merge Intervals - Sorting - Leetcode 56",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-int-2",
+    "arena": "dsa",
+    "topicId": "intervals-and-events",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "Para maximizar intervalos no solapados (Non-overlapping Intervals), ¿por qué la heurística voraz ordena por tiempo de *finalización* (`end`) ascendente en lugar de *inicio* o *duración*?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Ordenar por `end` garantiza que todos los intervalos tengan exactamente la misma duración."
+      },
+      {
+        "id": "B",
+        "text": "Porque ordenar por `start` siempre produce un grafo cíclico de dependencias entre eventos."
+      },
+      {
+        "id": "C",
+        "text": "Terminar antes deja el mayor margen temporal libre para intervalos futuros sin solape."
+      },
+      {
+        "id": "D",
+        "text": "Porque el intervalo que termina primero es matemáticamente siempre el de menor duración."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Es el clásico Interval Scheduling Greedy: elegir el intervalo que termina antes domina a cualquier otra elección porque libera la línea de tiempo lo antes posible para encajar más intervalos posteriores. Ordenar por duración falla en casos con puentes cortos entre dos intervalos largos.",
+    "tags": [
+      "greedy",
+      "interval-scheduling",
+      "non-overlapping"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=nONCGxWoUfM",
+    "videoTitle": "Non-Overlapping Intervals - Leetcode 435 - Python",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-dp-1",
+    "arena": "dsa",
+    "topicId": "dynamic-programming",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: En Climbing Stairs, la transición Bottom-Up `dp[i] = dp[i-1] + dp[i-2]` depende únicamente de los últimos 2 estados, por lo que su espacio puede optimizarse de `O(N)` a `O(1)`.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "T"
+    ],
+    "explanation": "Verdadero. Al igual que Fibonacci, solo necesitas dos variables escalares (`one`, `two`) deslizándose hacia adelante, bajando la memoria de un arreglo `O(N)` a `O(1)`.",
+    "tags": [
+      "dp",
+      "space-optimization",
+      "fibonacci"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=Y0lT9Fck7qI",
+    "videoTitle": "Climbing Stairs - Dynamic Programming - Leetcode 70 - Python",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-dsa-dp-2",
+    "arena": "dsa",
+    "topicId": "dynamic-programming",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En Coin Change (mínimo número de monedas para sumar `amount`), ¿por qué un enfoque Greedy tomando siempre la moneda más grande falla para monedas como `[1, 3, 4]` y `amount = 6`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Greedy entra en bucle infinito porque `6 % 4 != 0` en denominaciones no canónicas."
+      },
+      {
+        "id": "B",
+        "text": "DP falla cuando existe una moneda de valor `1` y por eso se requiere Greedy en esos casos."
+      },
+      {
+        "id": "C",
+        "text": "Greedy solo funciona si la cantidad de monedas disponibles en cada denominación es finita."
+      },
+      {
+        "id": "D",
+        "text": "Greedy elige `4 + 1 + 1` (3 monedas), mientras el óptimo DP es `3 + 3` (2 monedas)."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Para sistemas monetarios arbitrarios no existe propiedad de elección voraz (`4 + 1 + 1 = 3` monedas vs `3 + 3 = 2` monedas). DP Bottom-Up evalúa `dp[a] = min(dp[a], 1 + dp[a - c])` explorando todas las transiciones válidas en `O(amount × len(coins))`.",
+    "tags": [
+      "dp",
+      "coin-change",
+      "greedy-counterexample"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=H9bfqozjoqs",
+    "videoTitle": "Coin Change - Dynamic Programming Bottom Up - Leetcode 322",
+    "certTracks": [
+      "problem-solving",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-scale-1",
+    "arena": "system-design",
+    "topicId": "sd-fundamentals-scale",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En Consistent Hashing con `N` nodos físicos y `K` llaves, ¿aproximadamente cuántas llaves deben remigrarse al añadir o perder 1 nodo, y qué resuelven los Virtual Nodes (vnodes)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Solo ~K/N llaves migran; los vnodes reparten la carga en el anillo mitigando hot spots."
+      },
+      {
+        "id": "B",
+        "text": "Todas las K llaves deben rehashearse; los vnodes replican cada dato 3 veces síncronamente."
+      },
+      {
+        "id": "C",
+        "text": "Cero llaves se mueven; los vnodes comprimen el espacio de hash de 128 bits a 16 bits."
+      },
+      {
+        "id": "D",
+        "text": "Exactamente la mitad (K/2) de las llaves cambian de dueño; los vnodes eliminan TCP."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Frente a `hash(k) % N` que remapea casi el 100% de las llaves al cambiar `N`, Consistent Hashing solo mueve `~K/N` llaves vecinas en el anillo. Sin vnodes, pocos nodos físicos generan arcos desiguales (skew); cientos de vnodes por nodo físico suavizan la varianza estadística.",
+    "tags": [
+      "consistent-hashing",
+      "vnodes",
+      "sharding"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=UF9Iqmg94tk",
+    "videoTitle": "Consistent Hashing | Algorithms You Should Know #1",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-scale-2",
+    "arena": "system-design",
+    "topicId": "sd-fundamentals-scale",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Medium",
+    "question": "Verdadero o Falso: Según la teoría de colas M/M/1 y la Ley de Little (`L = λ × W`), operar un pool de workers al 95% de utilización promedio mantiene la latencia p99 casi plana igual que al 50%.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "F"
+    ],
+    "explanation": "Falso. En colas M/M/1 el tiempo de espera crece proporcional a `1 / (1 - ρ)` donde `ρ` es la utilización: por encima de ~70–80%, pequeñas ráfagas de llegada provocan explosión hiperbólica de colas y latencia p99.",
+    "tags": [
+      "littles-law",
+      "queuing-theory",
+      "p99"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=vccwdhfqIrI",
+    "videoTitle": "Consistent Hashing: Easy Explanation for System Design Interviews",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-stor-1",
+    "arena": "system-design",
+    "topicId": "sd-storage-indexing",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Por qué los motores RDBMS (InnoDB, PostgreSQL) prefieren índices `B+ Tree` sobre `B-Tree` clásicos para consultas analíticas y de rango?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Los B+ Tree nunca realizan divisiones de página (page splits) al insertar llaves aleatorias UUIDv4."
+      },
+      {
+        "id": "B",
+        "text": "Nodos internos guardan solo llaves (mayor fan-out) y las hojas enlazadas aceleran rangos."
+      },
+      {
+        "id": "C",
+        "text": "Los B-Tree clásicos almacenan todas las filas en archivos Parquet inmutables en object storage."
+      },
+      {
+        "id": "D",
+        "text": "B+ Tree reduce el espacio en disco duplicando cada registro completo dentro de nodos internos."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Al no guardar payloads/tuplas en nodos internos, cada página de 8–16 KB en un B+ Tree aloja muchas más llaves (árbol muy plano de 3–4 niveles para cientos de millones de filas), y la lista doblemente enlazada entre hojas permite `BETWEEN` y `ORDER BY` secuenciales veloces.",
+    "tags": [
+      "b-plus-tree",
+      "storage-engines",
+      "range-scan"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=UzHl2VzyZS4",
+    "videoTitle": "B-tree vs B+ tree in Database Systems",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-stor-2",
+    "arena": "system-design",
+    "topicId": "sd-storage-indexing",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Por qué un motor basado en `LSM-Tree` (RocksDB, Cassandra, Bigtable) ingiere flujos de escritura masiva mucho más rápido que un `B+ Tree` tradicional?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Omite la persistencia en disco hasta que el cliente solicita explícitamente una lectura por rango."
+      },
+      {
+        "id": "B",
+        "text": "Actualiza in-place las páginas de 16 KB en el SSD usando bloqueos globales de escritura por tabla."
+      },
+      {
+        "id": "C",
+        "text": "Convierte escrituras en append secuencial (WAL + MemTable) y vuelca SSTables inmutables."
+      },
+      {
+        "id": "D",
+        "text": "Elimina por completo la amplificación de lectura y espacio garantizando un único archivo plano."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Un B+ Tree debe hacer I/O aleatorio para buscar y modificar páginas en sitio (generando fragmentación y write amplification). Un LSM-Tree solo hace append al WAL y escribe en MemTable ordenada en RAM, vaciando SSTables secuencialmente y compensando lecturas con Bloom Filters y Compaction.",
+    "tags": [
+      "lsm-tree",
+      "sstable",
+      "write-throughput"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=Oq7NmwyYcak",
+    "videoTitle": "L07: LSM Trees vs B-Trees | Which Data Structure Powers NoSQL Databases?",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-cache-1",
+    "arena": "system-design",
+    "topicId": "sd-caching-cdn",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Qué distingue un ataque/fallo de `Cache Penetration` de un `Cache Stampede` (Thundering Herd)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Penetration afecta solo a CDNs estáticos; Stampede ocurre únicamente al usar LRU en vez de LFU."
+      },
+      {
+        "id": "B",
+        "text": "Stampede es causado por bots solicitando IDs negativos; Penetration ocurre por falta de RAM en Redis."
+      },
+      {
+        "id": "C",
+        "text": "Ambos términos son sinónimos exactos de evicción prematura por fragmentación de slabs en Memcached."
+      },
+      {
+        "id": "D",
+        "text": "Penetration consulta llaves inexistentes; Stampede ocurre al expirar una llave caliente concurrida."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Cache Penetration golpea la BD con IDs que no existen (mitigado con Bloom Filter + Negative Caching con TTL corto). Cache Stampede ocurre cuando expira un hot-key y miles de threads concurrentes fallan caché y recalculan la misma consulta a la BD (mitigado con Singleflight / XFetch / TTL jitter).",
+    "tags": [
+      "cache-penetration",
+      "cache-stampede",
+      "redis"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=wh98s0XhMmQ",
+    "videoTitle": "Caching Pitfalls Every Developer Should Know",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-cache-2",
+    "arena": "system-design",
+    "topicId": "sd-caching-cdn",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Easy",
+    "question": "Verdadero o Falso: Configurar un Origin Shield intermedio en un CDN más cabeceras `stale-while-revalidate` colapsa múltiples misses simultáneos de Edge PoPs globales antes de llegar al bucket o servidor de origen.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "T"
+    ],
+    "explanation": "Verdadero. Origin Shield concentra los misses de decenas de PoPs en una capa regional con request coalescing, y `stale-while-revalidate` sirve la versión previa inmediatamente mientras refresca en segundo plano.",
+    "tags": [
+      "cdn",
+      "origin-shield",
+      "stale-while-revalidate"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=RI9np1LWzqw",
+    "videoTitle": "What Is A CDN? How Does It Work?",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-msg-1",
+    "arena": "system-design",
+    "topicId": "sd-messaging-streaming",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "En Apache Kafka, si un topic tiene `12` particiones y un mismo Consumer Group levanta `18` pods consumidores, ¿cuántos pods permanecerán ociosos sin recibir particiones?",
+    "options": [
+      {
+        "id": "A",
+        "text": "6 pods quedan ociosos: cada partición se asigna a lo sumo a 1 consumidor del grupo."
+      },
+      {
+        "id": "B",
+        "text": "0 pods, porque Kafka divide automáticamente cada partición entre dos consumidores del mismo grupo."
+      },
+      {
+        "id": "C",
+        "text": "12 pods estarán inactivos y los 6 restantes leerán en modo round-robin balanceado."
+      },
+      {
+        "id": "D",
+        "text": "El broker rechazará el registro de los 6 pods adicionales lanzando PartitionOverflowException."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Para preservar el orden estricto por partición dentro de un Consumer Group, el máximo paralelismo de consumo es exactamente igual al número de particiones del topic (12 activos, 6 ociosos esperando failover).",
+    "tags": [
+      "kafka",
+      "consumer-groups",
+      "partitions"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=HZklgPkboro",
+    "videoTitle": "System Design: Apache Kafka In 3 Minutes",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-msg-2",
+    "arena": "system-design",
+    "topicId": "sd-messaging-streaming",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Cómo resuelve el patrón `Transactional Outbox + CDC` el problema de Dual-Write al actualizar PostgreSQL y publicar un evento en Kafka?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Envía primero a Kafka y luego inicia un rollback manual en PostgreSQL si la red falla."
+      },
+      {
+        "id": "B",
+        "text": "Graba negocio y evento en una transacción local ACID y Debezium CDC publica el WAL al broker."
+      },
+      {
+        "id": "C",
+        "text": "Ejecuta un protocolo Two-Phase Commit (2PC) síncrono entre PostgreSQL y todos los brokers Kafka."
+      },
+      {
+        "id": "D",
+        "text": "Almacena los eventos únicamente en memoria del servicio API hasta completar 1,000 commits."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "No existe transacción ACID compartida entre BD y Kafka sin 2PC lento. Guardar el evento en una tabla `outbox` dentro de la misma transacción local garantiza atomicidad DB-evento, y CDC (tailing del WAL) garantiza entrega at-least-once asíncrona hacia Kafka.",
+    "tags": [
+      "transactional-outbox",
+      "cdc",
+      "dual-write"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=0elWkIeODfM",
+    "videoTitle": "🧠 System Design Fundamentals 16 ✅ Transactional Outbox Design Pattern Explained | Prevent Event Loss",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-rel-1",
+    "arena": "system-design",
+    "topicId": "sd-reliability-observability",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En un Rate Limiter distribuido con Token Bucket sobre Redis compartido por múltiples pods, ¿por qué leer `GET` y luego escribir `DECR`/`SET` desde Python provoca condiciones de carrera?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Porque Redis ejecuta comandos Python de forma asíncrona sin respetar el orden de llegada TCP."
+      },
+      {
+        "id": "B",
+        "text": "Porque el algoritmo Token Bucket no permite ráfagas iniciales y requiere Sliding Window Log en SQL."
+      },
+      {
+        "id": "C",
+        "text": "Múltiples pods leen el mismo saldo antes de descontar; un script Lua lo vuelve atómico."
+      },
+      {
+        "id": "D",
+        "text": "Porque la operación `GET` en Redis tiene complejidad O(N) cuando el bucket supera los 100 tokens."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Una operación check-then-act en red no es atómica (TOCTOU race condition). Redis ejecuta los scripts Lua de forma monohilo y atómica en el servidor, evaluando la recarga de tokens, verificación y descuento en una sola operación indivisible.",
+    "tags": [
+      "rate-limiter",
+      "token-bucket",
+      "redis-lua"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=YXkOdWBwqaA",
+    "videoTitle": "Rate Limiter System Design: Token Bucket, Leaky Bucket, Scaling",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-rel-2",
+    "arena": "system-design",
+    "topicId": "sd-reliability-observability",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "Si un servicio tiene un SLO mensual de disponibilidad de `99.9%` (Error Budget = `0.1%`), ¿qué significa un Error Budget Burn Rate de `10x`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "El 10% del presupuesto mensual se ha ahorrado gracias al autoescalado de pods en Kubernetes."
+      },
+      {
+        "id": "B",
+        "text": "La latencia promedio p50 ha crecido diez veces por encima del SLA contratado con el cliente."
+      },
+      {
+        "id": "C",
+        "text": "El servicio puede tolerar diez caídas totales de una hora sin violar el SLO del mes actual."
+      },
+      {
+        "id": "D",
+        "text": "Sufre 1% de error y agotará todo el Error Budget de 30 días en solo ~3 días."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Burn rate = `tasa_error_actual / (1 - SLO)`. Con error budget `0.1%`, un burn rate de `10x` equivale a `1.0%` de errores (`10 × 0.1%`), consumiendo 30 días de presupuesto en `30 / 10 = 3` días. Alertar por multi-window burn rate filtra ruido y detecta incidentes reales rápido.",
+    "tags": [
+      "slo",
+      "error-budget",
+      "burn-rate"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=jzKFYtHRWvo",
+    "videoTitle": "SLA, SLO, SLI, RPO and RTO Explained: Error Budgets and Burn Rate | Episode 52 · Module 8",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-lake-1",
+    "arena": "system-design",
+    "topicId": "sd-data-lakehouse",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Cómo logra Apache Iceberg transacciones ACID, aislamiento de instantáneas (Snapshot Isolation) y Time Travel directamente sobre Object Storage inmutable (GCS/S3)?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Un árbol inmutable (Catalog pointer -> Metadata JSON -> Manifests -> Parquet) con CAS atómico."
+      },
+      {
+        "id": "B",
+        "text": "Sobrescribiendo in-place las filas modificadas dentro de los mismos archivos Parquet usando locks POSIX."
+      },
+      {
+        "id": "C",
+        "text": "Almacenando una copia completa de toda la tabla en RAM dentro del Driver de Spark antes de consultar."
+      },
+      {
+        "id": "D",
+        "text": "Convirtiendo todos los archivos Parquet en tablas temporales de PostgreSQL antes de cada lectura."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Los archivos de datos nunca se mutan in-place. Cada commit escribe nuevos archivos de datos/metadatos y ejecuta un Compare-And-Swap (CAS) atómico en el Catálogo apuntando al nuevo `metadata.json` snapshot, permitiendo lectores sin bloqueo y Time Travel.",
+    "tags": [
+      "iceberg",
+      "acid",
+      "snapshot-isolation"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=w0AbqT3-7dw",
+    "videoTitle": "Apache Iceberg Explained in 10 Minutes",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-lake-2",
+    "arena": "system-design",
+    "topicId": "sd-data-lakehouse",
+    "quizKind": "video",
+    "type": "multi_select",
+    "difficulty": "Medium",
+    "question": "Selecciona las DOS estrategias verdaderas al elegir entre Copy-on-Write (CoW) y Merge-on-Read (MoR) en Lakehouses (Iceberg/Delta):",
+    "options": [
+      {
+        "id": "A",
+        "text": "Copy-on-Write reescribe archivos Parquet completos afectados en cada UPDATE/DELETE, dando lecturas rápidas pero alta amplificación de escritura."
+      },
+      {
+        "id": "B",
+        "text": "Merge-on-Read escribe archivos delta/delete pequeños rápidamente en streaming y difiere la fusión a una compactación asíncrona."
+      },
+      {
+        "id": "C",
+        "text": "Merge-on-Read elimina la necesidad de compactación periódica aunque lleguen millones de delete files."
+      },
+      {
+        "id": "D",
+        "text": "Copy-on-Write impide realizar consultas de lectura concurrentes mientras se ejecuta un compaction job."
+      }
+    ],
+    "correctOptionIds": [
+      "A",
+      "B"
+    ],
+    "explanation": "A y B resumen el trade-off central CoW vs MoR: CoW optimiza lecturas frecuentes con cargas batch infrecuentes; MoR optimiza ingesta CDC/streaming frecuente combinada con compactación asíncrona periódica (C es falsa porque sin compactación las lecturas MoR se degradan).",
+    "tags": [
+      "copy-on-write",
+      "merge-on-read",
+      "lakehouse"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=bxsgKvkyc7Y",
+    "videoTitle": "Apache Iceberg Vs. Delta Lake: The Full Breakdown for 2026",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-comp-1",
+    "arena": "system-design",
+    "topicId": "sd-distributed-compute",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Por qué una operación de `Shuffle` (`Exchange`) marca la frontera exacta entre dos `Stages` en Apache Spark?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Porque cada operación Narrow como `.filter()` o `.select()` requiere volcar datos a Parquet entre Stages."
+      },
+      {
+        "id": "B",
+        "text": "Las dependencias Wide redistribuyen llaves por red/disco entre particiones antes del siguiente Stage."
+      },
+      {
+        "id": "C",
+        "text": "Porque Spark solo permite ejecutar una transformación por cada Stage dentro de la JVM del Executor."
+      },
+      {
+        "id": "D",
+        "text": "Porque el Driver debe recolectar todos los datos en su propia memoria heap entre cada Stage."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Las transformaciones Narrow (`map`, `filter`, `select`) se encadenan (pipeline) en un mismo Stage dentro de la misma partición en memoria. Solo las transformaciones Wide (`groupBy`, `join`, `repartition`) requieren redistribuir datos entre particiones (Shuffle), creando una barrera de Stage.",
+    "tags": [
+      "spark",
+      "shuffle",
+      "stages"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=8x6h0pe6mQc",
+    "videoTitle": "#9 Secret Behind Spark Shuffle | Deep Dive into Shuffle Internals in one Shot | From Zero to Hero",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-comp-2",
+    "arena": "system-design",
+    "topicId": "sd-distributed-compute",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Medium",
+    "question": "Verdadero o Falso: En un Join entre una tabla de hechos de 4 TB y una tabla de dimensiones de 30 MB, Broadcast Hash Join elimina el Shuffle de la tabla de 4 TB enviando una copia de los 30 MB a cada Executor.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "T"
+    ],
+    "explanation": "Verdadero. Al difundir la tabla pequeña (`<= autoBroadcastJoinThreshold` o mediante hint `broadcast(dim)`), cada partición de la tabla de 4 TB hace lookup local contra la tabla hash en RAM sin mover un solo byte de los 4 TB por la red.",
+    "tags": [
+      "broadcast-join",
+      "spark",
+      "shuffle-elimination"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=3R-SLYK-P_0",
+    "videoTitle": "Spark + Iceberg in 1 Hour - Memory Tuning, Joins, Partition - Week 3 Day 1 - DataExpert.io Boot Camp",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-case-1",
+    "arena": "system-design",
+    "topicId": "sd-case-studies",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En el diseño de un URL Shortener con Base62 (`[a-z, A-Z, 0-9]`) de longitud 7, ¿qué ventaja tiene generar IDs mediante rangos distribuidos (KGS / ZooKeeper / Snowflake) frente a un hash MD5 truncado de la URL larga?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Permite revertir matemáticamente el código corto para reconstruir la URL original sin base de datos."
+      },
+      {
+        "id": "B",
+        "text": "Reduce la longitud máxima necesaria a exactamente 3 caracteres para soportar 100 años de tráfico."
+      },
+      {
+        "id": "C",
+        "text": "Evita colisiones y consultas de verificación previa a la BD, dando ~3.52T códigos en 62^7."
+      },
+      {
+        "id": "D",
+        "text": "Garantiza automáticamente que dos usuarios distintos con la misma URL obtengan igual código sin caché."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Truncar un hash MD5/SHA-256 a 7 caracteres provoca colisiones que obligan a hacer `SELECT` + retry con salt en cada `POST`. Asignar bloques de contadores únicos por instancia (o KGS pre-generado) produce IDs Base62 libres de colisión en O(1) sin round-trips extra.",
+    "tags": [
+      "url-shortener",
+      "base62",
+      "id-generation"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=6-35QC8PvqM",
+    "videoTitle": "System Design Interview: Designing a URL Shortener (like Bitly) | Step-by-Step Guide",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-sd-case-2",
+    "arena": "system-design",
+    "topicId": "sd-case-studies",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En un pipeline de agregación de clics a 1M eventos/s donde un anuncio famoso genera 300k clics/s en una sola llave (`ad_id`), ¿qué patrón resuelve el hot-key bottleneck?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Aumentar únicamente el número de particiones del topic de Kafka manteniendo `key = ad_id`."
+      },
+      {
+        "id": "B",
+        "text": "Desactivar las ventanas de tiempo y escribir cada evento crudo síncronamente en PostgreSQL."
+      },
+      {
+        "id": "C",
+        "text": "Cambiar el formato de serialización de Avro/Protobuf a JSON legible por humanos."
+      },
+      {
+        "id": "D",
+        "text": "Pre-agregación en dos etapas con salt `(ad_id, 0..K)` seguida de suma global por `ad_id`."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Aumentar particiones no ayuda si `hash(ad_id)` sigue enviando los 300k eventos/s a una sola partición. Añadir un sufijo aleatorio/hash-local (`ad_id#0..k`) distribuye la pre-agregación entre K subtasks paralelas, y una segunda etapa suma los K parciales.",
+    "tags": [
+      "hot-key",
+      "two-stage-aggregation",
+      "streaming"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=jWRW2xGMqSw",
+    "videoTitle": "System Design: Design YouTube",
+    "certTracks": [
+      "system-design-faang",
+      "swe"
+    ]
+  },
+  {
+    "id": "vq-de-dbtmod-1",
+    "arena": "data-eng",
+    "topicId": "de-dbt-modeling-incremental",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En un modelo dbt con `materialized=\"incremental\"`, ¿qué evalúa el bloque `{% if is_incremental() %}` y qué condición adicional debe cumplirse para que entre en modo incremental?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Solo es True si `{{ this }}` ya existe como tabla incremental y no se pasó `--full-refresh`."
+      },
+      {
+        "id": "B",
+        "text": "Es verdadero incluso en la primera ejecución limpia antes de crear la tabla física `{{ this }}`."
+      },
+      {
+        "id": "C",
+        "text": "Se activa únicamente cuando `on_schema_change` está configurado en `\"fail\"` dentro de `dbt_project.yml`."
+      },
+      {
+        "id": "D",
+        "text": "Reemplaza automáticamente `unique_key` ejecutando `TRUNCATE TABLE` antes de insertar filas nuevas."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "`is_incremental()` retorna `True` únicamente cuando se cumplen las 4 condiciones: el modelo usa `materialized=\"incremental\"`, `{{ this }}` ya existe en la BD como tabla (no vista), no es un `--full-refresh`, y la tabla destino no es efímera.",
+    "tags": [
+      "dbt",
+      "is-incremental",
+      "elt"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=-9RzZRkHay4",
+    "videoTitle": "How to Build Incremental Models | dbt tutorial",
+    "certTracks": [
+      "data-eng-modern"
+    ]
+  },
+  {
+    "id": "vq-de-dbtmod-2",
+    "arena": "data-eng",
+    "topicId": "de-dbt-modeling-incremental",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En dbt Snapshots para SCD Tipo 2, ¿qué columnas de auditoría genera dbt automáticamente y cuándo conviene usar `strategy=\"check\"` frente a `strategy=\"timestamp\"`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Genera `dbt_created_at`/`dbt_deleted_at`; `timestamp` debe usarse únicamente si no hay timestamps."
+      },
+      {
+        "id": "B",
+        "text": "Genera `dbt_valid_from`/`dbt_valid_to`/`dbt_scd_id`; `check` suple fuentes sin `updated_at` fiable."
+      },
+      {
+        "id": "C",
+        "text": "Sobrescribe las filas modificadas in-place sin conservar historial, por lo que `check` solo detecta altas."
+      },
+      {
+        "id": "D",
+        "text": "Requiere un modelo incremental previo porque los Snapshots en dbt no leen directamente desde `source()`."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "dbt Snapshots mantienen `dbt_scd_id`, `dbt_updated_at`, `dbt_valid_from` y `dbt_valid_to` (NULL en la fila vigente). `strategy=\"timestamp\"` es más rápido si existe un `updated_at` confiable; `strategy=\"check\"` compara hashes/valores de `check_cols` cuando la fuente muta in-place sin timestamp confiable.",
+    "tags": [
+      "dbt-snapshots",
+      "scd2",
+      "modeling"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=D1H4B0xe2LM",
+    "videoTitle": "dbt Snapshots in Snowflake | SCD Type 2 Explained with Real-Time Example",
+    "certTracks": [
+      "data-eng-modern"
+    ]
+  },
+  {
+    "id": "vq-de-cat-1",
+    "arena": "data-eng",
+    "topicId": "de-pyspark-catalyst-internals",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En el optimizador Catalyst de Spark SQL, ¿cuál es el orden correcto de compilación desde tu código DataFrame/SQL hasta el plan ejecutado en los Executors?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Physical Plan -> Unresolved Logical Plan -> Catalog Analysis -> Tungsten Bytecode."
+      },
+      {
+        "id": "B",
+        "text": "Tungsten Codegen -> Physical Plan -> Logical Plan -> Dynamic Partition Pruning en Spark."
+      },
+      {
+        "id": "C",
+        "text": "Unresolved -> Analyzed -> Optimized Logical Plan -> Physical Plan (CBO) -> Tungsten Codegen."
+      },
+      {
+        "id": "D",
+        "text": "Catalog Resolution -> Physical RDD -> Optimized Logical Plan -> Python AST Compilation."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Catalyst parte del AST sin resolver, resuelve columnas/tablas contra el Catalog (Analyzed), aplica reglas heurísticas como Predicate Pushdown y Column Pruning (Optimized), genera Physical Plans eligiendo el de menor costo (CBO) y Tungsten genera bytecode JVM (Whole-Stage Codegen).",
+    "tags": [
+      "catalyst",
+      "tungsten",
+      "query-planning"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=2eem6YJouEk",
+    "videoTitle": "Spark Catalyst optimizer explained: read a physical plan step by step (and Tungsten too)",
+    "certTracks": [
+      "data-eng-modern"
+    ]
+  },
+  {
+    "id": "vq-de-cat-2",
+    "arena": "data-eng",
+    "topicId": "de-pyspark-catalyst-internals",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Medium",
+    "question": "Verdadero o Falso: Para aumentar las particiones de un DataFrame de `10` a `200` y redistribuir datos sesgados uniformemente, `.coalesce(200)` ejecuta un full network shuffle igual que `.repartition(200)`.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "F"
+    ],
+    "explanation": "Falso. `.coalesce(N)` es una transformación Narrow sin shuffle diseñada únicamente para *reducir* particiones fusionando particiones locales (si pides aumentar de 10 a 200 sigue en 10!). Para aumentar particiones o redistribuir uniformemente necesitas `.repartition(200)`.",
+    "tags": [
+      "coalesce-vs-repartition",
+      "shuffle",
+      "small-files"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=q1LtBU_ca20",
+    "videoTitle": "Shuffle Partition Spark Optimization: 10x Faster!",
+    "certTracks": [
+      "data-eng-modern"
+    ]
+  },
+  {
+    "id": "vq-de-dbtci-1",
+    "arena": "data-eng",
+    "topicId": "de-dbt-testing-ci-governance",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Hard",
+    "question": "En una macro Jinja de dbt que invoca `run_query(...)`, ¿por qué debes envolver el acceso al resultado dentro de `{% if execute %}`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Porque `{% if execute %}` convierte automáticamente cualquier consulta SQL en un Data Contract de esquema."
+      },
+      {
+        "id": "B",
+        "text": "Porque Jinja prohíbe usar `SELECT DISTINCT` dentro de macros fuera del bloque `execute`."
+      },
+      {
+        "id": "C",
+        "text": "Para forzar a dbt a saltarse la compilación de tests genéricos `not_null` y `unique` durante `dbt build`."
+      },
+      {
+        "id": "D",
+        "text": "En parseo (`dbt parse`), `run_query` retorna `None` porque aún no corren queries en el warehouse."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "dbt ejecuta primero una fase de parseo estático para construir el grafo manifest antes de correr SQL real. En esa fase `execute` es `False` y `run_query()` devuelve `None`; acceder a `.columns` sin `{% if execute %}` rompe `dbt parse` y CI.",
+    "tags": [
+      "dbt",
+      "jinja",
+      "parse-vs-execute"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=dXSQHvyOh58",
+    "videoTitle": "How to Use Jinja w/ dbt Macros (3 Examples)",
+    "certTracks": [
+      "data-eng-modern"
+    ]
+  },
+  {
+    "id": "vq-de-dbtci-2",
+    "arena": "data-eng",
+    "topicId": "de-dbt-testing-ci-governance",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Cómo logra Slim CI (`dbt build --select state:modified+ --defer --state prod_manifest/`) ahorrar hasta un 90% de tiempo y cómputo en Pull Requests?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Corre solo nodos `state:modified+` y difiere `ref()` padres intactos hacia las tablas de producción."
+      },
+      {
+        "id": "B",
+        "text": "Desactiva todos los tests de datos en CI y solo verifica sintaxis YAML con un linter offline."
+      },
+      {
+        "id": "C",
+        "text": "Clona físicamente todo el Data Warehouse histórico de terabytes en un proyecto nuevo antes de cada PR."
+      },
+      {
+        "id": "D",
+        "text": "Convierte todos los modelos incrementales en vistas efímeras temporales que no consumen slots."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Comparando el `manifest.json` de la rama PR contra el artefacto `manifest.json` de producción, `state:modified+` selecciona solo el subgrafo impactado y `--defer` apunta sus `ref()` upstream intactos directamente a las relaciones de producción existentes.",
+    "tags": [
+      "slim-ci",
+      "defer",
+      "dbt"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=wO1D402BOz0",
+    "videoTitle": "dbt Slim CI/CD Tutorial with Orchestra | state:modified+, --defer & dbt clone",
+    "certTracks": [
+      "data-eng-modern"
+    ]
+  },
+  {
+    "id": "vq-de-spjoin-1",
+    "arena": "data-eng",
+    "topicId": "de-pyspark-joins-skew-lakehouse",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En PySpark, ¿cuándo elige el optimizador `Sort-Merge Join` en lugar de `Broadcast Hash Join`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Cuando la condición de join utiliza desigualdades `>` o condiciones `OR` sin llaves de igualdad."
+      },
+      {
+        "id": "B",
+        "text": "Cuando ambas tablas superan el umbral de broadcast y el join es equi-join distribuido por llave."
+      },
+      {
+        "id": "C",
+        "text": "Siempre que una tabla tenga menos de 1 MB y quepa cómodamente en la memoria del Driver."
+      },
+      {
+        "id": "D",
+        "text": "Únicamente cuando Adaptive Query Execution (AQE) está habilitado junto con `coalesce(1)`."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Para equi-joins grandes donde ninguna tabla cabe en el broadcast threshold, Spark aplica Sort-Merge Join: hace shuffle por la llave de join en ambas tablas, ordena cada partición y las fusiona linealmente (a diferencia de condiciones `OR`/no-equi que caen a `BroadcastNestedLoopJoin`).",
+    "tags": [
+      "sort-merge-join",
+      "pyspark",
+      "joins"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=5d9JuBX7kVA",
+    "videoTitle": "Spark Sort Merge Join: Efficient Data Joining : Spark SQL interview questions",
+    "certTracks": [
+      "data-eng-modern"
+    ]
+  },
+  {
+    "id": "vq-de-spjoin-2",
+    "arena": "data-eng",
+    "topicId": "de-pyspark-joins-skew-lakehouse",
+    "quizKind": "video",
+    "type": "multi_select",
+    "difficulty": "Hard",
+    "question": "Selecciona las DOS técnicas válidas para resolver una tarea straggler al 99% por Data Skew en un Join o `groupBy` de PySpark:",
+    "options": [
+      {
+        "id": "A",
+        "text": "Aislar o filtrar llaves `NULL`/centinela antes del Join o activar AQE Skew Join (`spark.sql.adaptive.skewJoin.enabled`)."
+      },
+      {
+        "id": "B",
+        "text": "Aplicar Key Salting añadiendo un sufijo aleatorio `0..K-1` a la llave caliente y replicando K veces esa llave en la tabla derecha."
+      },
+      {
+        "id": "C",
+        "text": "Llamar a `.collect()` en el Driver para distribuir las filas manualmente mediante un bucle `for` en Python."
+      },
+      {
+        "id": "D",
+        "text": "Reducir `spark.sql.shuffle.partitions` a `1` para que todas las tareas terminen exactamente al mismo tiempo."
+      }
+    ],
+    "correctOptionIds": [
+      "A",
+      "B"
+    ],
+    "explanation": "A y B atacan la causa raíz del skew: AQE divide particiones asimétricas automáticamente en runtime y aislar NULLs/salting reparte las mega-llaves entre múltiples particiones. C causa Driver OOM y D concentra el 100% de los datos en un solo executor.",
+    "tags": [
+      "data-skew",
+      "salting",
+      "aqe"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=2oaTQl1YzCw",
+    "videoTitle": "24 Fix Skewness and Spillage with Salting in Spark | Salting Technique | How to identify Skewness",
+    "certTracks": [
+      "data-eng-modern"
+    ]
+  },
+  {
+    "id": "vq-de-afdag-1",
+    "arena": "data-eng",
+    "topicId": "de-airflow-dags-idempotency",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "En Apache Airflow TaskFlow API, ¿por qué debes pasar referencias a archivos en Object Storage (`s3://...` / `gs://...`) por `XCom` en lugar de retornar un DataFrame de 500 MB directamente desde un `@task`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "La TaskFlow API prohíbe usar Python `dict` o `str` como valores de retorno en tareas decoradas con `@task`."
+      },
+      {
+        "id": "B",
+        "text": "Airflow borra todos los registros de XCom automáticamente 5 segundos después de que la tarea padre termina."
+      },
+      {
+        "id": "C",
+        "text": "XCom guarda datos en la Metadata DB; payloads de cientos de MB saturan y tumban el Scheduler."
+      },
+      {
+        "id": "D",
+        "text": "XCom únicamente funciona con `CeleryExecutor` y falla por diseño en `KubernetesExecutor`."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Airflow es un orquestador, no un motor de datos: su Metadata DB guarda estados de DAGs/tareas y XComs pequeños (metadatos, URIs, conteos). Pasar cientos de MB por XCom satura la DB y rompe límites de fila.",
+    "tags": [
+      "airflow",
+      "xcom",
+      "taskflow"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=3faD6qpH7-Y",
+    "videoTitle": "Apache Airflow Taskflow API | Airflow Decorators | Examples",
+    "certTracks": [
+      "data-eng-modern"
+    ]
+  },
+  {
+    "id": "vq-de-afdag-2",
+    "arena": "data-eng",
+    "topicId": "de-airflow-dags-idempotency",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "Para que un DAG `@daily` sea idempotente ante retries y backfills históricos, ¿qué fecha debes consultar dentro de tu tarea ETL?",
+    "options": [
+      {
+        "id": "A",
+        "text": "`datetime.now()` o `CURRENT_DATE` dentro del script Python para leer siempre el día de ejecución."
+      },
+      {
+        "id": "B",
+        "text": "La fecha de última modificación del archivo `.py` del DAG en el repositorio Git."
+      },
+      {
+        "id": "C",
+        "text": "Siempre el día siguiente (`ds + 2 days`) con `append` ciego sin deduplicación previa."
+      },
+      {
+        "id": "D",
+        "text": "El parámetro lógico del intervalo (`ds`/`data_interval_start`) con partition-overwrite."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Si usas `datetime.now()`, correr un backfill del 4 de enero dos semanas después consultará los datos del 18 de enero. Usar `ds`/`data_interval_start` junto con reemplazo atómico de la partición garantiza resultados idénticos al reejecutar.",
+    "tags": [
+      "airflow",
+      "idempotency",
+      "backfill"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=W7ahAfS-sKM",
+    "videoTitle": "Catchup and Backfill in Apache Airflow | Apache Airflow | Part 6",
+    "certTracks": [
+      "data-eng-modern"
+    ]
+  },
+  {
+    "id": "vq-de-afops-1",
+    "arena": "data-eng",
+    "topicId": "de-airflow-production-ops",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Cómo evitan los **Deferrable Operators** (`deferrable=True`) el problema de Worker Starvation cuando decenas de sensores esperan horas por archivos externos?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Liberan el slot de worker al instante y el `Triggerer` asyncio monitorea las esperas."
+      },
+      {
+        "id": "B",
+        "text": "El operador duerme el hilo del worker en `time.sleep(3600)` manteniendo el pod bloqueado."
+      },
+      {
+        "id": "C",
+        "text": "Ejecutan el sensor dentro del proceso principal del `Webserver` para no ocupar workers de cómputo."
+      },
+      {
+        "id": "D",
+        "text": "Cancelan el DAG automáticamente si el archivo no aparece dentro de los primeros 60 segundos."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "`mode=\"poke\"` retiene el worker ocupado todo el tiempo; `deferrable=True` libera el worker por completo y delega la espera I/O no bloqueante a corrutinas `asyncio` en el componente `Triggerer` (que sí debe estar desplegado para que no queden colgadas en `deferred`).",
+    "tags": [
+      "airflow",
+      "deferrable-operators",
+      "triggerer"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=jBvmfqbthJ0",
+    "videoTitle": "Airflow Tutorial - Deferrable Operators & Triggers | example | Why to use | Reduce Cost",
+    "certTracks": [
+      "data-eng-modern"
+    ]
+  },
+  {
+    "id": "vq-de-afops-2",
+    "arena": "data-eng",
+    "topicId": "de-airflow-production-ops",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Medium",
+    "question": "Verdadero o Falso: En Dynamic Task Mapping (`.expand(...)`), generar miles de tareas mapeadas sin agrupar en lotes (batching/chunking) ni fijar `max_active_tis_per_dag` puede saturar la Metadata DB y la UI de Airflow.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "T"
+    ],
+    "explanation": "Verdadero. Un backlog repentino de 10,000 archivos mapeados 1:1 puede alcanzar el límite `max_map_length`, saturar el Scheduler y derribar servicios downstream; agrupar archivos en chunks y acotar concurrencia protege la plataforma.",
+    "tags": [
+      "dynamic-task-mapping",
+      "airflow",
+      "scaling"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=_HbHXPQdYXs",
+    "videoTitle": "Airflow Dynamic Task Mapping on Multiple Parameters",
+    "certTracks": [
+      "data-eng-modern"
+    ]
+  },
+  {
+    "id": "vq-gcp-ing-1",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-ingestion-pubsub-datastream",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Hard",
+    "question": "Si pausas un stream de Cloud Datastream (CDC desde PostgreSQL mediante Logical Replication) durante dos semanas sin eliminar el replication slot, ¿qué riesgo crítico corre la base de datos origen?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Datastream borra automáticamente las tablas fuente en PostgreSQL tras 7 días de inactividad."
+      },
+      {
+        "id": "B",
+        "text": "PostgreSQL retiene los WAL sin reciclar esperando al consumidor y llena el disco primario."
+      },
+      {
+        "id": "C",
+        "text": "Los índices B+ Tree del primario se corrompen por falta de VACUUM en las réplicas de BigQuery."
+      },
+      {
+        "id": "D",
+        "text": "Cloud Storage cambia los archivos CDC previos a clase Archive aplicando cargos por borrado."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Un replication slot lógico obliga a PostgreSQL a conservar todos los segmentos WAL aún no confirmados por el consumidor; pausar Datastream indefinidamente sin monitorear `pg_replication_slots` o `max_slot_wal_keep_size` agota el disco del primario.",
+    "tags": [
+      "datastream",
+      "cdc",
+      "postgresql-wal"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=vMo6Zgkvt40",
+    "videoTitle": "Introduction to Datastream for BigQuery",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-ing-2",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-ingestion-pubsub-datastream",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "Cuando un flujo de eventos JSON en Pub/Sub requiere aterrizar en BigQuery en menos de 5 segundos **sin** transformaciones complejas ni ventanas de estado, ¿qué opción minimiza costo operativo y de cómputo?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Levantar un clúster permanente de Dataflow Streaming con 10 workers n1-standard-4 más Dataproc."
+      },
+      {
+        "id": "B",
+        "text": "Escribir archivos individuales en Cloud Storage y disparar un job de Cloud Composer cada 10 segundos."
+      },
+      {
+        "id": "C",
+        "text": "Pub/Sub BigQuery Subscription nativa hacia la tabla destino con Dead-Letter Topic."
+      },
+      {
+        "id": "D",
+        "text": "Almacenar todos los mensajes en Cloud Spanner y exportarlos cada hora con `bq extract`."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Si no necesitas stateful windowing ni transformaciones Beam en vuelo, una BigQuery Subscription de Pub/Sub escribe directamente usando BigQuery Storage Write API sin pagar cómputo de Dataflow.",
+    "tags": [
+      "pubsub",
+      "bigquery-subscription",
+      "finops"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=ydMijXHKNV0",
+    "videoTitle": "Arquitectura de Streaming en GCP: PubSub a BigQuery con Dataflow",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-bq-1",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-bigquery-internals",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En la arquitectura de BigQuery, ¿cuál es el rol exacto de **Colossus**, **Capacitor** y **Dremel**?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Dremel almacena los archivos en bloques POSIX, Colossus compila SQLX y Capacitor gestiona IAM."
+      },
+      {
+        "id": "B",
+        "text": "Capacitor es la red física petabit (Jupiter) y Dremel es la caché en RAM de Looker Studio."
+      },
+      {
+        "id": "C",
+        "text": "Colossus solo almacena tablas externas en GCS mientras Capacitor guarda exclusivamente metadatos JSON."
+      },
+      {
+        "id": "D",
+        "text": "Colossus almacena en bloque distribuido, Capacitor es columnar y Dremel ejecuta SQL MPP."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "BigQuery desacopla cómputo y almacenamiento sobre la red Jupiter: Colossus provee almacenamiento distribuido durable, Capacitor organiza y comprime datos por columna (con dictionary/RLE encoding y metadata pruning), y Dremel ejecuta árboles de slots MPP.",
+    "tags": [
+      "bigquery",
+      "dremel",
+      "capacitor",
+      "colossus"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=lp8EUbk_PRM",
+    "videoTitle": "BigQuery Architecture Explained | GCP Data Engineer | Google Cloud Tutorial",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-bq-2",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-bigquery-internals",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Hard",
+    "question": "Una tabla de 40 TB abarca 5 años y se filtra por `event_timestamp` y `tenant_id` (10,000 clientes). ¿Por qué debes particionar por `DAY(event_timestamp)` y agrupar (Cluster) por `tenant_id` en lugar de particionar por rango entero de `tenant_id`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Superarías el tope de 10,000 particiones; Clustering soporta alta cardinalidad de `tenant_id`."
+      },
+      {
+        "id": "B",
+        "text": "Porque BigQuery prohíbe usar `WHERE tenant_id = ...` en tablas particionadas por fecha."
+      },
+      {
+        "id": "C",
+        "text": "Porque el clustering garantiza que cada consulta escanee exactamente 0 bytes sin importar el filtro."
+      },
+      {
+        "id": "D",
+        "text": "Porque las tablas particionadas por día se almacenan automáticamente gratis en la capa gratuita."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "BigQuery tiene un límite estricto de 10,000 particiones por tabla (5 años × 365 días ≈ 1,825 particiones, muy seguro). Clustering organiza bloques internamente por `tenant_id` sin crear particiones físicas extra y escala a millones de valores distintos.",
+    "tags": [
+      "bigquery",
+      "partitioning",
+      "clustering"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=fk7qfkCau3o",
+    "videoTitle": "BigQuery Tutorial: Serverless Data Warehouse Explained | GCP Analytics for Beginners",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-df-1",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-dataflow-beam",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En el modelo de Apache Beam / Dataflow, ¿qué controlan respectivamente las **Watermarks** y el parámetro **`allowed_lateness`**?",
+    "options": [
+      {
+        "id": "A",
+        "text": "La Watermark fija la hora del servidor NTP del worker y `allowed_lateness` pausa Pub/Sub si falla una validación."
+      },
+      {
+        "id": "B",
+        "text": "Watermark estima el progreso del event-time; `allowed_lateness` retiene estado para datos tardíos."
+      },
+      {
+        "id": "C",
+        "text": "Ambos configuran exclusivamente el límite máximo de memoria RAM asignado a cada máquina en GCE."
+      },
+      {
+        "id": "D",
+        "text": "`allowed_lateness` descarta todos los eventos cuyo processing-time difiera en más de 5 segundos."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "En el modelo de Akidau (What/Where/When/How), la Watermark responde al \"When\" (avance heurístico del event-time), mientras `allowed_lateness` permite que elementos tardíos que llegan *después* de que la watermark cruzó el fin de la ventana sigan actualizando el estado en vez de ser descartados.",
+    "tags": [
+      "beam",
+      "dataflow",
+      "watermarks",
+      "allowed-lateness"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=DnkmsmW72Ok",
+    "videoTitle": "Google Cloud Dataflow Tutorial: Apache Beam, Streaming + Live Demo (Pub/Sub → BigQuery) By Shubham",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-df-2",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-dataflow-beam",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Hard",
+    "question": "En un pipeline de Dataflow Streaming que lee de Pub/Sub, ¿qué sucede si un `DoFn` lanza una excepción no capturada al parsear un único mensaje corrupto?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Dataflow descarta silenciosamente el mensaje corrupto en 10 ms y avanza la watermark sin advertencias."
+      },
+      {
+        "id": "B",
+        "text": "Pub/Sub borra automáticamente el tópico entero después del tercer fallo consecutivo del `DoFn`."
+      },
+      {
+        "id": "C",
+        "text": "Dataflow omite el ACK y reintenta el mensaje corrupto indefinidamente, estancando el pipeline."
+      },
+      {
+        "id": "D",
+        "text": "Apache Beam convierte la excepción en un registro NULL y lo inserta como fila válida en BigQuery."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "En streaming, una excepción no manejada impide el ACK del mensaje; Pub/Sub lo vuelve a entregar una y otra vez (poison pill). La práctica obligatoria es capturar excepciones de parseo en el `DoFn` y enrutarlas mediante `TaggedOutput` (Side Output) hacia un Dead-Letter Topic o tabla de errores.",
+    "tags": [
+      "dataflow",
+      "dead-letter",
+      "side-outputs"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=j9rUZSrl2XU",
+    "videoTitle": "GCP Dataflow + Pub/Sub + BigQuery | Streaming Weather Data Hands-On Tutorial (Part 1)",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-dp-1",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-dataproc-spark",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Easy",
+    "question": "¿Por qué es un antipatrón almacenar datos de entrada/salida en `hdfs://` en Cloud Dataproc frente a escribir directamente en Cloud Storage (`gs://`) usando el GCS Connector?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Porque Spark SQL en Dataproc no soporta archivos Parquet cuando residen en sistemas de archivos HDFS."
+      },
+      {
+        "id": "B",
+        "text": "Porque Cloud Storage ejecuta el código JVM de los Executors directamente dentro del bucket sin VMs."
+      },
+      {
+        "id": "C",
+        "text": "Porque HDFS en Dataproc cobra tarifas de egreso inter-regional por cada lectura local en la zona."
+      },
+      {
+        "id": "D",
+        "text": "HDFS acopla los datos a discos efímeros de VMs 24/7; `gs://` habilita clusters efímeros y Serverless."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "Desacoplar cómputo y almacenamiento usando `gs://` permite crear clústeres efímeros por job (o usar Dataproc Serverless) que se destruyen al terminar, reduciendo costos de infraestructura en >80% sin perder datos.",
+    "tags": [
+      "dataproc",
+      "gcs-connector",
+      "ephemeral-clusters"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=e4QEvyyN9aM",
+    "videoTitle": "Google Cloud Dataproc Tutorial for Beginners | Managed Spark, Serverless, Clusters & GKE",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-dp-2",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-dataproc-spark",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Hard",
+    "question": "Verdadero o Falso: Activar Enhanced Flexibility Mode (EFM) en Dataproc cuando usas Spot/Preemptible secondary workers almacena los datos de shuffle en los workers primarios On-Demand (o HCFS) para evitar reiniciar stages enteros si una Spot VM es expropiada.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "T"
+    ],
+    "explanation": "Verdadero. Sin EFM, perder una Spot VM borra sus archivos locales de shuffle y fuerza a Spark a recalcular stages previos completos; EFM desacopla el shuffle hacia primary workers estables o almacenamiento externo.",
+    "tags": [
+      "dataproc",
+      "efm",
+      "spot-vms"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=6PKg8iP_OUE",
+    "videoTitle": "Data Processing Services in Google Cloud: A Complete Guide",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-stor-1",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-storage-databases",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "¿Qué combinación de requisitos apunta inequívocamente a **Cloud Spanner** en lugar de Cloud SQL o Cloud Bigtable?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Consistencia externa ACID global, SQL con joins y escala horizontal multi-región >80 TB."
+      },
+      {
+        "id": "B",
+        "text": "Escaneo analítico OLAP de petabytes por columna con agregaciones ad-hoc sin transacciones OLTP."
+      },
+      {
+        "id": "C",
+        "text": "Series temporales IoT clave-valor NoSQL de <10 ms sin soporte de SQL ni joins multi-tabla."
+      },
+      {
+        "id": "D",
+        "text": "Base de datos documental orientada a apps móviles offline con sincronización directa a clientes web."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Spanner usa TrueTime (relojes atómicos + GPS) para brindar consistencia externa global, transacciones ACID distribuidas y SQL relacional escalando horizontalmente. BigQuery cubre OLAP (B), Bigtable cubre clave-valor ancho de baja latencia (C) y Firestore cubre documentos móviles (D).",
+    "tags": [
+      "cloud-spanner",
+      "database-selection",
+      "truetime"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=8V_9BP2X1_E",
+    "videoTitle": "GCP Database Options Explained | Cloud SQL, Spanner, Firestore, Bigtable & BigQuery (Part 15)",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-stor-2",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-storage-databases",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Hard",
+    "question": "En Cloud Bigtable, ¿por qué usar un Row Key que comienza por un timestamp ascendente (`20261101143015#sensor_042`) provoca degradación severa en producción?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Bigtable rechaza Row Keys que contengan el carácter `#` o dígitos numéricos en las primeras 8 posiciones."
+      },
+      {
+        "id": "B",
+        "text": "Un prefijo monotónico concentra el 100% de escrituras recientes en un único tablet server (hotspot)."
+      },
+      {
+        "id": "C",
+        "text": "Las claves que empiezan por fecha activan automáticamente replicación multi-región síncrona en lecturas."
+      },
+      {
+        "id": "D",
+        "text": "Un timestamp al inicio obliga a Bigtable a crear un índice secundario B-Tree por cada segundo transcurrido."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Las escrituras consecutivas con prefijo temporal creciente aterrizan todas al final del rango ordenado de claves, saturando un único tablet server al 100% mientras los demás quedan ociosos. El diseño correcto antepone un campo de alta cardinalidad uniforme (`sensor_id#reverse_ts` o hash prefix).",
+    "tags": [
+      "bigtable",
+      "row-key",
+      "hotspotting"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=EvoGRcMvVYw",
+    "videoTitle": "How does Bigtable work?",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-orch-1",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-orchestration-dataform-composer",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "Cuando todas las transformaciones y pruebas de calidad viven 100% dentro de BigQuery (ELT), ¿por qué **Dataform (SQLX)** supera a Cloud Composer en relación costo-beneficio?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Dataform permite ejecutar clusters completos de PySpark sobre Hadoop directamente dentro de `.sqlx`."
+      },
+      {
+        "id": "B",
+        "text": "Cloud Composer no soporta ejecutar consultas SQL en BigQuery ni configurar dependencias entre tablas."
+      },
+      {
+        "id": "C",
+        "text": "Es serverless (sin VMs 24/7, solo pagas BigQuery) y trae Git, linaje DAG y assertions nativas."
+      },
+      {
+        "id": "D",
+        "text": "Dataform omite por defecto cualquier límite de bytes escaneados permitiendo ejecutar `MERGE` gratis sin slots."
+      }
+    ],
+    "correctOptionIds": [
+      "C"
+    ],
+    "explanation": "Mantener un entorno gestionado de Cloud Composer cuesta cientos de dólares/mes en GKE + Cloud SQL aunque solo corra SQL en BigQuery. Dataform es serverless para ELT puro en BigQuery; Composer se reserva para orquestación heterogénea multi-sistema (APIs externas, Dataproc, GCS, etc.).",
+    "tags": [
+      "dataform",
+      "cloud-composer",
+      "finops"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=1KncpyBNBEc",
+    "videoTitle": "Getting Started with Dataform in Google Cloud",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-orch-2",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-orchestration-dataform-composer",
+    "quizKind": "video",
+    "type": "true_false",
+    "difficulty": "Medium",
+    "question": "Verdadero o Falso: Colocar `pd.read_parquet(\"gs://...\")` en el nivel raíz (fuera de tareas) de un archivo DAG `.py` de Cloud Composer acelera el Scheduler porque precarga la referencia en memoria una sola vez al mes.",
+    "options": [
+      {
+        "id": "T",
+        "text": "Verdadero"
+      },
+      {
+        "id": "F",
+        "text": "Falso"
+      }
+    ],
+    "correctOptionIds": [
+      "F"
+    ],
+    "explanation": "Falso. Airflow re-parsea los archivos DAG cada pocos segundos; poner lecturas de archivos o red en el nivel raíz provoca `DagBag import timeout` y colapsa el Scheduler.",
+    "tags": [
+      "cloud-composer",
+      "dagbag",
+      "scheduler"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=lJQoN-YNdr0",
+    "videoTitle": "Introducción a Cloud Composer (Curso GCP #11)",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-gov-1",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-governance-security",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Hard",
+    "question": "¿Qué amenaza específica bloquea **VPC Service Controls (VPC-SC)** que los roles tradicionales de Cloud IAM por sí solos NO pueden detener?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Los errores de sintaxis SQL dentro de pipelines incrementales ejecutados desde Dataform."
+      },
+      {
+        "id": "B",
+        "text": "El crecimiento excesivo de costos de almacenamiento lógico frente a almacenamiento físico en BigQuery."
+      },
+      {
+        "id": "C",
+        "text": "La caída de un clúster zonal de Dataproc durante mantenimiento programado de Compute Engine."
+      },
+      {
+        "id": "D",
+        "text": "Exfiltración hacia proyectos externos no autorizados aun usando credenciales IAM válidas."
+      }
+    ],
+    "correctOptionIds": [
+      "D"
+    ],
+    "explanation": "IAM controla *quién* tiene permiso sobre un recurso, pero con credenciales filtradas alguien con `BigQuery Data Viewer` podría copiar datos a un proyecto personal externo. VPC-SC crea un perímetro de servicio a nivel de APIs gestionadas (BigQuery, GCS) bloqueando salidas fuera del perímetro.",
+    "tags": [
+      "vpc-sc",
+      "exfiltration",
+      "security"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=5lcrA3sANHk",
+    "videoTitle": "How to secure your cloud with VPC Service Controls",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-gov-2",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-governance-security",
+    "quizKind": "video",
+    "type": "multi_select",
+    "difficulty": "Medium",
+    "question": "Selecciona las DOS prácticas de gobernanza y seguridad correctas en GCP Data Platforms:",
+    "options": [
+      {
+        "id": "A",
+        "text": "Usar Workload Identity Federation en CI/CD (GitHub Actions) en lugar de exportar llaves JSON estáticas de Service Accounts."
+      },
+      {
+        "id": "B",
+        "text": "Combinar Policy Tags con Dynamic Data Masking en BigQuery para ocultar PII sin romper consultas `SELECT *` ni duplicar tablas."
+      },
+      {
+        "id": "C",
+        "text": "Aplicar hash SHA-256 sin salt en Cloud DLP para tokenizar SSNs porque resiste ataques de diccionario rainbow table."
+      },
+      {
+        "id": "D",
+        "text": "Asignar `roles/owner` a las Service Accounts de Dataflow para evitar errores de permisos entre Pub/Sub y BigQuery."
+      }
+    ],
+    "correctOptionIds": [
+      "A",
+      "B"
+    ],
+    "explanation": "A elimina el riesgo de llaves JSON filtradas usando tokens OIDC efímeros, y B permite enmascarar columnas sensibles según rol IAM sin romper pipelines. C es insegura frente a rainbow tables (Cloud DLP usa Crypto Deterministic / FPE con clave KMS) y D viola el principio de mínimo privilegio.",
+    "tags": [
+      "iam",
+      "wif",
+      "dynamic-data-masking"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=yVUXvabnMRU",
+    "videoTitle": "How to build a data pipeline with Google Cloud",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-ml-1",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-ml-vertex-exam",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Medium",
+    "question": "En BigQuery ML, ¿para qué sirve colocar funciones como `ML.STANDARD_SCALER` dentro de la cláusula `TRANSFORM(...)` de `CREATE MODEL`?",
+    "options": [
+      {
+        "id": "A",
+        "text": "Persiste los estadísticos de entrenamiento y los reaplica en `ML.PREDICT` evitando serving skew."
+      },
+      {
+        "id": "B",
+        "text": "Exporta los pesos del modelo entrenado en BigQuery hacia un endpoint GPUs de Cloud Run."
+      },
+      {
+        "id": "C",
+        "text": "Permite calcular valores Shapley (`ML.EXPLAIN_PREDICT`) sin haber definido `input_label_cols`."
+      },
+      {
+        "id": "D",
+        "text": "Elimina las columnas numéricas de alta varianza antes de escribir la tabla en Cloud Storage."
+      }
+    ],
+    "correctOptionIds": [
+      "A"
+    ],
+    "explanation": "Si escalas manualmente en una vista fuera del modelo, corres riesgo de recalcular media/desviación sobre datos de inferencia (skew). La cláusula `TRANSFORM` congela los parámetros de preprocesamiento del train set dentro del artefacto del modelo.",
+    "tags": [
+      "bqml",
+      "transform-clause",
+      "training-serving-skew"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=0RMT8uEplbM",
+    "videoTitle": "BigQuery ML in a minute",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  },
+  {
+    "id": "vq-gcp-ml-2",
+    "arena": "gcp-de",
+    "topicId": "gcp-pde-ml-vertex-exam",
+    "quizKind": "video",
+    "type": "single_choice",
+    "difficulty": "Hard",
+    "question": "¿Qué dos problemas críticos de MLOps resuelve directamente **Vertex AI Feature Store** mediante búsquedas Point-in-Time y sincronización Online/Offline?",
+    "options": [
+      {
+        "id": "A",
+        "text": "La exfiltración de datos fuera de VPC-SC y la expiración de replication slots en Cloud Datastream."
+      },
+      {
+        "id": "B",
+        "text": "Temporal Data Leakage en entrenamiento y Training-Serving Skew entre batch e inferencia online."
+      },
+      {
+        "id": "C",
+        "text": "La fragmentación de archivos pequeños en HDFS y los deadlocks de locks distribuidos en Cloud Spanner."
+      },
+      {
+        "id": "D",
+        "text": "El límite de 10,000 particiones de BigQuery y la facturación por bytes lógicos de Cloud Storage Archive."
+      }
+    ],
+    "correctOptionIds": [
+      "B"
+    ],
+    "explanation": "Al unir features históricos por `feature_timestamp <= event_timestamp` (Point-in-Time lookup), Vertex AI Feature Store evita filtrar información del futuro al entrenamiento (Data Leakage), y al servir las mismas definiciones de features a Online (Bigtable-backed) y Offline (BigQuery), elimina el Training-Serving Skew.",
+    "tags": [
+      "vertex-ai",
+      "feature-store",
+      "data-leakage"
+    ],
+    "videoUrl": "https://www.youtube.com/watch?v=jXD8Sfx4hvQ",
+    "videoTitle": "Introduction to Vertex AI Feature Store",
+    "certTracks": [
+      "gcp-pde"
+    ]
+  }
+]

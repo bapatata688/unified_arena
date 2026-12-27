@@ -60,32 +60,73 @@ def generate_diff(expected: Any, actual: Any) -> str:
     return f"Value Discrepancy:\n  Expected: {expected}\n  Obtained: {actual}"
 
 
-def _values_equal(expected: Any, actual: Any, unordered: bool = False) -> bool:
+def _canonical_sort_key(val: Any, inner_unordered: bool = False) -> Tuple:
+    if val is None:
+        return (0, "")
+    if isinstance(val, bool):
+        return (1, int(val))
+    if isinstance(val, (int, float)):
+        return (2, float(val))
+    if isinstance(val, str):
+        return (3, val)
+    if isinstance(val, list):
+        items = [_canonical_sort_key(x, inner_unordered=inner_unordered) for x in val]
+        if inner_unordered:
+            items = sorted(items)
+        return (4, tuple(items))
+    if isinstance(val, dict):
+        return (
+            5,
+            tuple(
+                sorted(
+                    (str(k), _canonical_sort_key(v, inner_unordered=inner_unordered))
+                    for k, v in val.items()
+                )
+            ),
+        )
+    return (6, str(val))
+
+
+def _values_equal(
+    expected: Any,
+    actual: Any,
+    unordered: Any = False,
+    inner_unordered: bool = False,
+) -> bool:
+    if isinstance(expected, bool) or isinstance(actual, bool):
+        return type(expected) is type(actual) and expected == actual
     if isinstance(expected, float) and isinstance(actual, (int, float)):
+        return abs(float(expected) - float(actual)) <= 1e-5
+    if isinstance(actual, float) and isinstance(expected, (int, float)):
         return abs(float(expected) - float(actual)) <= 1e-5
     if isinstance(expected, dict) and isinstance(actual, dict):
         if set(expected.keys()) != set(actual.keys()):
             return False
-        return all(_values_equal(expected[k], actual[k], unordered=False) for k in expected)
-    if unordered and isinstance(expected, list) and isinstance(actual, list):
+        return all(
+            _values_equal(expected[k], actual[k], unordered=False, inner_unordered=False)
+            for k in expected
+        )
+    outer_unordered = bool(unordered)
+    deep_inner = bool(inner_unordered) or unordered == "deep"
+    if outer_unordered and isinstance(expected, list) and isinstance(actual, list):
         if len(expected) != len(actual):
             return False
         try:
-            norm_exp = sorted(
-                [sorted(x) if isinstance(x, list) else x for x in expected],
-                key=lambda x: json.dumps(x, sort_keys=True),
+            norm_exp = sorted(expected, key=lambda x: _canonical_sort_key(x, inner_unordered=deep_inner))
+            norm_act = sorted(actual, key=lambda x: _canonical_sort_key(x, inner_unordered=deep_inner))
+            return all(
+                _values_equal(e, a, unordered=deep_inner, inner_unordered=deep_inner)
+                for e, a in zip(norm_exp, norm_act)
             )
-            norm_act = sorted(
-                [sorted(x) if isinstance(x, list) else x for x in actual],
-                key=lambda x: json.dumps(x, sort_keys=True),
-            )
-            return norm_exp == norm_act
         except Exception:
             return False
     if isinstance(expected, list) and isinstance(actual, list):
         if len(expected) != len(actual):
             return False
-        return all(_values_equal(e, a, unordered=False) for e, a in zip(expected, actual))
+        return all(
+            _values_equal(e, a, unordered=False, inner_unordered=False)
+            for e, a in zip(expected, actual)
+        )
     return expected == actual
 
 
@@ -152,7 +193,8 @@ def _run_dsa_mode(payload: dict) -> dict:
     memory_limit_mb = int(payload.get("memoryLimitMb", 128))
     time_limit_ms = float(payload.get("timeLimitMs", 2000))
     test_cases = payload.get("testCases", [])
-    unordered = bool(payload.get("unordered", False))
+    unordered = payload.get("unordered", False)
+    inner_unordered = bool(payload.get("innerUnordered", False))
 
     def deserialize_arg(key: str, value: Any, test_input: dict) -> Any:
         if codec == "linked_list":
@@ -193,7 +235,8 @@ def _run_dsa_mode(payload: dict) -> dict:
     for tc in test_cases:
         tc_input = tc.get("input", {})
         expected = tc.get("expected")
-        tc_unordered = bool(tc.get("unordered", unordered))
+        tc_unordered = tc.get("unordered", unordered)
+        tc_inner_unordered = bool(tc.get("innerUnordered", inner_unordered))
 
         if isinstance(tc_input, dict):
             call_kwargs = {
@@ -289,9 +332,22 @@ def _run_dsa_mode(payload: dict) -> dict:
             actual = serialize_output(prof["result"])
             acceptable = tc.get("acceptableOutputs")
             if acceptable is not None:
-                matched = any(_values_equal(cand, actual, unordered=tc_unordered) for cand in acceptable)
+                matched = any(
+                    _values_equal(
+                        cand,
+                        actual,
+                        unordered=tc_unordered,
+                        inner_unordered=tc_inner_unordered,
+                    )
+                    for cand in acceptable
+                )
             else:
-                matched = _values_equal(expected, actual, unordered=tc_unordered)
+                matched = _values_equal(
+                    expected,
+                    actual,
+                    unordered=tc_unordered,
+                    inner_unordered=tc_inner_unordered,
+                )
             if not matched:
                 diff_text = generate_diff(expected, actual)
                 return {
@@ -479,7 +535,8 @@ def _run_rest_client_mode(payload: dict) -> dict:
     memory_limit_mb = int(payload.get("memoryLimitMb", 256))
     time_limit_ms = float(payload.get("timeLimitMs", 3000))
     test_cases = payload.get("testCases", [])
-    unordered = bool(payload.get("unordered", False))
+    unordered = payload.get("unordered", False)
+    inner_unordered = bool(payload.get("innerUnordered", False))
     default_spec = payload.get("mockApiSpec")
 
     namespace = _build_base_namespace()
@@ -497,7 +554,8 @@ def _run_rest_client_mode(payload: dict) -> dict:
     for tc in test_cases:
         tc_input = tc.get("input", {})
         expected = tc.get("expected")
-        tc_unordered = bool(tc.get("unordered", unordered))
+        tc_unordered = tc.get("unordered", unordered)
+        tc_inner_unordered = bool(tc.get("innerUnordered", inner_unordered))
         spec = tc.get("mockApiSpec") or default_spec
 
         call_kwargs = copy.deepcopy(tc_input) if isinstance(tc_input, dict) else {}
@@ -549,9 +607,22 @@ def _run_rest_client_mode(payload: dict) -> dict:
         last_actual = actual
         acceptable = tc.get("acceptableOutputs")
         if acceptable is not None:
-            matched = any(_values_equal(cand, actual, unordered=tc_unordered) for cand in acceptable)
+            matched = any(
+                _values_equal(
+                    cand,
+                    actual,
+                    unordered=tc_unordered,
+                    inner_unordered=tc_inner_unordered,
+                )
+                for cand in acceptable
+            )
         else:
-            matched = _values_equal(expected, actual, unordered=tc_unordered)
+            matched = _values_equal(
+                expected,
+                actual,
+                unordered=tc_unordered,
+                inner_unordered=tc_inner_unordered,
+            )
 
         if not matched:
             diff_text = generate_diff(expected, actual)

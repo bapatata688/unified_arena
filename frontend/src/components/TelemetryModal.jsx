@@ -384,7 +384,16 @@ export default function TelemetryModal({
                         <span>{item.executionTimeMs ?? 0}ms</span>
                         <span className="hidden sm:flex items-center gap-1">
                           <Clock className="w-3 h-3" />
-                          {item.timestamp ? new Date(item.timestamp).toLocaleString() : ''}
+                          {item.timestamp
+                            ? new Date(item.timestamp).toLocaleString('es-SV', {
+                                hour12: true,
+                                year: 'numeric',
+                                month: '2-digit',
+                                day: '2-digit',
+                                hour: 'numeric',
+                                minute: '2-digit',
+                              })
+                            : ''}
                         </span>
                       </div>
                     </div>

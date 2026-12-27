@@ -76,6 +76,7 @@ const SECRET_KEYS = [
   'solutionSQL_pg',
   'referenceSolution',
   'hiddenTestCases',
+  'hiddenDatasets',
   'correctOptionIds',
   'explanation',
 ];
@@ -231,7 +232,7 @@ async function fetchYouTubeOEmbed(videoUrl) {
 }
 
 async function runWithConcurrency(items, concurrency, worker) {
-  const results = new Array(items.length);
+  const results = Array.from({ length: items.length });
   let cursor = 0;
 
   async function next() {
@@ -404,6 +405,14 @@ async function verifyLiveYouTubeOEmbed(videoChecks) {
       typeof data.author_name === 'string' && data.author_name.trim().length > 0,
       `${ctx} oEmbed returned empty author_name for ${video.url}`
     );
+    const videoId = extractYouTubeVideoId(video.url);
+    assert.ok(videoId, `${ctx} missing valid YouTube videoId for ${video.url}`);
+    assert.ok(
+      typeof data.html === 'string' &&
+        data.html.includes('<iframe') &&
+        data.html.includes(`/embed/${videoId}`),
+      `${ctx} oEmbed HTML missing embeddable <iframe> for youtube-nocookie.com/embed/${videoId}`
+    );
     assert.equal(
       normalizeText(video.title),
       normalizeText(data.title),
@@ -517,7 +526,27 @@ async function verifyRoadmapApiEndpoint(sourceItemById) {
     assert.equal(nullsMod.completedCount, 2, 'SQL nulls module completedCount must be 2');
     assert.equal(nullsMod.totalCount, 3, 'SQL nulls module totalCount must be 3');
 
-    console.log('[PASS] GET /api/roadmap enriched modules[], totalCount, completedCount, and secret stripping verified');
+    // Enforce secret stripping (including hiddenDatasets) on /api/problems/:id across coding arenas
+    const detailChecks = [
+      ['sql', 'nulls-1'],
+      ['sql', 'window-1'],
+      ['sql', 'dedup-1'],
+      ['pandas', 'pd-map-1'],
+      ['backend', 'be-rest-1'],
+      ['dsa', 'two-sum'],
+    ];
+    for (const [arena, pid] of detailChecks) {
+      const pRes = await fetch(`${baseUrl}/api/problems/${pid}`);
+      assert.equal(pRes.status, 200, `GET /api/problems/${pid} must return 200`);
+      const detail = await pRes.json();
+      const src = sourceItemById.get(`${arena}:${pid}`);
+      assertNoSecretLeaks(detail, src, `GET /api/problems/${pid}`);
+      assert.equal('hiddenDatasets' in detail, false, `GET /api/problems/${pid} leaked hiddenDatasets`);
+    }
+
+    console.log(
+      '[PASS] GET /api/roadmap enriched modules[], totalCount, completedCount, and /api/problems/:id secret stripping (incl. hiddenDatasets) verified'
+    );
   } finally {
     if (prevWriteKey === undefined) delete process.env.ARENA_WRITE_KEY;
     else process.env.ARENA_WRITE_KEY = prevWriteKey;

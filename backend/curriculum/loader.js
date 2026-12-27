@@ -117,6 +117,8 @@ export const CERT_TRACKS = [
 let cachedTopics = [];
 let cachedProblems = [];
 let cachedQuizzes = [];
+let cachedVideoQuizzes = [];
+let cachedPostExerciseQuizzes = [];
 let cachedRoadmap = null;
 let cachedRoutine = null;
 
@@ -161,10 +163,12 @@ function normalizeProblem(problem, arenaId) {
   };
 }
 
-function normalizeQuiz(quiz, arenaId) {
+function normalizeQuiz(quiz, arenaId, defaultQuizKind = 'arena') {
   return {
     ...quiz,
     arena: quiz.arena || arenaId,
+    quizKind: quiz.quizKind || defaultQuizKind,
+    parentId: quiz.parentId || '',
     type: quiz.type || 'single_choice',
     difficulty: quiz.difficulty || 'Medium',
     options: Array.isArray(quiz.options) ? quiz.options : [],
@@ -194,14 +198,23 @@ export function reloadCurriculum() {
 
     if (arena.quizzesFile) {
       const qPath = path.join(__dirname, arena.quizzesFile);
-      const quizzes = readJsonArraySafe(qPath).map((q) => normalizeQuiz(q, arena.id));
+      const quizzes = readJsonArraySafe(qPath).map((q) => normalizeQuiz(q, arena.id, 'arena'));
       allQuizzes.push(...quizzes);
     }
   }
 
+  const videoQuizzes = readJsonArraySafe(path.join(__dirname, 'module_video_quizzes.json')).map(
+    (q) => normalizeQuiz(q, q.arena || '', 'video')
+  );
+  const postExerciseQuizzes = readJsonArraySafe(
+    path.join(__dirname, 'post_exercise_quizzes.json')
+  ).map((q) => normalizeQuiz(q, q.arena || '', 'post_exercise'));
+
   cachedTopics = allTopics;
   cachedProblems = allProblems;
   cachedQuizzes = allQuizzes;
+  cachedVideoQuizzes = videoQuizzes;
+  cachedPostExerciseQuizzes = postExerciseQuizzes;
   cachedRoadmap = null;
   cachedRoutine = null;
 
@@ -209,6 +222,8 @@ export function reloadCurriculum() {
     topicsCount: cachedTopics.length,
     problemsCount: cachedProblems.length,
     quizzesCount: cachedQuizzes.length,
+    videoQuizzesCount: cachedVideoQuizzes.length,
+    postExerciseQuizzesCount: cachedPostExerciseQuizzes.length,
   };
 }
 
@@ -239,13 +254,26 @@ export function loadProblems({ arena, topicId, track } = {}) {
   return result;
 }
 
-export function loadQuizzes({ arena, topicId, difficulty, track } = {}) {
-  let result = cachedQuizzes;
+export function loadQuizzes({ arena, topicId, difficulty, track, quizKind = 'arena', parentId } = {}) {
+  let result;
+  if (quizKind === 'video') {
+    result = cachedVideoQuizzes;
+  } else if (quizKind === 'post_exercise') {
+    result = cachedPostExerciseQuizzes;
+  } else if (quizKind === 'all') {
+    result = [...cachedQuizzes, ...cachedVideoQuizzes, ...cachedPostExerciseQuizzes];
+  } else {
+    result = cachedQuizzes;
+  }
+
   if (arena) {
     result = result.filter((q) => q.arena === arena);
   }
   if (topicId) {
     result = result.filter((q) => q.topicId === topicId);
+  }
+  if (parentId) {
+    result = result.filter((q) => q.parentId === parentId);
   }
   if (difficulty) {
     result = result.filter(
@@ -269,7 +297,12 @@ export function findTopicById(topicId, arena) {
 }
 
 export function findQuizById(questionId) {
-  return cachedQuizzes.find((q) => q.id === questionId) || null;
+  return (
+    cachedQuizzes.find((q) => q.id === questionId) ||
+    cachedVideoQuizzes.find((q) => q.id === questionId) ||
+    cachedPostExerciseQuizzes.find((q) => q.id === questionId) ||
+    null
+  );
 }
 
 export function getProblemForDialect(problem, dialect = 'mysql') {
@@ -333,24 +366,25 @@ export function getTracksCatalog(solvedProblemIds = new Set(), solvedQuizIds = n
 export function stripProblemSecrets(problem, dialect) {
   if (!problem) return null;
   const resolved = dialect ? getProblemForDialect(problem, dialect) : problem;
-  const {
-    solutionSQL,
-    solutionSQL_pg,
-    referenceSolution,
-    hiddenTestCases,
-    schemaDDL_pg,
-    seedDML_pg,
-    starterCode_pg,
-    description_pg,
-    hints_pg,
-    ...clientSafe
-  } = resolved;
+  const clientSafe = { ...resolved };
+  delete clientSafe.solutionSQL;
+  delete clientSafe.solutionSQL_pg;
+  delete clientSafe.referenceSolution;
+  delete clientSafe.hiddenTestCases;
+  delete clientSafe.hiddenDatasets;
+  delete clientSafe.schemaDDL_pg;
+  delete clientSafe.seedDML_pg;
+  delete clientSafe.starterCode_pg;
+  delete clientSafe.description_pg;
+  delete clientSafe.hints_pg;
   return clientSafe;
 }
 
 export function stripQuizSecrets(quiz) {
   if (!quiz) return null;
-  const { correctOptionIds, explanation, ...clientSafe } = quiz;
+  const clientSafe = { ...quiz };
+  delete clientSafe.correctOptionIds;
+  delete clientSafe.explanation;
   return clientSafe;
 }
 

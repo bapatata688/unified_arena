@@ -275,6 +275,9 @@ export function validateRoadmapAndRoutine() {
       } else {
         const milestoneIds = new Set();
         const globalSeenItems = new Set();
+        const arenaTopicIdsMap = new Map();
+        const allModuleKeys = new Set();
+        const allItemMeta = new Map();
 
         for (const [expectedArena, minTarget] of expectedPhases) {
           const ph = rm.phases.find((p) => p.arena === expectedArena);
@@ -294,6 +297,7 @@ export function validateRoadmapAndRoutine() {
           const topicsArr = JSON.parse(fs.readFileSync(path.join(CURRICULUM_DIR, cfg.topicsFile), 'utf8'));
           const catalogItems = JSON.parse(fs.readFileSync(path.join(CURRICULUM_DIR, cfg.itemsFile), 'utf8'));
           const expectedTopicIds = new Set(topicsArr.map((t) => t.id));
+          arenaTopicIdsMap.set(expectedArena, expectedTopicIds);
           const catalogItemById = new Map(catalogItems.map((it) => [it.id, it]));
 
           if (!Array.isArray(ph.modules) || ph.modules.length !== topicsArr.length) {
@@ -317,6 +321,7 @@ export function validateRoadmapAndRoutine() {
               errors.push(`Phase '${expectedArena}' duplicate topicId '${mod.topicId}'`);
             } else {
               modMap.set(mod.topicId, mod);
+              allModuleKeys.add(`${expectedArena}:${mod.topicId}`);
             }
 
             if (typeof mod.title !== 'string' || !mod.title.trim()) {
@@ -372,6 +377,7 @@ export function validateRoadmapAndRoutine() {
                   if (catItem.topicId !== mod.topicId) {
                     errors.push(`Item '${item.id}' belongs to '${catItem.topicId}', placed in '${mod.topicId}'`);
                   }
+                  allItemMeta.set(item.id, { arena: expectedArena, topicId: mod.topicId });
                 }
                 if (seenItemIdsInArena.has(item.id) || globalSeenItems.has(item.id)) {
                   errors.push(`Duplicate item id '${item.id}' in roadmap`);
@@ -391,7 +397,7 @@ export function validateRoadmapAndRoutine() {
                 if (typeof item.summary !== 'string' || item.summary.trim().length < 15) {
                   errors.push(`Item '${item.id}' missing or too short summary`);
                 }
-                for (const secretKey of ['solutionSQL', 'solutionSQL_pg', 'referenceSolution', 'hiddenTestCases', 'correctOptionIds']) {
+                for (const secretKey of ['solutionSQL', 'solutionSQL_pg', 'referenceSolution', 'hiddenTestCases', 'correctOptionIds', 'hiddenDatasets']) {
                   if (secretKey in item) {
                     errors.push(`Item '${item.id}' must not include secret field '${secretKey}'`);
                   }
@@ -399,6 +405,17 @@ export function validateRoadmapAndRoutine() {
               });
             }
           });
+
+          // Validate milestone afterModuleId references inside phase
+          for (const m of ph.milestones || []) {
+            if (m.afterModuleId !== undefined && m.afterModuleId !== null && m.afterModuleId !== '') {
+              if (!modMap.has(m.afterModuleId)) {
+                errors.push(
+                  `Milestone '${m.id}' in phase '${expectedArena}' references unknown afterModuleId '${m.afterModuleId}'`
+                );
+              }
+            }
+          }
 
           // Verify all catalog items in arena were mapped
           if (seenItemIdsInArena.size !== catalogItems.length) {
@@ -455,6 +472,187 @@ export function validateRoadmapAndRoutine() {
         for (const mid of requiredMilestones) {
           if (!milestoneIds.has(mid)) {
             errors.push(`roadmap.json missing required milestone '${mid}'`);
+          }
+        }
+
+        // Validate crossArenaMilestones when present
+        if (rm.crossArenaMilestones !== undefined) {
+          if (!Array.isArray(rm.crossArenaMilestones)) {
+            errors.push('roadmap.json crossArenaMilestones must be an array');
+          } else {
+            for (const cm of rm.crossArenaMilestones) {
+              if (!cm || typeof cm.id !== 'string' || !cm.id.trim()) {
+                errors.push('crossArenaMilestones entry missing id');
+                continue;
+              }
+              if (typeof cm.title !== 'string' || !cm.title.trim()) {
+                errors.push(`crossArenaMilestone '${cm.id}' missing title`);
+              }
+              if (!Array.isArray(cm.requirements) || cm.requirements.length === 0) {
+                errors.push(`crossArenaMilestone '${cm.id}' must have non-empty requirements[]`);
+              } else {
+                for (const req of cm.requirements) {
+                  if (!req.arena || !ARENA_CURRICULUM_FILES[req.arena]) {
+                    errors.push(`crossArenaMilestone '${cm.id}' requirement has unknown arena '${req.arena}'`);
+                  }
+                  if (!Number.isInteger(req.threshold) || req.threshold <= 0) {
+                    errors.push(`crossArenaMilestone '${cm.id}' requirement threshold must be positive integer`);
+                  }
+                  if (req.topicIds !== undefined) {
+                    if (!Array.isArray(req.topicIds) || req.topicIds.length === 0) {
+                      errors.push(`crossArenaMilestone '${cm.id}' topicIds must be non-empty array when provided`);
+                    } else {
+                      const validTids = arenaTopicIdsMap.get(req.arena) || new Set();
+                      for (const tid of req.topicIds) {
+                        if (!validTids.has(tid)) {
+                          errors.push(
+                            `crossArenaMilestone '${cm.id}' references unknown topicId '${tid}' in arena '${req.arena}'`
+                          );
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Validate module_video_quizzes.json when present & non-empty
+        const videoQuizzesPath = path.join(CURRICULUM_DIR, 'module_video_quizzes.json');
+        if (fs.existsSync(videoQuizzesPath)) {
+          const vqList = JSON.parse(fs.readFileSync(videoQuizzesPath, 'utf8'));
+          if (!Array.isArray(vqList)) {
+            errors.push('module_video_quizzes.json must be an array');
+          } else if (vqList.length > 0) {
+            if (vqList.length < 124) {
+              errors.push(`module_video_quizzes.json expected >= 124 questions, got ${vqList.length}`);
+            }
+            const vSeenIds = new Set();
+            const vModuleCounts = new Map();
+            for (const mk of allModuleKeys) vModuleCounts.set(mk, 0);
+            const allowedVideoTypes = new Set(['single_choice', 'true_false', 'multi_select']);
+
+            for (const q of vqList) {
+              if (!q.id || typeof q.id !== 'string') {
+                errors.push('module_video_quizzes item missing id');
+                continue;
+              }
+              if (vSeenIds.has(q.id)) errors.push(`Duplicate video quiz id '${q.id}'`);
+              vSeenIds.add(q.id);
+              if (q.quizKind && q.quizKind !== 'video') {
+                errors.push(`Video quiz '${q.id}' has invalid quizKind '${q.quizKind}'`);
+              }
+              if (!allowedVideoTypes.has(q.type || 'single_choice')) {
+                errors.push(`Video quiz '${q.id}' invalid type '${q.type}'`);
+              }
+              const modKey = `${q.arena}:${q.topicId}`;
+              if (!allModuleKeys.has(modKey)) {
+                errors.push(`Video quiz '${q.id}' references unknown module '${modKey}'`);
+              } else {
+                vModuleCounts.set(modKey, (vModuleCounts.get(modKey) || 0) + 1);
+              }
+              if (!q.question || typeof q.question !== 'string' || q.question.trim().length < 10) {
+                errors.push(`Video quiz '${q.id}' missing or too short question`);
+              }
+              const optIds = new Set();
+              if (!Array.isArray(q.options) || q.options.length < 2) {
+                errors.push(`Video quiz '${q.id}' must have >= 2 options`);
+              } else {
+                for (const opt of q.options) {
+                  if (!opt?.id || !opt?.text) errors.push(`Video quiz '${q.id}' option missing id/text`);
+                  else optIds.add(opt.id);
+                }
+              }
+              if (!Array.isArray(q.correctOptionIds) || q.correctOptionIds.length === 0) {
+                errors.push(`Video quiz '${q.id}' missing correctOptionIds`);
+              } else {
+                for (const cid of q.correctOptionIds) {
+                  if (!optIds.has(cid)) errors.push(`Video quiz '${q.id}' correctOptionId '${cid}' not in options`);
+                }
+              }
+              if (!q.explanation || typeof q.explanation !== 'string' || q.explanation.trim().length < 10) {
+                errors.push(`Video quiz '${q.id}' missing or too short explanation`);
+              }
+            }
+            for (const [mk, cnt] of vModuleCounts.entries()) {
+              if (cnt < 2) {
+                errors.push(`module_video_quizzes.json module '${mk}' has ${cnt} questions (< 2)`);
+              }
+            }
+          }
+        }
+
+        // Validate post_exercise_quizzes.json when present & non-empty
+        const postQuizzesPath = path.join(CURRICULUM_DIR, 'post_exercise_quizzes.json');
+        if (fs.existsSync(postQuizzesPath)) {
+          const pqList = JSON.parse(fs.readFileSync(postQuizzesPath, 'utf8'));
+          if (!Array.isArray(pqList)) {
+            errors.push('post_exercise_quizzes.json must be an array');
+          } else if (pqList.length > 0) {
+            if (pqList.length !== 238) {
+              errors.push(`post_exercise_quizzes.json expected 238 questions, got ${pqList.length}`);
+            }
+            const pSeenIds = new Set();
+            const coveredParents = new Set();
+            const allowedPostTypes = new Set(['single_choice', 'true_false']);
+
+            for (const q of pqList) {
+              if (!q.id || typeof q.id !== 'string') {
+                errors.push('post_exercise_quizzes item missing id');
+                continue;
+              }
+              if (pSeenIds.has(q.id)) errors.push(`Duplicate post-exercise quiz id '${q.id}'`);
+              pSeenIds.add(q.id);
+              if (q.quizKind && q.quizKind !== 'post_exercise') {
+                errors.push(`Post-exercise quiz '${q.id}' has invalid quizKind '${q.quizKind}'`);
+              }
+              if (!allowedPostTypes.has(q.type || 'single_choice')) {
+                errors.push(`Post-exercise quiz '${q.id}' invalid type '${q.type}'`);
+              }
+              if (!q.parentId || !allItemMeta.has(q.parentId)) {
+                errors.push(`Post-exercise quiz '${q.id}' unknown parentId '${q.parentId}'`);
+              } else {
+                if (coveredParents.has(q.parentId)) {
+                  errors.push(`Duplicate post-exercise quiz for parentId '${q.parentId}'`);
+                }
+                coveredParents.add(q.parentId);
+                const meta = allItemMeta.get(q.parentId);
+                if (q.arena && q.arena !== meta.arena) {
+                  errors.push(`Post-exercise quiz '${q.id}' arena '${q.arena}' != parent arena '${meta.arena}'`);
+                }
+                if (q.topicId && q.topicId !== meta.topicId) {
+                  errors.push(`Post-exercise quiz '${q.id}' topicId '${q.topicId}' != parent topicId '${meta.topicId}'`);
+                }
+              }
+              if (!q.question || typeof q.question !== 'string' || q.question.trim().length < 10) {
+                errors.push(`Post-exercise quiz '${q.id}' missing or too short question`);
+              }
+              const optIds = new Set();
+              if (!Array.isArray(q.options) || q.options.length < 2) {
+                errors.push(`Post-exercise quiz '${q.id}' must have >= 2 options`);
+              } else {
+                for (const opt of q.options) {
+                  if (!opt?.id || !opt?.text) errors.push(`Post-exercise quiz '${q.id}' option missing id/text`);
+                  else optIds.add(opt.id);
+                }
+              }
+              if (!Array.isArray(q.correctOptionIds) || q.correctOptionIds.length === 0) {
+                errors.push(`Post-exercise quiz '${q.id}' missing correctOptionIds`);
+              } else {
+                for (const cid of q.correctOptionIds) {
+                  if (!optIds.has(cid)) errors.push(`Post-exercise quiz '${q.id}' correctOptionId '${cid}' not in options`);
+                }
+              }
+              if (!q.explanation || typeof q.explanation !== 'string' || q.explanation.trim().length < 10) {
+                errors.push(`Post-exercise quiz '${q.id}' missing or too short explanation`);
+              }
+            }
+            for (const itemId of allItemMeta.keys()) {
+              if (!coveredParents.has(itemId)) {
+                errors.push(`post_exercise_quizzes.json missing coverage for item '${itemId}'`);
+              }
+            }
           }
         }
       }

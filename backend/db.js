@@ -132,7 +132,7 @@ export async function closePool() {
   try {
     const mig = await import('./db_migrations.js');
     mig.resetAppSchemaCache();
-  } catch (_) {}
+  } catch {}
   await toClose.end();
 }
 

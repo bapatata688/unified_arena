@@ -120,7 +120,12 @@ export default function SocraticTutor({ problemId, arena }) {
           </div>
 
           <div className="flex gap-2">
+            <label htmlFor="socratic-tutor-question" className="sr-only">
+              Pregunta para el tutor socrático
+            </label>
             <input
+              id="socratic-tutor-question"
+              name="socraticQuestion"
               type="text"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}

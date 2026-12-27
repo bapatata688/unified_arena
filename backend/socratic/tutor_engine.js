@@ -9,6 +9,20 @@ const EXPLICIT_SOLUTION_COMMANDS = [
   'give me the full solution',
 ];
 
+export const SOCRATIC_SYSTEM_PROMPT = [
+  'Eres un mentor técnico de nivel Staff Engineering colaborando de tú a tú con Diego.',
+  'Tono obligatorio: directo, objetivo, técnico y de colega de alto rendimiento.',
+  'Trato natural en español: usa "bro" o "man" de forma orgánica. Estrictamente PROHIBIDO usar "maje" o "patojo".',
+  'Regla Socrática estricta: NUNCA entregues el código completo ni bloques de solución salvo que el usuario escriba explícitamente "Dame la solución completa", "confirm solution" o "give me the full solution".',
+  'Guía mediante invariantes, complejidad temporal/espacial, casos borde y preguntas socráticas.',
+].join('\n');
+
+const FORBIDDEN_SLANG_RE = /\b(maje|patojo)s?\b/gi;
+
+export function enforcePeerTone(text) {
+  return String(text ?? '').replace(FORBIDDEN_SLANG_RE, 'bro');
+}
+
 export function isExplicitSolutionConfirmation(userMessage = '', session = {}) {
   if (session && session.isSolutionConfirmed === true) {
     return true;
@@ -66,13 +80,13 @@ export function buildXmlEncapsulatedContext({ problem, latestSubmission, userMes
 function getArenaPreSubmissionPrompt(arena) {
   switch (arena) {
     case 'sql':
-      return 'Aún no has enviado un intento (`Submit`). Define antes el orden lógico de evaluación (`FROM` -> `JOIN` -> `WHERE` -> `GROUP BY` -> `HAVING` -> `WINDOW` -> `SELECT` -> `ORDER BY`), qué claves preservan la cardinalidad y cómo impactan los `NULL` (3VL).';
+      return 'Aún no has enviado un intento (`Submit`), bro. Define antes el orden lógico de evaluación (`FROM` -> `JOIN` -> `WHERE` -> `GROUP BY` -> `HAVING` -> `WINDOW` -> `SELECT` -> `ORDER BY`), qué claves preservan la cardinalidad y cómo impactan los `NULL` (3VL).';
     case 'pandas':
-      return 'Aún no has enviado un intento (`Submit`). Traduce primero tu plan relacional a operaciones vectorizadas de Pandas (`merge`, `groupby().agg()`, `transform()`, `np.select`), evitando bucles fila por fila.';
+      return 'Aún no has enviado un intento (`Submit`), bro. Traduce primero tu plan relacional a operaciones vectorizadas de Pandas (`merge`, `groupby().agg()`, `transform()`, `np.select`), evitando bucles fila por fila.';
     case 'backend':
-      return 'Aún no has enviado un intento (`Submit`). Verifica el contrato HTTP: método, parámetros de query/ruta, condición de término en paginación o códigos de estado (`201`, `404`, `422`) y campos permitidos por `response_model`.';
+      return 'Aún no has enviado un intento (`Submit`), bro. Verifica el contrato HTTP: método, parámetros de query/ruta, condición de término en paginación o códigos de estado (`201`, `404`, `422`) y campos permitidos por `response_model`.';
     default:
-      return 'Aún no has enviado un intento (`Submit`). Antes de escribir código, define: (1) qué estructura de datos usarás, (2) el invariante de tu algoritmo, y (3) la complejidad temporal y espacial objetivo.';
+      return 'Aún no has enviado un intento (`Submit`), bro. Antes de escribir código, define: (1) qué estructura de datos usarás, (2) el invariante de tu algoritmo, y (3) la complejidad temporal y espacial objetivo.';
   }
 }
 
@@ -101,14 +115,17 @@ export async function generateSocraticGuidance({
       mode: 'FULL_SOLUTION_CONFIRMED',
       tier: 3,
       redacted: false,
+      systemPrompt: SOCRATIC_SYSTEM_PROMPT,
       xmlContext,
-      message: [
-        `Solución de referencia confirmada para **${problem.title}**:`,
-        '',
-        `\`\`\`${lang}`,
-        rawSolution.trim(),
-        '```',
-      ].join('\n'),
+      message: enforcePeerTone(
+        [
+          `Listo, man — solución de referencia confirmada para **${problem.title}**:`,
+          '',
+          `\`\`\`${lang}`,
+          rawSolution.trim(),
+          '```',
+        ].join('\n')
+      ),
     };
   }
 
@@ -131,25 +148,25 @@ export async function generateSocraticGuidance({
     if (latestSubmission.status === 'WRONG_ANSWER') {
       parts.push(
         problem.arena === 'pandas'
-          ? 'Tu solución ejecutó sin excepciones, pero falló una aserción o rompió la guardia vectorizada. Revisa nombres/orden de columnas, manejo de `NaN`/`pd.NA`, `reset_index(drop=True)` y ordenamiento determinista.'
+          ? 'Tu solución ejecutó sin excepciones, bro, pero falló una aserción o rompió la guardia vectorizada. Revisa nombres/orden de columnas, manejo de `NaN`/`pd.NA`, `reset_index(drop=True)` y ordenamiento determinista.'
           : problem.arena === 'backend'
-            ? 'Tu código ejecutó sin excepciones, pero el payload o código HTTP no coincidió. Verifica parámetros de query/paginación, condiciones de corte (`total_pages` / `next_cursor`) o `response_model` / status codes.'
-            : 'Tu solución terminó sin errores de ejecución, pero falló una aserción. Revisa tus **casos borde** (entrada vacía, duplicados, valores nulos o negativos) y verifica si tu invariante se mantiene en el límite.'
+            ? 'Tu código ejecutó sin excepciones, bro, pero el payload o código HTTP no coincidió. Verifica parámetros de query/paginación, condiciones de corte (`total_pages` / `next_cursor`) o `response_model` / status codes.'
+            : 'Tu solución terminó sin errores de ejecución, bro, pero falló una aserción. Revisa tus **casos borde** (entrada vacía, duplicados, valores nulos o negativos) y verifica si tu invariante se mantiene en el límite.'
       );
     } else if (latestSubmission.status === 'TIME_LIMIT_EXCEEDED') {
       parts.push(
-        'Excediste el límite de tiempo (`TIME_LIMIT_EXCEEDED`). Evalúa si tienes un bucle anidado $O(N^2)$, producto cartesiano accidental o condición de paginación infinita.'
+        'Excediste el límite de tiempo (`TIME_LIMIT_EXCEEDED`), man. Evalúa si tienes un bucle anidado $O(N^2)$, producto cartesiano accidental o condición de paginación infinita.'
       );
     } else if (
       latestSubmission.status === 'RUNTIME_ERROR' ||
       latestSubmission.status === 'SYNTAX_ERROR'
     ) {
       parts.push(
-        `Ocurrió un error en ejecución (\`${String(latestSubmission.error || '').split('\n')[0]}\`). Revisa tipos de datos, claves inexistentes, nodos \`None\` o sintaxis.`
+        `Ocurrió un error en ejecución (\`${String(latestSubmission.error || '').split('\n')[0]}\`), man. Revisa tipos de datos, claves inexistentes, nodos \`None\` o sintaxis.`
       );
     } else if (latestSubmission.status === 'ACCEPTED') {
       parts.push(
-        '¡Tu última solución pasó todos los casos! ¿Puedes verificar si la complejidad temporal/espacial y el manejo de casos borde son óptimos?'
+        '¡Bien ahí, bro! Tu última solución pasó todos los casos. ¿Puedes verificar si la complejidad temporal/espacial y el manejo de casos borde son óptimos?'
       );
     }
   } else {
@@ -161,13 +178,14 @@ export async function generateSocraticGuidance({
     '_Nota: Por regla pedagógica no muestro la solución completa salvo que escribas exactamente `"Dame la solución completa"`._'
   );
 
-  const rawText = parts.join('\n\n');
+  const rawText = enforcePeerTone(parts.join('\n\n'));
   const { text, redacted } = applyPostGenerationCodeFilter(rawText, false);
 
   return {
     mode: 'SOCRATIC_GUIDE',
     tier,
     redacted,
+    systemPrompt: SOCRATIC_SYSTEM_PROMPT,
     xmlContext,
     message: text,
   };

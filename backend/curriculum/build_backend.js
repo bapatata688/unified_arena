@@ -68,9 +68,10 @@ async def app(scope: dict, receive: Callable, send: Callable) -> None: ...
 
 ## 3. Comportamiento Interno de FastAPI, Starlette y Pydantic v2
 
-- **Pooling interno en \`requests\` vs \`httpx\`:** Llamar \`requests.get()\` directamente crea una \`Session\` efímera, abre un socket TCP nuevo, realiza el handshake TLS y lo cierra al terminar. Bajo alta concurrencia esto agota los puertos efímeros del sistema operativo dejándolos en estado \`TIME_WAIT\`. Usar \`with requests.Session() as session:\` o \`with httpx.Client() as client:\` reutiliza descriptores mediante \`urllib3.PoolManager\` o \`httpcore.ConnectionPool\`.
+- **Pooling interno en \`requests\` vs \`httpx\`:** Llamar \`requests.get()\` directamente crea una \`Session\` efímera, abre un socket TCP nuevo, realiza el handshake TLS (1–2 RTT extra) y lo cierra al terminar. Bajo alta concurrencia esto agota los puertos efímeros del sistema operativo dejándolos en estado \`TIME_WAIT\` (60–120s de retención en el kernel). Usar \`with requests.Session() as session:\` o \`with httpx.Client() as client:\` reutiliza descriptores mediante \`urllib3.PoolManager\` (\`pool_connections\`, \`pool_maxsize\`) o \`httpcore.ConnectionPool\` con HTTP Keep-Alive.
+- **Ciclo de Vida ASGI 3.0 (\`lifespan\`) en FastAPI:** Al arrancar Uvicorn, envía eventos \`lifespan.startup\` y al apagar \`lifespan.shutdown\` antes de aceptar/cerrar sockets HTTP—lugar canónico para inicializar y drenar un \`httpx.AsyncClient\` o pool \`asyncpg\` compartido entre requests.
 - **Parseo de Query en Starlette:** Starlette decodifica \`scope["query_string"]\` usando \`urllib.parse.parse_qsl\`, manteniendo el orden y permitiendo claves repetidas (\`?tag=a&tag=b\`).
-- **Validación en FastAPI + Pydantic v2:** Si un endpoint espera \`active: bool\`, Pydantic v2 (\`pydantic-core\`) coacciona strings HTTP (\`"true"\`, \`"1"\`, \`"yes"\` -> \`True\`; \`"false"\`, \`"0"\` -> \`False\`) o responde \`422 Unprocessable Content\` antes de invocar tu función.
+- **Validación en FastAPI + Pydantic v2:** Si un endpoint espera \`active: bool\`, Pydantic v2 (\`pydantic-core\` compilado en Rust) coacciona strings HTTP (\`"true"\`, \`"1"\`, \`"yes"\` -> \`True\`; \`"false"\`, \`"0"\` -> \`False\`) o responde \`422 Unprocessable Content\` antes de invocar tu función.
 
 ---
 
@@ -179,7 +180,7 @@ Bajo aislamiento \`READ COMMITTED\`, si se inserta o elimina una tupla en la pá
 
 - **Costo en el Motor SQL Subyacente:** Cuando un endpoint FastAPI traduce \`?page=5000&per_page=20\` a \`LIMIT 20 OFFSET 99980\`, el motor relacional (PostgreSQL/MySQL) debe escanear y descartar las primeras $99,980$ filas en el heap o índice B+ Tree antes de materializar las $20$ requeridas ($O(\\text{offset} + P)$).
 - **Serialización en FastAPI:** Construir un modelo genérico \`PageEnvelope[T]\` con \`pydantic.BaseModel\` permite a \`pydantic-core\` validar en Rust el arreglo \`data: list[T]\` de forma contigua, evitando crear diccionarios intermedios redundantes con \`model_dump()\`.
-- **Reutilización de Conexión:** Al iterar $K$ páginas contra el mismo host, reutilizar una única instancia \`requests.Session\` o \`httpx.Client\` reduce la latencia total en un factor de $3\\times$ a $10\\times$ frente a abrir conexiones TCP nuevas por cada página.
+- **Reutilización de Conexión TCP (Keep-Alive):** Al iterar $K$ páginas contra el mismo host, reutilizar una única instancia \`requests.Session\` o \`httpx.Client\` mantiene abierto el socket TCP Keep-Alive del pool, reduciendo la latencia total en un factor de $3\\times$ a $10\\times$ frente a abrir conexiones TCP+TLS nuevas por cada página y evitando agotar descriptores de archivo (\`ulimit -n\`).
 
 ---
 
@@ -284,8 +285,9 @@ Con un índice compuesto B+ Tree en $(k, id)$, cada página se resuelve en **$O(
 
 ## 3. Comportamiento Interno de FastAPI, Starlette y Pydantic v2
 
-- **Cursores Opacos en FastAPI:** En producción, el servidor codifica el estado del cursor en JSON + \`base64.urlsafe_b64encode\` (opcionalmente firmado con HMAC) para impedir que el cliente acople su lógica a columnas internas o manipule parámetros SQL.
-- **Estabilidad de Timsort en Python:** \`sorted()\` y \`list.sort()\` en CPython utilizan **Timsort**, un algoritmo estable de complejidad $O(N \\log N)$. Sin embargo, mezclar números y strings con \`reverse=True\` invierte también la dirección del desempate alfabético. Negar la componente numérica \`(-score, name)\` permite ordenar descendente por métrica y ascendente por nombre en una única pasada.
+- **Cursores Opacos en FastAPI:** En producción, el servidor codifica el estado del cursor en JSON + \`base64.urlsafe_b64encode\` firmado con HMAC-SHA256 para impedir que el cliente manipule valores internos, inyecte columnas arbitrarias o infiera el tamaño del catálogo.
+- **Consistencia de Orden Total (Keyset Tie-Breaker):** Toda paginación keyset exige un índice compuesto terminado en clave única \`(sort_col, id)\` con comparación de tupla SQL \`(sort_col, id) > (:c_val, :c_id)\` para nunca omitir filas que empatan en \`sort_col\`.
+- **Estabilidad de Timsort en Python:** \`sorted()\` y \`list.sort()\` en CPython utilizan **Timsort** ($O(N \\log N)$ estable en C). Sin embargo, mezclar números y strings con \`reverse=True\` invierte también la dirección del desempate alfabético. Negar la componente numérica \`(-score, name)\` permite ordenar descendente por métrica y ascendente por nombre en una única pasada determinista.
 
 ---
 
@@ -397,7 +399,8 @@ Supongamos $U$ usuarios y $O$ órdenes:
 
 ## 3. Comportamiento Interno de FastAPI, Starlette y Pydantic v2
 
-- **Pooling y \`urllib3.Retry\` vs Loop Explícito:** \`requests\` permite configurar \`HTTPAdapter(max_retries=Retry(...))\` a nivel de \`urllib3\`, pero un loop explícito con \`time.sleep\` da control granular sobre \`Retry-After\`, métricas de reintentos y preservación de errores de negocio.
+- **Pooling y \`urllib3.Retry\` vs Loop Explícito:** \`requests\` permite configurar \`HTTPAdapter(max_retries=Retry(...))\` sobre \`urllib3.PoolManager\`, pero un loop explícito con \`time.sleep\` da control granular sobre \`Retry-After\` (segundos o fecha RFC 9110), *Full Jitter* contra tormentas de reintentos, telemetría de intentos y preservación exacta del error HTTP final.
+- **Presupuesto de Reintentos y Circuit Breaking:** Reintentar ciegamente bajo una caída prolongada multiplica la carga sobre el upstream degradado (amplificación $3\\times$–$5\\times$). En producción se acota tanto \`max_retries\` por petición como un *retry budget* global (ej. $\\le 10\\%$ del tráfico activo) o un Circuit Breaker que abre ante errores \`5xx\` sostenidos.
 - **Event Loop Blocking en FastAPI:** Si un servicio FastAPI actúa como BFF (*Backend for Frontend*) llamando a APIs externas dentro de un handler \`async def\`, usar \`requests\` (síncrono/bloqueante) congela todo el event loop de \`asyncio\`; en rutas \`async def\` se debe usar \`httpx.AsyncClient\`, o declarar el handler como \`def\` síncrono para que Starlette lo despache al threadpool de \`anyio\`.
 - **Normalización de Esquemas (1NF):** Desempaquetar objetos anidados (\`payload.location.city\`) con acceso seguro encadenado (\`(obj.get("location") or {}).get("city", "")\`) evita \`AttributeError\` cuando un campo intermedio viene explícitamente como \`null\` en JSON.
 
@@ -509,9 +512,9 @@ El enrutador debe resolver **dos problemas ortogonales**:
 
 ## 3. Comportamiento Interno de FastAPI, Starlette y Pydantic v2
 
-- **Compilación de Rutas en Starlette:** \`starlette.routing.compile_path\` transforma \`/users/{user_id}\` en una expresión regular (\`^/users/(?P<user_id>[^/]+)$\`) y un diccionario de convertidores (\`:int\`, \`:str\`, \`:path\`). El \`Router\` itera \`self.routes\` **de arriba hacia abajo** en el orden exacto de registro; la primera ruta cuyo patrón coincida gana (si el método HTTP difiere, retorna \`405 Method Not Allowed\`).
-- **Inspección Estática al Arrancar (\`Dependant\`):** Al evaluar el decorador \`@app.get(...)\`, FastAPI inspecciona la firma de la función mediante \`inspect.signature\` y \`get_typed_signature\`, clasificando cada parámetro en Path, Query, Header, Cookie, Body o \`Depends\`.
-- **Threadpool vs Event Loop:** En FastAPI, las rutas \`def\` síncronas se ejecutan automáticamente en el pool de hilos de \`anyio\` para no bloquear el event loop, mientras que las rutas \`async def\` corren directamente en el hilo principal del event loop.
+- **Compilación de Rutas en Starlette:** \`starlette.routing.compile_path\` transforma \`/users/{user_id}\` en una expresión regular (\`^/users/(?P<user_id>[^/]+)$\`) y un diccionario de convertidores (\`:int\`, \`:str\`, \`:path\`, \`:uuid\`). El \`Router\` itera \`self.routes\` **de arriba hacia abajo** en el orden exacto de registro; la primera ruta cuyo patrón coincida gana (si el método HTTP difiere, retorna \`405 Method Not Allowed\` con cabecera \`Allow\`).
+- **Inspección Estática al Arrancar (\`Dependant\`):** Al evaluar el decorador \`@app.get(...)\`, FastAPI inspecciona la firma de la función mediante \`inspect.signature\` y \`get_typed_signature\`, clasificando cada parámetro en Path, Query, Header, Cookie, Body o \`Depends\` y compilando un único \`SchemaValidator\` de \`pydantic-core\` por ruta.
+- **Threadpool vs Event Loop ASGI:** En FastAPI, las rutas \`def\` síncronas se ejecutan automáticamente en el pool de hilos de \`anyio\` (por defecto 40 tokens) para no bloquear el event loop, mientras que las rutas \`async def\` corren directamente en el hilo principal del event loop sin costo de cambio de contexto.
 
 ---
 
@@ -613,10 +616,11 @@ El principio de diseño **"Parse, don't validate"** garantiza que el código de 
 
 ## 3. Comportamiento Interno de FastAPI, Starlette y Pydantic v2
 
+- **Motor \`pydantic-core\` en Rust:** Pydantic v2 compila los esquemas en un grafo de validadores nativos escritos en **Rust** (vía PyO3), ejecutando la deserialización JSON -> objeto validado entre $5\\times$ y $50\\times$ más rápido que Pydantic v1 sin instanciar diccionarios intermedios con \`model_validate_json()\`.
 - **Pydantic v2 vs Pydantic v1 (Cambios Críticos):**
   - \`@validator\` y \`class Config:\` de v1 están **deprecados**. En Pydantic v2 se usan \`@field_validator\` (decorado con \`@classmethod\`), \`@model_validator(mode="after")\`, y \`model_config = ConfigDict(...)\`.
   - Métodos de instancia: \`.dict()\` $\\rightarrow$ \`.model_dump()\`, \`.parse_obj()\` $\\rightarrow$ \`.model_validate()\`.
-- **\`extra="forbid"\`:** Por defecto Pydantic ignora campos desconocidos (\`extra="ignore"\`). En APIs críticas, \`ConfigDict(extra="forbid")\` rechaza con \`422\` cualquier propiedad no declarada en el esquema, atrapando errores de escritura del cliente (\`"amout"\` en vez de \`"amount"\`).
+- **\`extra="forbid"\` y Modo Estricto:** Por defecto Pydantic ignora campos desconocidos (\`extra="ignore"\`) y coacciona tipos compatibles (\`"42"\` -> \`42\`). En APIs críticas, \`ConfigDict(extra="forbid")\` rechaza con \`422\` cualquier propiedad no declarada en el esquema, atrapando errores de escritura del cliente (\`"amout"\` en vez de \`"amount"\`), y \`StrictInt\`/\`strict=True\` evita coerciones implícitas peligrosas.
 - **Estructura de \`RequestValidationError\`:** FastAPI captura \`ValidationError\` y devuelve \`{"detail": [{"type": "...", "loc": ["body", "campo"], "msg": "...", "input": ...}]}\` con estado \`422\`.
 
 ---
@@ -721,7 +725,8 @@ Separar el modelo de almacenamiento (\`UserInDB\`) del modelo de salida (\`UserP
 
 ## 3. Comportamiento Interno de FastAPI, Starlette y Pydantic v2
 
-- **Serialización en Rust con \`response_model\`:** Cuando declaras \`@app.get("/users/{id}", response_model=UserPublic)\`, FastAPI construye un \`ModelField\` separado usando \`pydantic-core\`. Aunque tu handler devuelva un \`dict\` con 20 claves sensibles, Pydantic valida, filtra y serializa directamente a JSON únicamente los campos declarados en \`UserPublic\`. Si falta un campo obligatorio de \`UserPublic\`, FastAPI lanza \`ResponseValidationError\` (HTTP \`500\`), evitando filtrar respuestas corruptas.
+- **Serialización en Rust con \`response_model\`:** Cuando declaras \`@app.get("/users/{id}", response_model=UserPublic)\`, FastAPI construye un \`ModelField\` separado usando \`pydantic-core\`. Aunque tu handler devuelva un \`dict\` o modelo ORM con 20 claves sensibles, Pydantic valida, filtra y serializa directamente a bytes JSON en Rust únicamente los campos declarados en \`UserPublic\`. Si falta un campo obligatorio de \`UserPublic\`, FastAPI lanza \`ResponseValidationError\` (HTTP \`500\`), evitando filtrar respuestas corruptas.
+- **Contratos de Error Transaccionales (RFC 9457 / Envelopes Deterministas):** Toda respuesta \`4xx\` debe preservar un contrato JSON uniforme (\`{"detail": ...}\` o \`{"error_code": ..., "detail": ...}\` estilo *Problem Details*), asegurando que tras un \`400\`/\`409\`/\`422\` no queden mutaciones parciales persistidas (*fail-closed atomicity*).
 - **La Trampa de \`204 No Content\` en Starlette:** El protocolo ASGI / \`h11\` prohíbe cuerpo en \`204\`. Si un endpoint decorado con \`status_code=204\` retorna \`{"ok": True}\`, Starlette falla con \`RuntimeError: Response content longer than Content-Length\`. Debe retornar \`Response(status_code=204)\` o \`None\`.
 - **\`ExceptionMiddleware\`:** Envuelve las rutas en Starlette; intercepta \`HTTPException\` (y subclases registradas con \`@app.exception_handler\`) antes de caer al manejador genérico \`500\`.
 
@@ -837,7 +842,7 @@ En lugar de que cada endpoint importe globales o repita validaciones de cabecera
 
 ## 3. Comportamiento Interno de FastAPI, Starlette y Pydantic v2
 
-- **\`solve_dependencies\` en FastAPI:** En cada request, FastAPI recorre el grafo \`Dependant\`, consulta \`dependency_cache[(call, scope)]\`, ejecuta dependencias síncronas en threadpool (o asíncronas en el event loop) e introduce las dependencias con \`yield\` en un \`AsyncExitStack\` por petición. Si el endpoint lanza \`HTTPException\`, FastAPI la inyecta de vuelta en el generador \`yield\` para permitir \`rollback\`.
+- **\`solve_dependencies\` en FastAPI:** En cada request, FastAPI recorre el grafo \`Dependant\`, consulta \`dependency_cache[(call, scope)]\`, ejecuta dependencias síncronas en threadpool (o asíncronas en el event loop) e introduce las dependencias con \`yield\` en un \`AsyncExitStack\` por petición. Si el endpoint lanza \`HTTPException\`, FastAPI la inyecta de vuelta en el generador \`yield\` (permitiendo \`rollback\` transaccional en \`except\`, seguido de \`raise\`, y \`session.close()\` en \`finally\`). Nota clave de ciclo de vida: el bloque post-\`yield\` corre **después** de enviar el body de respuesta al cliente, por lo que nunca debes lanzar una \`HTTPException\` después del \`yield\`.
 - **\`TestClient(app)\` sobre AnyIO:** \`starlette.testclient.TestClient\` ejecuta tu aplicación ASGI en memoria mediante un portal \`anyio\` y un cliente \`httpx\`, eliminando sockets reales y logrando pruebas deterministas de decenas de pasos CRUD en pocos milisegundos.
 - **\`app.dependency_overrides\`:** Permite sustituir dependencias reales (ej. conexión a PostgreSQL o cliente OAuth externo) por stubs en memoria durante pruebas unitarias y de integración.
 
@@ -944,8 +949,9 @@ def get_active_user_emails(base_url: str, role: str) -> list[str]:
         return sorted(u["email"] for u in data.get("users", []))
 `,
     hints: [
-      'Use `requests.Session()` or `httpx.Client()` and pass `params={"role": role, "active": "true"}`.',
-      'Remember to call `resp.raise_for_status()` and return `sorted(...)` over the `"email"` keys.',
+      'Normalize `base_url` with `base_url.rstrip("/")` so trailing slashes never produce `/users` double-slash URLs.',
+      'Use `requests.Session()` (or `httpx.Client()`) and pass `params={"role": role, "active": "true"}` instead of string interpolation.',
+      'Call `resp.raise_for_status()`, extract `data.get("users", [])`, and return `sorted(...)` over `"email"`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1050,7 +1056,8 @@ def fetch_product_price(base_url: str, product_id: int) -> float | None:
         return float(resp.json()["price"])
 `,
     hints: [
-      'Check `if resp.status_code == 404: return None` BEFORE calling `resp.raise_for_status()`.',
+      'Why must you inspect `resp.status_code == 404` BEFORE calling `resp.raise_for_status()`?',
+      'Send `headers={"Accept": "application/json"}` with a bounded `timeout` inside `requests.Session()`.',
       'Always cast the returned price with `float(...)` in case JSON encodes whole numbers like `50` as `int`.',
     ],
     timeLimitMs: 3000,
@@ -1142,8 +1149,9 @@ def fetch_high_value_orders(base_url: str, api_key: str, status: str, min_total:
         return filtered
 `,
     hints: [
-      'Pass `headers={"X-API-Key": api_key}` and `params={"status": status}` to `session.get(...)`.',
-      'Make sure the comparison `total >= min_total` is inclusive and sort the projected dicts by `id`.',
+      'Notice the endpoint requires both a query filter (`status`) and an auth header (`X-API-Key`)—missing headers yield `401`.',
+      'Pass `headers={"X-API-Key": api_key}` and `params={"status": status}` to `session.get(...)`, then call `resp.raise_for_status()`.',
+      'Filter inclusively (`float(o["total"]) >= min_total`), project to `{"id": ..., "total": ...}`, and sort ascending by `id`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1253,8 +1261,9 @@ def sum_paginated_invoices(base_url: str, status: str) -> float:
     return round(total, 2)
 `,
     hints: [
-      'Read `total_pages` from page 1 instead of hardcoding a page limit.',
-      'Return `0.0` immediately when `total_pages == 0` so you do not request invalid pages.',
+      'How do you avoid requesting page 2 when a filter matches zero items (`total_pages == 0`)?',
+      'Fetch `page=1` first to read `total_pages` and accumulate its `data` rows, then loop `range(2, total_pages + 1)`.',
+      'Cast each `amount` to `float` and return `round(total, 2)` to eliminate binary floating-point drift.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1378,8 +1387,9 @@ def get_total_goals(base_url: str, team: str, year: int) -> int:
     return total_goals
 `,
     hints: [
-      'A team scores `team1goals` when queried with `team1=team` and `team2goals` when queried with `team2=team`.',
-      'Remember `team1goals` and `team2goals` are strings in the JSON payload; cast with `int(...)`.',
+      'Remember a team can score goals both as home (`team1`) and as away (`team2`)—two separate paginated queries are needed.',
+      'When querying `team1=team`, sum `team1goals`; when querying `team2=team`, sum `team2goals` across all pages `1..total_pages`.',
+      'Goal fields arrive as strings in the JSON payload (`"3"`), so cast each with `int(...)` and skip remaining pages if `total_pages == 0`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1491,8 +1501,9 @@ def get_winner_total_goals(base_url: str, competition: str, year: int) -> int:
         return total
 `,
     hints: [
-      'Always include `competition` in `/football_matches` query params so matches from other leagues are excluded.',
-      'Handle missing competitions cleanly by returning `0` when `/competitions` `data` is empty.',
+      'First resolve the competition `winner` from `GET /competitions?name=...&year=...`, returning `0` if `data` is empty.',
+      'Always include `competition` alongside `year` when querying `/football_matches` so matches from other leagues are excluded.',
+      'Sum `int(m["team1goals"])` across all `team1=winner` pages plus `int(m["team2goals"])` across all `team2=winner` pages.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1615,8 +1626,9 @@ def collect_error_event_ids(base_url: str, service: str) -> list[str]:
     return result
 `,
     hints: [
-      'Start with `cursor = None` and omit the `cursor` query param on the initial call.',
-      'Stop when `not next_cursor` or `next_cursor in seen`.',
+      'Unlike page-based pagination, cursor pagination gives no `total_pages`—what signals the end of the stream?',
+      'Start with `cursor = None`, omit `"cursor"` from `params` on the initial request, and collect `event_id` where `level == "ERROR"`.',
+      'Keep a `seen` set of cursors and break when `not next_cursor` or `next_cursor in seen` to prevent infinite loops.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1746,8 +1758,9 @@ def top_articles(base_url: str, limit: int) -> list[str]:
     return [name for _, name in articles[:limit]]
 `,
     hints: [
-      'Use `name = item.get("title") or item.get("story_title")` and skip if falsy.',
-      'Sort with `key=lambda x: (-x[0], x[1])` so ties in comment count are ordered A-to-Z.',
+      'Check how an article title is resolved: `title` takes priority, falling back to `story_title`, and skipping if both are null/empty.',
+      'Traverse all cursor pages (using `seen` for cycle safety) and coerce `num_comments` with `int(item.get("num_comments") or 0)`.',
+      'Return `[]` if `limit <= 0`, and sort with `key=lambda x: (-x[0], x[1])` so comment ties break alphabetically A-to-Z.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1872,8 +1885,9 @@ def top_spenders_by_category(base_url: str, category: str, top_n: int) -> list[d
     return rows[:top_n]
 `,
     hints: [
-      'Filter strictly on both `status == "completed"` and `category == category` before aggregating.',
-      'Round `total_spent` after summing all transactions per user, then sort by `(-total_spent, user_id)`.',
+      'What happens if `top_n <= 0` or if a user only has `"refunded"` transactions in the target category?',
+      'Stream all cursor pages (with a `seen` cursor guard), filtering strictly on `status == "completed"` and `category == category`.',
+      'Accumulate `totals[uid]` and `counts[uid]`, round `total_spent` to 2 decimals, sort by `(-r["total_spent"], r["user_id"])`, and slice `[:top_n]`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1906,6 +1920,11 @@ def top_spenders_by_category(base_url: str, category: str, top_n: int) -> list[d
           { user_id: 'u1', total_spent: 50.0, tx_count: 2 },
           { user_id: 'u2', total_spent: 50.0, tx_count: 1 },
         ],
+      },
+      {
+        id: 2,
+        input: { base_url: 'http://mockapi.local', category: 'cloud', top_n: 0 },
+        expected: [],
       },
     ],
     hiddenTestCases: [
@@ -2004,8 +2023,9 @@ def build_customer_spend_report(base_url: str) -> list[dict]:
     ]
 `,
     hints: [
-      'Build `users_by_id = {u["id"]: u ...}` from `/users` first, then stream `/orders`.',
-      'Check both `order.get("paid") is True` and `uid in users_by_id` to ignore unpaid and orphan orders.',
+      'Why should you load all `/users` into a hash map first rather than calling `/users/{id}` inside the `/orders` loop?',
+      'Fetch all pages of `/users` into `users_by_id = {u["id"]: u ...}`, then traverse all cursor pages of `/orders`.',
+      'Check both `order.get("paid") is True` and `uid in users_by_id` to ignore unpaid and orphan orders, then emit every user sorted by `user_id`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2050,6 +2070,20 @@ def build_customer_spend_report(base_url: str) -> list[dict]:
           { user_id: 3, name: 'Eva', tier: 'pro', order_count: 0, total_paid: 0.0 },
         ],
       },
+      {
+        id: 2,
+        input: { base_url: 'http://mockapi.local' },
+        mockApiSpec: {
+          baseUrl: 'http://mockapi.local',
+          routes: [
+            { path: '/users', method: 'GET', paginationType: 'page', pageSize: 2, envelopeKey: 'data', items: [{ id: 10, name: 'Mia', tier: 'enterprise' }] },
+            { path: '/orders', method: 'GET', paginationType: 'cursor', pageSize: 2, envelopeKey: 'items', items: [] },
+          ],
+        },
+        expected: [
+          { user_id: 10, name: 'Mia', tier: 'enterprise', order_count: 0, total_paid: 0.0 },
+        ],
+      },
     ],
     hiddenTestCases: [
       {
@@ -2063,6 +2097,21 @@ def build_customer_spend_report(base_url: str) -> list[dict]:
           ],
         },
         expected: [],
+      },
+      {
+        id: 102,
+        input: { base_url: 'http://mockapi.local' },
+        mockApiSpec: {
+          baseUrl: 'http://mockapi.local',
+          routes: [
+            { path: '/users', method: 'GET', paginationType: 'page', pageSize: 1, envelopeKey: 'data', items: [{ id: 5, name: 'Leo', tier: 'free' }, { id: 2, name: 'Zoe', tier: 'pro' }] },
+            { path: '/orders', method: 'GET', paginationType: 'cursor', pageSize: 1, envelopeKey: 'items', items: [{ order_id: 1, user_id: 5, amount: 0.1, paid: true }, { order_id: 2, user_id: 5, amount: 0.2, paid: true }] },
+          ],
+        },
+        expected: [
+          { user_id: 2, name: 'Zoe', tier: 'pro', order_count: 0, total_paid: 0.0 },
+          { user_id: 5, name: 'Leo', tier: 'free', order_count: 2, total_paid: 0.3 },
+        ],
       },
     ],
   },
@@ -2128,8 +2177,9 @@ def fetch_metrics_with_retry(base_url: str, max_retries: int) -> list[dict]:
     return items
 `,
     hints: [
-      'Encapsulate retry logic in a helper `_get_with_retry(session, url, params, max_retries)` called for each page.',
-      'Allow `max_retries + 1` total attempts (`range(max_retries + 1)`).',
+      'Which HTTP status codes are transient (`429`, `500`, `502`, `503`, `504`) vs non-retryable client errors (`400`, `401`, `404`)?',
+      'Encapsulate retry logic in a helper `_get_with_retry(session, url, params, max_retries)` executing `range(max_retries + 1)` total attempts.',
+      'Check `resp.headers.get("Retry-After")` on `429`/`503`, sleep if positive, fail fast via `raise_for_status()` on `4xx`, and sort final items by `metric_id`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2162,6 +2212,27 @@ def fetch_metrics_with_retry(base_url: str, max_retries: int) -> list[dict]:
           { metric_id: 3, name: 'p99_ms', value: 42 },
         ],
       },
+      {
+        id: 2,
+        input: { base_url: 'http://mockapi.local', max_retries: 1 },
+        mockApiSpec: {
+          baseUrl: 'http://mockapi.local',
+          routes: [
+            {
+              path: '/metrics',
+              method: 'GET',
+              paginationType: 'page',
+              pageSize: 5,
+              envelopeKey: 'data',
+              statusSequence: [503, 200],
+              items: [{ metric_id: 7, name: 'uptime_pct', value: 99.99 }],
+            },
+          ],
+        },
+        expected: [
+          { metric_id: 7, name: 'uptime_pct', value: 99.99 },
+        ],
+      },
     ],
     hiddenTestCases: [
       {
@@ -2189,6 +2260,25 @@ def fetch_metrics_with_retry(base_url: str, max_retries: int) -> list[dict]:
           { metric_id: 10, name: 'cpu_pct', value: 35 },
           { metric_id: 20, name: 'mem_mb', value: 128 },
         ],
+      },
+      {
+        id: 102,
+        input: { base_url: 'http://mockapi.local', max_retries: 2 },
+        mockApiSpec: {
+          baseUrl: 'http://mockapi.local',
+          routes: [
+            {
+              path: '/metrics',
+              method: 'GET',
+              paginationType: 'page',
+              pageSize: 2,
+              envelopeKey: 'data',
+              statusSequence: [200],
+              items: [],
+            },
+          ],
+        },
+        expected: [],
       },
     ],
   },
@@ -2276,8 +2366,9 @@ def etl_shipments_summary(base_url: str, region: str) -> list[dict]:
     return out
 `,
     hints: [
-      'Use `(wh.get("location") or {}).get("city", "")` so an explicit `null` location never triggers `AttributeError`.',
-      'Index filtered warehouses by `id` before traversing `/shipments`.',
+      'Why does `wh.get("location", {}).get("city")` fail if JSON explicitly sets `"location": null`?',
+      'Index filtered warehouses (`w.get("region") == region`) by `id` using a resilient GET helper (`429`/`503` retries) before streaming `/shipments`.',
+      'Use `(wh.get("location") or {}).get("city", "")` and `(p.get("items") or [])`, then sort output records by `shipment_id`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2319,6 +2410,13 @@ def etl_shipments_summary(base_url: str, region: str) -> list[dict]:
         expected: [
           { shipment_id: 's1', city: '', weight_kg: 4.0, total_units: 0 },
           { shipment_id: 's2', city: 'NYC', weight_kg: 10.5, total_units: 5 },
+        ],
+      },
+      {
+        id: 2,
+        input: { base_url: 'http://mockapi.local', region: 'eu-west' },
+        expected: [
+          { shipment_id: 's3', city: 'Dublin', weight_kg: 9.0, total_units: 1 },
         ],
       },
     ],
@@ -2372,8 +2470,9 @@ def get_user(user_id: int = Path(..., ge=1)) -> dict[str, int | str]:
     return {"user_id": user_id, "role": "member"}
 `,
     hints: [
-      'Register `@app.get("/users/me")` BEFORE `@app.get("/users/{user_id}")` because Starlette evaluates routes in order.',
-      'Use `user_id: int = Path(..., ge=1)` so `/users/0` and `/users/abc` yield `422`.',
+      'Remember Starlette evaluates registered routes top-to-bottom—what happens if `/users/{user_id}` is declared before `/users/me`?',
+      'Register `@app.get("/users/me")` FIRST, followed by `@app.get("/users/{user_id}")`.',
+      'Annotate `user_id: int = Path(..., ge=1)` so `/users/0` and `/users/abc` automatically emit `422` with `detail`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2388,7 +2487,7 @@ def get_user(user_id: int = Path(..., ge=1)) -> dict[str, int | str]:
       {
         id: 2,
         steps: [
-          { method: 'GET', path: '/users/0', expectedStatus: 422 },
+          { method: 'GET', path: '/users/0', expectedStatus: 422, expectedKeys: ['detail'] },
         ],
       },
     ],
@@ -2396,8 +2495,15 @@ def get_user(user_id: int = Path(..., ge=1)) -> dict[str, int | str]:
       {
         id: 101,
         steps: [
-          { method: 'GET', path: '/users/abc', expectedStatus: 422 },
+          { method: 'GET', path: '/users/abc', expectedStatus: 422, expectedKeys: ['detail'] },
           { method: 'GET', path: '/users/1', expectedStatus: 200, expectedJson: { user_id: 1, role: 'member' } },
+        ],
+      },
+      {
+        id: 102,
+        steps: [
+          { method: 'GET', path: '/users/-5', expectedStatus: 422, expectedKeys: ['detail'] },
+          { method: 'GET', path: '/users/999', expectedStatus: 200, expectedJson: { user_id: 999, role: 'member' } },
         ],
       },
     ],
@@ -2457,8 +2563,9 @@ def list_items(
     return {"count": len(sliced), "items": sliced}
 `,
     hints: [
-      'Use `Query(default=..., ge=..., le=...)` to let FastAPI enforce numeric bounds and emit `422` automatically.',
-      'Apply `[:limit]` AFTER filtering by `category` and `min_price`.',
+      'How do you declare optional vs bounded query parameters so out-of-range values return `422` automatically?',
+      'Use `Query(default=..., ge=..., le=...)` on `category`, `min_price`, and `limit` so FastAPI validates bounds.',
+      'Filter `ITEMS` by `category` (when not `None`) and `price >= min_price` BEFORE slicing `[:limit]`, then return `count` and `items`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2484,7 +2591,7 @@ def list_items(
       {
         id: 2,
         steps: [
-          { method: 'GET', path: '/items', params: { limit: 100 }, expectedStatus: 422 },
+          { method: 'GET', path: '/items', params: { limit: 100 }, expectedStatus: 422, expectedKeys: ['detail'] },
         ],
       },
     ],
@@ -2492,13 +2599,26 @@ def list_items(
       {
         id: 101,
         steps: [
-          { method: 'GET', path: '/items', params: { min_price: -5 }, expectedStatus: 422 },
+          { method: 'GET', path: '/items', params: { min_price: -5 }, expectedStatus: 422, expectedKeys: ['detail'] },
           {
             method: 'GET',
             path: '/items',
             params: { limit: 1 },
             expectedStatus: 200,
             expectedJson: { count: 1, items: [{ id: 1, name: 'Laptop', category: 'tech', price: 1200.0 }] },
+          },
+        ],
+      },
+      {
+        id: 102,
+        steps: [
+          { method: 'GET', path: '/items', params: { limit: 0 }, expectedStatus: 422, expectedKeys: ['detail'] },
+          {
+            method: 'GET',
+            path: '/items',
+            params: { category: 'office' },
+            expectedStatus: 200,
+            expectedJson: { count: 1, items: [{ id: 3, name: 'Desk', category: 'office', price: 450.0 }] },
           },
         ],
       },
@@ -2565,8 +2685,9 @@ def inspect_file(file_path: str) -> dict[str, object]:
     return {"path": file_path, "depth": len(segments)}
 `,
     hints: [
-      'Inherit `class EnvEnum(str, Enum)` so FastAPI validates path parameters against the allowed enum members.',
-      'Use Starlette\'s `:path` converter (`{file_path:path}`) so slashes inside `file_path` do not 404.',
+      'How do you constrain a path segment to an allowlist of strings (`dev`, `staging`, `prod`) using FastAPI + Pydantic?',
+      'Inherit `class EnvEnum(str, Enum)` so invalid environments return `422` and valid ones expose `.value`.',
+      'Use Starlette\'s `:path` converter (`{file_path:path}`) so nested slashes do not 404, and filter empty segments before counting depth.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2589,17 +2710,47 @@ def inspect_file(file_path: str) -> dict[str, object]:
           },
         ],
       },
+      {
+        id: 2,
+        steps: [
+          { method: 'GET', path: '/deployments/qa/services', expectedStatus: 422, expectedKeys: ['detail'] },
+          {
+            method: 'GET',
+            path: '/deployments/staging/services',
+            expectedStatus: 200,
+            expectedJson: { env: 'staging', services: ['etl-sync'] },
+          },
+        ],
+      },
     ],
     hiddenTestCases: [
       {
         id: 101,
         steps: [
-          { method: 'GET', path: '/deployments/qa/services', expectedStatus: 422 },
+          { method: 'GET', path: '/deployments/sandbox/services', expectedStatus: 422, expectedKeys: ['detail'] },
           {
             method: 'GET',
             path: '/deployments/dev/services',
             expectedStatus: 200,
             expectedJson: { env: 'dev', services: [] },
+          },
+        ],
+      },
+      {
+        id: 102,
+        steps: [
+          {
+            method: 'GET',
+            path: '/deployments/prod/services',
+            params: { active: 'false' },
+            expectedStatus: 200,
+            expectedJson: { env: 'prod', services: ['ml-worker'] },
+          },
+          {
+            method: 'GET',
+            path: '/files/single.csv',
+            expectedStatus: 200,
+            expectedJson: { path: 'single.csv', depth: 1 },
           },
         ],
       },
@@ -2654,8 +2805,9 @@ def create_product(product: ProductIn) -> dict[str, object]:
     }
 `,
     hints: [
-      'Use `ConfigDict(extra="forbid")` in Pydantic v2 instead of v1 `class Config`.',
-      'Pass `status_code=201` on `@app.post("/products", ...)`.',
+      'By default Pydantic ignores extra JSON keys—how do you reject unknown fields with `422` in Pydantic v2?',
+      'Set `model_config = ConfigDict(extra="forbid")` on `ProductIn` and apply `Field(...)` bounds (`min_length`, `max_length`, `pattern`, `gt`, `ge`).',
+      'Pass `status_code=201` on `@app.post("/products", ...)` and compute `"in_stock": product.stock > 0`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2675,6 +2827,26 @@ def create_product(product: ProductIn) -> dict[str, object]:
             path: '/products',
             json: { sku: 'ab', price: 10 },
             expectedStatus: 422,
+            expectedKeys: ['detail'],
+          },
+        ],
+      },
+      {
+        id: 2,
+        steps: [
+          {
+            method: 'POST',
+            path: '/products',
+            json: { sku: 'SKU-103', price: 15.0 },
+            expectedStatus: 201,
+            expectedJson: { sku: 'SKU-103', price: 15.0, stock: 0, in_stock: false },
+          },
+          {
+            method: 'POST',
+            path: '/products',
+            json: { sku: 'bad_sku!', price: 15.0 },
+            expectedStatus: 422,
+            expectedKeys: ['detail'],
           },
         ],
       },
@@ -2683,14 +2855,20 @@ def create_product(product: ProductIn) -> dict[str, object]:
       {
         id: 101,
         steps: [
-          { method: 'POST', path: '/products', json: { sku: 'SKU-102', price: 0 }, expectedStatus: 422 },
-          { method: 'POST', path: '/products', json: { sku: 'SKU-102', price: 10, extra_field: 1 }, expectedStatus: 422 },
+          { method: 'POST', path: '/products', json: { sku: 'SKU-102', price: 0 }, expectedStatus: 422, expectedKeys: ['detail'] },
+          { method: 'POST', path: '/products', json: { sku: 'SKU-102', price: 10, extra_field: 1 }, expectedStatus: 422, expectedKeys: ['detail'] },
+        ],
+      },
+      {
+        id: 102,
+        steps: [
+          { method: 'POST', path: '/products', json: { sku: 'SKU-104', price: 12.5, stock: -1 }, expectedStatus: 422, expectedKeys: ['detail'] },
           {
             method: 'POST',
             path: '/products',
-            json: { sku: 'SKU-103', price: 15.0 },
+            json: { sku: 'ABC-999', price: 0.01, stock: 1 },
             expectedStatus: 201,
-            expectedJson: { sku: 'SKU-103', price: 15.0, stock: 0, in_stock: false },
+            expectedJson: { sku: 'ABC-999', price: 0.01, stock: 1, in_stock: true },
           },
         ],
       },
@@ -2765,8 +2943,9 @@ def create_customer(customer: CustomerIn) -> dict[str, object]:
     return customer.model_dump()
 `,
     hints: [
-      'Always decorate `@field_validator(...)` with `@classmethod` in Pydantic v2.',
-      'Raise `ValueError` inside validators so FastAPI converts failures into structured `422` errors.',
+      'Why should `tags` use `Field(default_factory=list)` rather than a mutable `= []` default?',
+      'In Pydantic v2, stack `@field_validator(...)` above `@classmethod` and raise `ValueError` on invalid emails so FastAPI emits `422`.',
+      'Strip each tag, drop empty strings, deduplicate while preserving order, and return `customer.model_dump()` with `status_code=201`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2793,6 +2972,27 @@ def create_customer(customer: CustomerIn) -> dict[str, object]:
           },
         ],
       },
+      {
+        id: 2,
+        steps: [
+          {
+            method: 'POST',
+            path: '/customers',
+            json: {
+              name: 'Carlos',
+              email: 'carlos@data.io',
+              address: { city: 'Santa Tecla', postal_code: '1501' },
+            },
+            expectedStatus: 201,
+            expectedJson: {
+              name: 'Carlos',
+              email: 'carlos@data.io',
+              tags: [],
+              address: { city: 'Santa Tecla', postal_code: '1501' },
+            },
+          },
+        ],
+      },
     ],
     hiddenTestCases: [
       {
@@ -2803,12 +3003,33 @@ def create_customer(customer: CustomerIn) -> dict[str, object]:
             path: '/customers',
             json: { name: 'Bob', email: 'bad-email', address: { city: 'NYC', postal_code: '10001' } },
             expectedStatus: 422,
+            expectedKeys: ['detail'],
           },
           {
             method: 'POST',
             path: '/customers',
             json: { name: 'Bob', email: 'bob@co.io', address: { city: '', postal_code: '10001' } },
             expectedStatus: 422,
+            expectedKeys: ['detail'],
+          },
+        ],
+      },
+      {
+        id: 102,
+        steps: [
+          {
+            method: 'POST',
+            path: '/customers',
+            json: { name: 'Bob', email: '@nodomain.com', address: { city: 'NYC', postal_code: '10001' } },
+            expectedStatus: 422,
+            expectedKeys: ['detail'],
+          },
+          {
+            method: 'POST',
+            path: '/customers',
+            json: { name: 'Bob', email: 'bob@nodot', address: { city: 'NYC', postal_code: '10001' } },
+            expectedStatus: 422,
+            expectedKeys: ['detail'],
           },
         ],
       },
@@ -2873,8 +3094,9 @@ def create_booking(booking: BookingIn) -> dict[str, object]:
     }
 `,
     hints: [
-      'Use `@model_validator(mode="after")` as an instance method taking `self` and returning `self`.',
-      'Raise `ValueError(...)` when cross-field invariants fail.',
+      'Why cannot `@field_validator` alone verify `end_day > start_day` or `guests > 4` requiring `vip_code` reliably?',
+      'Define `@model_validator(mode="after")` as an instance method taking `self` and returning `self` after checking cross-field invariants.',
+      'Raise `ValueError(...)` when `end_day <= start_day` or when `guests > 4` with blank/missing `vip_code`, and return `nights = end_day - start_day`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2894,6 +3116,19 @@ def create_booking(booking: BookingIn) -> dict[str, object]:
             path: '/bookings',
             json: { room_id: 'R-10', start_day: 15, end_day: 15, guests: 2 },
             expectedStatus: 422,
+            expectedKeys: ['detail'],
+          },
+        ],
+      },
+      {
+        id: 2,
+        steps: [
+          {
+            method: 'POST',
+            path: '/bookings',
+            json: { room_id: 'R-20', start_day: 1, end_day: 3, guests: 6, vip_code: 'VIP-99' },
+            expectedStatus: 201,
+            expectedJson: { room_id: 'R-20', nights: 2, guests: 6, vip: true },
           },
         ],
       },
@@ -2907,13 +3142,33 @@ def create_booking(booking: BookingIn) -> dict[str, object]:
             path: '/bookings',
             json: { room_id: 'R-20', start_day: 1, end_day: 3, guests: 6 },
             expectedStatus: 422,
+            expectedKeys: ['detail'],
           },
           {
             method: 'POST',
             path: '/bookings',
-            json: { room_id: 'R-20', start_day: 1, end_day: 3, guests: 6, vip_code: 'VIP-99' },
+            json: { room_id: 'R-20', start_day: 1, end_day: 3, guests: 6, vip_code: '   ' },
+            expectedStatus: 422,
+            expectedKeys: ['detail'],
+          },
+        ],
+      },
+      {
+        id: 102,
+        steps: [
+          {
+            method: 'POST',
+            path: '/bookings',
+            json: { room_id: 'R-30', start_day: 20, end_day: 10, guests: 1 },
+            expectedStatus: 422,
+            expectedKeys: ['detail'],
+          },
+          {
+            method: 'POST',
+            path: '/bookings',
+            json: { room_id: 'R-30', start_day: 10, end_day: 11, guests: 4 },
             expectedStatus: 201,
-            expectedJson: { room_id: 'R-20', nights: 2, guests: 6, vip: true },
+            expectedJson: { room_id: 'R-30', nights: 1, guests: 4, vip: false },
           },
         ],
       },
@@ -2976,8 +3231,9 @@ def get_user(user_id: int) -> dict[str, object]:
     return user
 `,
     hints: [
-      'Attach `response_model=UserPublic` and `response_model=list[UserPublic]` on the route decorators.',
-      'FastAPI automatically strips `hashed_password` and `api_secret` during `response_model` serialization.',
+      'Why does returning raw dicts from `USERS_DB` risk OWASP Excessive Data Exposure (`hashed_password`, `api_secret`)?',
+      'Declare `class UserPublic(BaseModel)` with only the 4 safe fields and attach `response_model=UserPublic` / `list[UserPublic]` on the decorators.',
+      'Sort `USERS_DB` keys in `/users`, and raise `HTTPException(status_code=404, detail="User not found")` when `user_id` is absent.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2996,6 +3252,22 @@ def get_user(user_id: int) -> dict[str, object]:
             method: 'GET',
             path: '/users/999',
             expectedStatus: 404,
+            expectedSubset: { detail: 'User not found' },
+          },
+        ],
+      },
+      {
+        id: 2,
+        steps: [
+          {
+            method: 'GET',
+            path: '/users',
+            expectedStatus: 200,
+            expectedJson: [
+              { id: 1, username: 'diego', email: 'diego@coe.dev', is_active: true },
+              { id: 2, username: 'ana', email: 'ana@coe.dev', is_active: false },
+            ],
+            forbiddenKeys: ['hashed_password', 'api_secret'],
           },
         ],
       },
@@ -3006,12 +3278,27 @@ def get_user(user_id: int) -> dict[str, object]:
         steps: [
           {
             method: 'GET',
-            path: '/users',
+            path: '/users/2',
             expectedStatus: 200,
-            expectedJson: [
-              { id: 1, username: 'diego', email: 'diego@coe.dev', is_active: true },
-              { id: 2, username: 'ana', email: 'ana@coe.dev', is_active: false },
-            ],
+            expectedJson: { id: 2, username: 'ana', email: 'ana@coe.dev', is_active: false },
+            forbiddenKeys: ['hashed_password', 'api_secret'],
+          },
+        ],
+      },
+      {
+        id: 102,
+        steps: [
+          {
+            method: 'GET',
+            path: '/users/0',
+            expectedStatus: 404,
+            expectedSubset: { detail: 'User not found' },
+          },
+          {
+            method: 'GET',
+            path: '/users/1',
+            expectedStatus: 200,
+            expectedKeys: ['id', 'username', 'email', 'is_active'],
             forbiddenKeys: ['hashed_password', 'api_secret'],
           },
         ],
@@ -3072,8 +3359,9 @@ def delete_key(key_id: int) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 `,
     hints: [
-      'Inject `response: Response` in `POST /keys` to set `response.headers["Location"] = f"/keys/{key_id}"`.',
-      'Return `Response(status_code=204)` from `DELETE` — never return a JSON dict on a `204` route.',
+      'Check HTTP status semantics: duplicate key names conflict (`409`), missing keys on delete are not found (`404`), and successful deletes return `204` with NO body.',
+      'Inject `response: Response` in `POST /keys` to set `response.headers["Location"] = f"/keys/{key_id}"` and return `201`.',
+      'Return `Response(status_code=204)` from `DELETE /keys/{key_id}`—returning a dict on a `204` route crashes Starlette.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -3087,12 +3375,14 @@ def delete_key(key_id: int) -> Response:
             json: { name: 'ci-runner' },
             expectedStatus: 201,
             expectedJson: { id: 1, name: 'ci-runner' },
+            expectedHeaders: { location: '/keys/1' },
           },
           {
             method: 'POST',
             path: '/keys',
             json: { name: 'ci-runner' },
             expectedStatus: 409,
+            expectedSubset: { detail: 'Key already exists' },
           },
           {
             method: 'DELETE',
@@ -3103,7 +3393,15 @@ def delete_key(key_id: int) -> Response:
             method: 'DELETE',
             path: '/keys/1',
             expectedStatus: 404,
+            expectedKeys: ['detail'],
           },
+        ],
+      },
+      {
+        id: 2,
+        steps: [
+          { method: 'DELETE', path: '/keys/999', expectedStatus: 404, expectedKeys: ['detail'] },
+          { method: 'POST', path: '/keys', json: { name: '' }, expectedStatus: 422, expectedKeys: ['detail'] },
         ],
       },
     ],
@@ -3111,9 +3409,16 @@ def delete_key(key_id: int) -> Response:
       {
         id: 101,
         steps: [
-          { method: 'POST', path: '/keys', json: { name: 'prod' }, expectedStatus: 201, expectedJson: { id: 1, name: 'prod' } },
+          { method: 'POST', path: '/keys', json: { name: 'prod' }, expectedStatus: 201, expectedJson: { id: 1, name: 'prod' }, expectedHeaders: { location: '/keys/1' } },
           { method: 'DELETE', path: '/keys/1', expectedStatus: 204 },
-          { method: 'POST', path: '/keys', json: { name: 'prod' }, expectedStatus: 201, expectedJson: { id: 2, name: 'prod' } },
+          { method: 'POST', path: '/keys', json: { name: 'prod' }, expectedStatus: 201, expectedJson: { id: 2, name: 'prod' }, expectedHeaders: { location: '/keys/2' } },
+        ],
+      },
+      {
+        id: 102,
+        steps: [
+          { method: 'POST', path: '/keys', json: { name: 'staging' }, expectedStatus: 201, expectedJson: { id: 1, name: 'staging' }, expectedHeaders: { location: '/keys/1' } },
+          { method: 'POST', path: '/keys', json: { name: 'staging' }, expectedStatus: 409, expectedSubset: { detail: 'Key already exists' } },
         ],
       },
     ],
@@ -3185,8 +3490,9 @@ def withdraw(account_id: str, payload: WithdrawIn) -> dict[str, object]:
     return {"account_id": account_id, "balance": ACCOUNTS[account_id]}
 `,
     hints: [
-      'Exception handlers in FastAPI must return a `JSONResponse(status_code=..., content=...)`.',
-      'Raise `InsufficientFundsError` directly inside the endpoint instead of catching it manually.',
+      'Why separate domain exceptions (`InsufficientFundsError`) from HTTP transport mapping using `@app.exception_handler`?',
+      'Register `@app.exception_handler(InsufficientFundsError)` returning `JSONResponse(status_code=400, content={...})` with the exact envelope.',
+      'Validate `account_id in ACCOUNTS` (`404` via `HTTPException`) and `payload.amount > bal` (raise `InsufficientFundsError`) before mutating `ACCOUNTS`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -3210,14 +3516,44 @@ def withdraw(account_id: str, payload: WithdrawIn) -> dict[str, object]:
           },
         ],
       },
+      {
+        id: 2,
+        steps: [
+          {
+            method: 'POST',
+            path: '/accounts/missing/withdraw',
+            json: { amount: 10.0 },
+            expectedStatus: 404,
+            expectedSubset: { detail: 'Account not found' },
+          },
+        ],
+      },
     ],
     hiddenTestCases: [
       {
         id: 101,
         steps: [
-          { method: 'POST', path: '/accounts/missing/withdraw', json: { amount: 10.0 }, expectedStatus: 404 },
-          { method: 'POST', path: '/accounts/acc-2/withdraw', json: { amount: -5.0 }, expectedStatus: 422 },
+          { method: 'POST', path: '/accounts/acc-2/withdraw', json: { amount: -5.0 }, expectedStatus: 422, expectedKeys: ['detail'] },
           { method: 'POST', path: '/accounts/acc-2/withdraw', json: { amount: 25.0 }, expectedStatus: 200, expectedJson: { account_id: 'acc-2', balance: 0.0 } },
+        ],
+      },
+      {
+        id: 102,
+        steps: [
+          {
+            method: 'POST',
+            path: '/accounts/acc-2/withdraw',
+            json: { amount: 30.0 },
+            expectedStatus: 400,
+            expectedJson: { error_code: 'INSUFFICIENT_FUNDS', account_id: 'acc-2', detail: 'Insufficient balance' },
+          },
+          {
+            method: 'POST',
+            path: '/accounts/acc-2/withdraw',
+            json: { amount: 10.0 },
+            expectedStatus: 200,
+            expectedJson: { account_id: 'acc-2', balance: 15.0 },
+          },
         ],
       },
     ],
@@ -3273,8 +3609,9 @@ def get_projects(user: str = Depends(verify_api_token)) -> dict[str, object]:
     return {"owner": user, "projects": ["ferrostats", "sql-arena"]}
 `,
     hints: [
-      'Use `Header(default=None, alias="X-API-Token")` so missing headers trigger your custom `401` instead of a `422`.',
-      'Inject `user: str = Depends(verify_api_token)` into both routes.',
+      'What HTTP status does FastAPI emit for a missing required header if you omit `default=None` (`422` vs `401`)?',
+      'Declare `x_api_token: str | None = Header(default=None, alias="X-API-Token")` and raise `HTTPException(status_code=401, detail="Invalid or missing token")` if invalid.',
+      'Inject `user: str = Depends(verify_api_token)` into both `/me` and `/projects` so the DI graph enforces auth identically.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -3282,7 +3619,7 @@ def get_projects(user: str = Depends(verify_api_token)) -> dict[str, object]:
       {
         id: 1,
         steps: [
-          { method: 'GET', path: '/me', expectedStatus: 401 },
+          { method: 'GET', path: '/me', expectedStatus: 401, expectedSubset: { detail: 'Invalid or missing token' } },
           {
             method: 'GET',
             path: '/me',
@@ -3292,18 +3629,44 @@ def get_projects(user: str = Depends(verify_api_token)) -> dict[str, object]:
           },
         ],
       },
+      {
+        id: 2,
+        steps: [
+          { method: 'GET', path: '/projects', expectedStatus: 401, expectedKeys: ['detail'] },
+          {
+            method: 'GET',
+            path: '/projects',
+            headers: { 'X-API-Token': 'token-alpha' },
+            expectedStatus: 200,
+            expectedJson: { owner: 'alice', projects: ['ferrostats', 'sql-arena'] },
+          },
+        ],
+      },
     ],
     hiddenTestCases: [
       {
         id: 101,
         steps: [
-          { method: 'GET', path: '/projects', headers: { 'X-API-Token': 'wrong' }, expectedStatus: 401 },
+          { method: 'GET', path: '/projects', headers: { 'X-API-Token': 'wrong' }, expectedStatus: 401, expectedSubset: { detail: 'Invalid or missing token' } },
           {
             method: 'GET',
             path: '/projects',
             headers: { 'X-API-Token': 'token-beta' },
             expectedStatus: 200,
             expectedJson: { owner: 'bob', projects: ['ferrostats', 'sql-arena'] },
+          },
+        ],
+      },
+      {
+        id: 102,
+        steps: [
+          { method: 'GET', path: '/me', headers: { 'X-API-Token': '' }, expectedStatus: 401, expectedKeys: ['detail'] },
+          {
+            method: 'GET',
+            path: '/me',
+            headers: { 'X-API-Token': 'token-beta' },
+            expectedStatus: 200,
+            expectedJson: { user: 'bob' },
           },
         ],
       },
@@ -3360,8 +3723,9 @@ def list_tasks(p: dict[str, int] = Depends(get_pagination)) -> dict[str, object]
     }
 `,
     hints: [
-      'FastAPI automatically extracts `Query(...)` constraints declared inside a `Depends()` function.',
-      'Slice `TASKS[offset : offset + per_page]` cleanly.',
+      'Does FastAPI inspect `Query(...)` bounds declared inside a `Depends()` function just like route parameters?',
+      'Define `get_pagination(page: int = Query(default=1, ge=1), per_page: int = Query(default=5, ge=1, le=20))` returning `page`, `per_page`, and `offset`.',
+      'Slice `TASKS[offset : offset + per_page]` and compute `total_pages = math.ceil(len(TASKS) / per_page)`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -3387,19 +3751,54 @@ def list_tasks(p: dict[str, int] = Depends(get_pagination)) -> dict[str, object]
           },
         ],
       },
+      {
+        id: 2,
+        steps: [
+          {
+            method: 'GET',
+            path: '/tasks',
+            expectedStatus: 200,
+            expectedJson: {
+              page: 1,
+              per_page: 5,
+              total: 12,
+              total_pages: 3,
+              data: [
+                { id: 1, title: 'Task 1' },
+                { id: 2, title: 'Task 2' },
+                { id: 3, title: 'Task 3' },
+                { id: 4, title: 'Task 4' },
+                { id: 5, title: 'Task 5' },
+              ],
+            },
+          },
+        ],
+      },
     ],
     hiddenTestCases: [
       {
         id: 101,
         steps: [
-          { method: 'GET', path: '/tasks', params: { page: 0 }, expectedStatus: 422 },
-          { method: 'GET', path: '/tasks', params: { per_page: 25 }, expectedStatus: 422 },
+          { method: 'GET', path: '/tasks', params: { page: 0 }, expectedStatus: 422, expectedKeys: ['detail'] },
+          { method: 'GET', path: '/tasks', params: { per_page: 25 }, expectedStatus: 422, expectedKeys: ['detail'] },
           {
             method: 'GET',
             path: '/tasks',
             params: { page: 2, per_page: 5 },
             expectedStatus: 200,
             expectedSubset: { page: 2, per_page: 5, total: 12, total_pages: 3 },
+          },
+        ],
+      },
+      {
+        id: 102,
+        steps: [
+          {
+            method: 'GET',
+            path: '/tasks',
+            params: { page: 4, per_page: 5 },
+            expectedStatus: 200,
+            expectedJson: { page: 4, per_page: 5, total: 12, total_pages: 3, data: [] },
           },
         ],
       },
@@ -3477,8 +3876,9 @@ def delete_todo(todo_id: int) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 `,
     hints: [
-      'Use `payload.model_dump(exclude_unset=True)` in `PATCH` so omitted fields are not overwritten.',
-      'Return `Response(status_code=204)` from `DELETE /todos/{todo_id}`.',
+      'In `PATCH /todos/{todo_id}`, what happens if a client sends `{"done": true}` and you apply `payload.model_dump()` without `exclude_unset=True`?',
+      'Use `payload.model_dump(exclude_unset=True)` so omitted fields do not overwrite `title` or `priority` with `None`.',
+      'Return `201` on `POST`, raise `HTTPException(status_code=404, detail=...)` when `todo_id` is missing, and return `Response(status_code=204)` on `DELETE`.',
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -3515,7 +3915,15 @@ def delete_todo(todo_id: int) -> Response:
             method: 'GET',
             path: '/todos/1',
             expectedStatus: 404,
+            expectedKeys: ['detail'],
           },
+        ],
+      },
+      {
+        id: 2,
+        steps: [
+          { method: 'GET', path: '/todos/99', expectedStatus: 404, expectedKeys: ['detail'] },
+          { method: 'POST', path: '/todos', json: { title: 'Default prio' }, expectedStatus: 201, expectedJson: { id: 1, title: 'Default prio', priority: 1, done: false } },
         ],
       },
     ],
@@ -3523,16 +3931,66 @@ def delete_todo(todo_id: int) -> Response:
       {
         id: 101,
         steps: [
-          { method: 'GET', path: '/todos/99', expectedStatus: 404 },
-          { method: 'PATCH', path: '/todos/99', json: { done: true }, expectedStatus: 404 },
-          { method: 'DELETE', path: '/todos/99', expectedStatus: 404 },
-          { method: 'POST', path: '/todos', json: { title: '', priority: 3 }, expectedStatus: 422 },
+          { method: 'PATCH', path: '/todos/99', json: { done: true }, expectedStatus: 404, expectedKeys: ['detail'] },
+          { method: 'DELETE', path: '/todos/99', expectedStatus: 404, expectedKeys: ['detail'] },
+          { method: 'POST', path: '/todos', json: { title: '', priority: 3 }, expectedStatus: 422, expectedKeys: ['detail'] },
           { method: 'POST', path: '/todos', json: { title: 'Test isolation' }, expectedStatus: 201, expectedJson: { id: 1, title: 'Test isolation', priority: 1, done: false } },
+        ],
+      },
+      {
+        id: 102,
+        steps: [
+          { method: 'POST', path: '/todos', json: { title: 'T1', priority: 2 }, expectedStatus: 201, expectedJson: { id: 1, title: 'T1', priority: 2, done: false } },
+          { method: 'PATCH', path: '/todos/1', json: { title: 'T1-v2' }, expectedStatus: 200, expectedJson: { id: 1, title: 'T1-v2', priority: 2, done: false } },
+          { method: 'POST', path: '/todos', json: { title: 'T2', priority: 6 }, expectedStatus: 422, expectedKeys: ['detail'] },
         ],
       },
     ],
   },
 ];
+
+function validateBuild() {
+  if (topics.length !== 8) {
+    throw new Error(`Expected 8 backend topics, got ${topics.length}`);
+  }
+  if (problems.length !== 24) {
+    throw new Error(`Expected 24 backend problems, got ${problems.length}`);
+  }
+  const topicIds = new Set(topics.map((t) => t.id));
+  for (let i = 0; i < topics.length; i++) {
+    if (topics[i].order !== i + 1) {
+      throw new Error(`Backend topic ${topics[i].id} expected order ${i + 1}, got ${topics[i].order}`);
+    }
+    if ((topics[i].guideMarkdown || '').length < 5500) {
+      throw new Error(`Backend topic ${topics[i].id} guideMarkdown too short`);
+    }
+  }
+  for (const p of problems) {
+    if (!topicIds.has(p.topicId)) {
+      throw new Error(`Problem ${p.id} references unknown topicId ${p.topicId}`);
+    }
+    if (!Array.isArray(p.hints) || p.hints.length < 3) {
+      throw new Error(`Problem ${p.id} needs >=3 progressive Socratic hints`);
+    }
+    if ((p.visibleTestCases || []).length < 2 || (p.hiddenTestCases || []).length < 2) {
+      throw new Error(`Problem ${p.id} needs >=2 visible and >=2 hidden test cases`);
+    }
+    if (p.executionMode === 'fastapi_app') {
+      for (const tc of [...p.visibleTestCases, ...p.hiddenTestCases]) {
+        for (const step of tc.steps || []) {
+          const st = step.expectedStatus;
+          if (typeof st === 'number' && st >= 400 && st < 500) {
+            if (!step.expectedKeys && !step.expectedSubset && !step.expectedJson) {
+              throw new Error(`Problem ${p.id} tc ${tc.id} 4xx step ${step.method} ${step.path} must assert body (expectedKeys/expectedSubset/expectedJson)`);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+validateBuild();
 
 fs.writeFileSync(
   path.join(__dirname, 'backend_topics.json'),

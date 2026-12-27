@@ -70,6 +70,26 @@ CREATE INDEX IF NOT EXISTS idx_arena_quiz_attempts_question_created
 CREATE INDEX IF NOT EXISTS idx_arena_quiz_attempts_arena_topic
   ON public.arena_quiz_attempts (arena, topic_id);
 
+ALTER TABLE public.arena_quiz_attempts
+  ADD COLUMN IF NOT EXISTS quiz_kind TEXT NOT NULL DEFAULT 'arena';
+
+ALTER TABLE public.arena_quiz_attempts
+  ADD COLUMN IF NOT EXISTS parent_id TEXT NOT NULL DEFAULT '';
+
+CREATE INDEX IF NOT EXISTS idx_arena_quiz_attempts_kind_arena_topic
+  ON public.arena_quiz_attempts (quiz_kind, arena, topic_id);
+
+CREATE TABLE IF NOT EXISTS public.arena_module_progress (
+  arena TEXT NOT NULL,
+  topic_id TEXT NOT NULL,
+  reading_completed BOOLEAN NOT NULL DEFAULT FALSE,
+  reading_completed_at TIMESTAMPTZ,
+  video_completed BOOLEAN NOT NULL DEFAULT FALSE,
+  video_completed_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (arena, topic_id)
+);
+
 CREATE TABLE IF NOT EXISTS public.arena_daily_sessions (
   session_date DATE PRIMARY KEY,
   completed_blocks JSONB NOT NULL DEFAULT '[]'::jsonb,

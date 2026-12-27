@@ -114,6 +114,44 @@ async function validateSqlProblemPostgres(problem, checkAdversarialEmpty) {
       await client.query(solutionSQL);
     }
 
+    if (Array.isArray(problem.hiddenDatasets) && problem.hiddenDatasets.length > 0) {
+      for (let idx = 0; idx < problem.hiddenDatasets.length; idx++) {
+        const ds = problem.hiddenDatasets[idx] || {};
+        const dsSeed = ds.seedDML_pg ?? ds.seedDML ?? '';
+        await client.query('ROLLBACK');
+        txActive = false;
+        await client.query('BEGIN');
+        txActive = true;
+        await client.query('SET LOCAL search_path TO sql_sandbox');
+        await client.query(schemaDDL);
+        if (dsSeed) {
+          await client.query(dsSeed);
+        }
+        await client.query('SAVEPOINT val_hd_sp');
+        await client.query('SET LOCAL statement_timeout = 5000');
+        const hdRes = await client.query(solutionSQL);
+        await client.query('RELEASE SAVEPOINT val_hd_sp');
+
+        const finalHdRes = Array.isArray(hdRes) ? hdRes[hdRes.length - 1] : hdRes;
+        const hdColumns = Array.isArray(finalHdRes?.fields)
+          ? finalHdRes.fields.map((f) => f?.name?.toLowerCase()).filter(Boolean)
+          : [];
+        if (hdColumns.length !== expectedCols.length) {
+          errors.push(
+            `Hidden dataset #${idx + 1} column count mismatch: expected ${expectedCols.length}, got ${hdColumns.length}`
+          );
+        } else {
+          for (let i = 0; i < expectedCols.length; i++) {
+            if (hdColumns[i] !== expectedCols[i]) {
+              errors.push(
+                `Hidden dataset #${idx + 1} column mismatch at [${i}]: expected '${expectedCols[i]}', got '${hdColumns[i]}'`
+              );
+            }
+          }
+        }
+      }
+    }
+
     return {
       id: problem.id,
       title: problem.title,
@@ -131,13 +169,15 @@ async function validateSqlProblemPostgres(problem, checkAdversarialEmpty) {
       if (txActive) {
         try {
           await client.query('ROLLBACK');
-        } catch (_) {
+        } catch {
           destroyOnRelease = true;
         }
       }
       try {
         client.release(destroyOnRelease);
-      } catch (_) {}
+      } catch {
+        // Ignore release error
+      }
     }
   }
 }
@@ -193,6 +233,37 @@ export async function validateSqlProblem(problemOrId, { checkAdversarialEmpty = 
       await conn.query({ sql: problem.solutionSQL, timeout: 5000 });
     }
 
+    if (Array.isArray(problem.hiddenDatasets) && problem.hiddenDatasets.length > 0) {
+      for (let idx = 0; idx < problem.hiddenDatasets.length; idx++) {
+        const ds = problem.hiddenDatasets[idx] || {};
+        await conn.query(problem.schemaDDL);
+        if (ds.seedDML) {
+          await conn.query(ds.seedDML);
+        }
+        const [hdRows, hdFields] = await conn.query({ sql: problem.solutionSQL, timeout: 5000 });
+        const actualHdFields =
+          Array.isArray(hdRows) && Array.isArray(hdRows[0])
+            ? Array.isArray(hdFields) && Array.isArray(hdFields[0])
+              ? hdFields[0]
+              : hdFields
+            : hdFields;
+        const hdCols = actualHdFields?.map((f) => f.name.toLowerCase()) || [];
+        if (hdCols.length !== expectedCols.length) {
+          errors.push(
+            `Hidden dataset #${idx + 1} column count mismatch: expected ${expectedCols.length}, got ${hdCols.length}`
+          );
+        } else {
+          for (let i = 0; i < expectedCols.length; i++) {
+            if (hdCols[i] !== expectedCols[i]) {
+              errors.push(
+                `Hidden dataset #${idx + 1} column mismatch at [${i}]: expected '${expectedCols[i]}', got '${hdCols[i]}'`
+              );
+            }
+          }
+        }
+      }
+    }
+
     return {
       id: problem.id,
       title: problem.title,
@@ -215,7 +286,7 @@ export async function validateAllSqlProblems() {
   const dialect = getDialect();
   let passCount = 0;
   for (const prob of problems) {
-    const res = await validateSqlProblem(prob);
+    const res = await validateSqlProblem(prob, { checkAdversarialEmpty: true });
     if (res.success) {
       passCount++;
       console.log(`[PASS] [SQL:${dialect}] ${res.id.padEnd(16)} (${res.rowCount} rows, ${res.executionTimeMs}ms)`);

@@ -94,6 +94,10 @@ def _check_subset(actual: Any, subset: Any, path: str = "$") -> Optional[str]:
             if err:
                 return err
         return None
+    if isinstance(subset, bool) or isinstance(actual, bool):
+        if type(subset) is not type(actual) or actual != subset:
+            return f"Boolean mismatch at '{path}': expected {subset!r}, got {actual!r}"
+        return None
     if isinstance(subset, float) and isinstance(actual, (int, float)):
         if abs(float(subset) - float(actual)) > 1e-4:
             return f"Float mismatch at '{path}': expected {subset}, got {actual}"
@@ -181,15 +185,27 @@ def run_fastapi_test_case(
 
             if step_error is None and isinstance(step.get("expectedKeys"), list):
                 keys = step["expectedKeys"]
-                target_items = resp_body if isinstance(resp_body, list) else [resp_body]
-                for item in target_items:
-                    if not isinstance(item, dict):
-                        step_error = f"Step {idx + 1} ({method} {path}): Expected JSON object containing keys {keys}."
-                        break
-                    missing = [k for k in keys if k not in item]
-                    if missing:
-                        step_error = f"Step {idx + 1} ({method} {path}): Missing required response keys {missing}."
-                        break
+                if resp.status_code >= 400 and not isinstance(resp_body, dict):
+                    step_error = (
+                        f"Step {idx + 1} ({method} {path}): Expected JSON object containing keys "
+                        f"{keys} on HTTP {resp.status_code}, got {type(resp_body).__name__}."
+                    )
+                else:
+                    target_items = resp_body if isinstance(resp_body, list) else [resp_body]
+                    if len(target_items) == 0 and len(keys) > 0 and step.get("allowEmptyList") is False:
+                        step_error = (
+                            f"Step {idx + 1} ({method} {path}): Expected non-empty JSON array containing keys {keys}."
+                        )
+                    for item in target_items:
+                        if step_error is not None:
+                            break
+                        if not isinstance(item, dict):
+                            step_error = f"Step {idx + 1} ({method} {path}): Expected JSON object containing keys {keys}."
+                            break
+                        missing = [k for k in keys if k not in item]
+                        if missing:
+                            step_error = f"Step {idx + 1} ({method} {path}): Missing required response keys {missing}."
+                            break
 
             if step_error is None and isinstance(step.get("forbiddenKeys"), list):
                 leak = _find_forbidden_keys(resp_body, step["forbiddenKeys"])

@@ -62,22 +62,93 @@ def _format_for_error(val: Any) -> Any:
     return val
 
 
+def _func_param_names(func_node: ast.AST) -> set:
+    args = getattr(func_node, "args", None)
+    if args is None:
+        return set()
+    names = {a.arg for a in getattr(args, "posonlyargs", [])}
+    names.update(a.arg for a in getattr(args, "args", []))
+    names.update(a.arg for a in getattr(args, "kwonlyargs", []))
+    if getattr(args, "vararg", None) is not None:
+        names.add(args.vararg.arg)
+    if getattr(args, "kwarg", None) is not None:
+        names.add(args.kwarg.arg)
+    return names
+
+
+def _target_contains_name(target: ast.AST, param_name: str) -> bool:
+    if isinstance(target, ast.Name):
+        return target.id == param_name
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return any(_target_contains_name(elt, param_name) for elt in target.elts)
+    if isinstance(target, ast.Starred):
+        return _target_contains_name(target.value, param_name)
+    return False
+
+
+def _scope_has_nonlocal(nodes: Any, param_name: str) -> bool:
+    stack = list(nodes)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, ast.Nonlocal) and param_name in node.names:
+            return True
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if param_name not in _func_param_names(node) and _scope_has_nonlocal(node.body, param_name):
+                return True
+            continue
+        if isinstance(node, ast.ClassDef):
+            continue
+        stack.extend(ast.iter_child_nodes(node))
+    return False
+
+
+def _scope_rebinds_param(nodes: Any, param_name: str) -> bool:
+    stack = list(nodes)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if param_name not in _func_param_names(node) and _scope_has_nonlocal(node.body, param_name):
+                if _scope_rebinds_param(node.body, param_name):
+                    return True
+            continue
+        if isinstance(node, ast.ClassDef):
+            if _scope_has_nonlocal(node.body, param_name):
+                if _scope_rebinds_param(node.body, param_name):
+                    return True
+            continue
+        if isinstance(node, ast.Assign):
+            if any(_target_contains_name(t, param_name) for t in node.targets):
+                return True
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr)):
+            if _target_contains_name(node.target, param_name):
+                return True
+        stack.extend(ast.iter_child_nodes(node))
+    return False
+
+
 def inspect_ast_for_parameter_rebinding(code_str: str, param_name: str) -> bool:
     """
-    Parses candidate AST to detect direct assignment to the target parameter identifier.
+    Parses candidate AST to detect direct assignment to the target parameter identifier
+    in the target function's own scope (ignoring shadowed locals in nested functions/classes
+    unless they explicitly bind via `nonlocal <param_name>`).
     Flags: `nums = ...`, `head = ...`
     Allows: `nums[:] = ...`, `nums[0] = ...`, `head.next = ...`
     """
     try:
         tree = ast.parse(code_str)
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.Assign, ast.AnnAssign)):
-                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-                for target in targets:
-                    if isinstance(target, ast.Name) and target.id == param_name:
+        for node in tree.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if param_name in _func_param_names(node):
+                    if _scope_rebinds_param(node.body, param_name):
                         return True
-            elif isinstance(node, ast.AugAssign):
-                if isinstance(node.target, ast.Name) and node.target.id == param_name:
+            elif isinstance(node, ast.ClassDef):
+                for item in node.body:
+                    if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        if param_name in _func_param_names(item):
+                            if _scope_rebinds_param(item.body, param_name):
+                                return True
+            else:
+                if _scope_rebinds_param([node], param_name):
                     return True
     except Exception:
         pass
@@ -124,6 +195,15 @@ class InPlaceMutationValidator:
                 "error": f"Runtime Exception during in-place execution: {type(exc).__name__}: {exc}",
             }
 
+        if expected_return is None and actual_return is not None:
+            return {
+                "passed": False,
+                "error": (
+                    "Return Contract Violation: Expected in-place function to return None, "
+                    f"but got {actual_return!r}."
+                ),
+            }
+
         if expected_return is None and actual_return is None:
             if deep_equals(mutable_arg, pre_state) and not deep_equals(expected_state, pre_state):
                 return {
@@ -135,11 +215,15 @@ class InPlaceMutationValidator:
                     ),
                 }
 
-        if expected_return is not None and actual_return != expected_return:
-            return {
-                "passed": False,
-                "error": f"Return Contract Violation: Expected function to return {expected_return}, but got {actual_return}.",
-            }
+        if expected_return is not None:
+            bool_mismatch = (isinstance(expected_return, bool) or isinstance(actual_return, bool)) and (
+                type(expected_return) is not type(actual_return)
+            )
+            if bool_mismatch or actual_return != expected_return:
+                return {
+                    "passed": False,
+                    "error": f"Return Contract Violation: Expected function to return {expected_return}, but got {actual_return}.",
+                }
 
         if not deep_equals(mutable_arg, expected_state):
             return {

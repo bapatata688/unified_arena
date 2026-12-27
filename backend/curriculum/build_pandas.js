@@ -53,11 +53,11 @@ En Pandas (imperativo y *eager*), cada método materializa inmediatamente un nue
 | \`ORDER BY a DESC, b ASC\` | \`df.sort_values(["a", "b"], ascending=[False, True])\` | $O(N \\log N)$ Timsort/Quicksort |
 | \`LIMIT k\` | \`.head(k)\` o \`.iloc[:k]\` | $O(1)$ slice |
 
-### Lógica Trivalente (3VL) y el Tipo \`str\` / \`Arrow\` en Pandas 3.0
-En SQL, \`NULL\` produce \`UNKNOWN\` en comparaciones (\`col = TRUE\` descarta \`NULL\` en \`WHERE\`). En Pandas:
-- Con NumPy \`float64\`, \`np.nan == 10\` es \`False\`.
-- Pero con tipos anulables (\`Int64\`, \`boolean\`, \`Float64\`), \`pd.NA == True\` produce **\`pd.NA\`** (equivalente exacto a \`UNKNOWN\` en 3VL). Pasar una máscara que contiene \`pd.NA\` a \`df.loc[mask]\` lanza \`ValueError: Cannot mask with non-boolean array containing NA / NaN values\`.
-- Regla de acero: convierte máscaras anulables a booleano estricto mediante \`.fillna(False)\` antes de indexar.
+### Lógica Trivalente (3VL), Arrow Memory Buffers y el Tipo \`str\` en Pandas 3.0
+En SQL, \`NULL\` produce \`UNKNOWN\` en comparaciones (\`col = TRUE\` descarta \`NULL\` en \`WHERE\`). En Pandas coexisten dos modelos físicos de nulidad:
+- **NumPy clásico (\`float64\`):** Usa el centinela IEEE-754 \`np.nan\`, donde \`np.nan == 10\` es \`False\`, pero obliga a convertir columnas \`int64\` con un solo nulo a \`float64\` (perdiendo exactitud en enteros $> 2^{53}$).
+- **Nullable / Apache Arrow (\`Int64\`, \`boolean\`, \`Float64\`, \`int64[pyarrow]\`):** Almacenan los datos en un **buffer de valores contiguo** separado de un **validity bitmap** (1 bit por fila: \`1=válido, 0=nulo\`). Las operaciones booleanas siguen **lógica trivalente de Kleene (3VL)**: \`pd.NA & False == False\`, \`pd.NA | True == True\`, pero \`pd.NA == True\` produce **\`pd.NA\`** (\`UNKNOWN\`). Pasar una máscara con \`pd.NA\` a \`df.loc[mask]\` lanza \`ValueError: Cannot mask with non-boolean array containing NA / NaN values\`.
+- **Regla de acero:** Convierte máscaras anulables a booleano estricto mediante \`.fillna(False)\` antes de indexar.
 
 ---
 
@@ -89,9 +89,10 @@ En SQL, \`NULL\` produce \`UNKNOWN\` en comparaciones (\`col = TRUE\` descarta \
 
 ## 3. Comportamiento Interno en CPython, NumPy y PyArrow
 
-1. **Alineación por Índice y Desempaquetado de Loops:** Cuando ejecutas \`df["ltv"] >= 1000\`, CPython solo ejecuta un despacho de operador (\`__ge__\`). El bucle real sobre los $N$ elementos corre en C dentro de \`numpy\` o \`pyarrow\`, aprovechando **instrucciones SIMD** (AVX2 procesa 4 \`float64\` por ciclo de reloj) sin crear $N$ objetos \`PyFloatObject\` en el heap.
-2. **Copy-on-Write (CoW) Obligatorio en Pandas 3.0:** A diferencia de Pandas 1.x/2.x, en **Pandas 3.0** CoW está siempre activo. Proyectar columnas (\`df[["a", "b"]]\`) o hacer slicing no copia los buffers subyacentes; incrementa el conteo de referencias sobre los bloques existentes en $O(1)$. Solo si modificas una columna derivada se ejecuta una copia perezosa de esa columna específica.
-3. **El Nuevo \`StringDtype\` en Pandas 3.0:** Las columnas de texto ya no usan \`object\` (punteros dispersos \`PyUnicodeObject*\`), sino el dtype nativo \`str\` respaldado por buffers contiguos (PyArrow cuando está disponible), reduciendo el uso de RAM entre un 50% y 75% y acelerando \`.str.strip()\` / \`.str.upper()\`.
+1. **Alineación por Índice, Desempaquetado de Loops y SIMD:** Cuando ejecutas \`df["ltv"] >= 1000\`, CPython solo ejecuta un despacho de operador (\`__ge__\`). El bucle real sobre los $N$ elementos corre en C dentro de \`numpy\` o \`pyarrow\`, aprovechando **instrucciones vectoriales SIMD** (AVX2 procesa 4 \`float64\` de 64 bits por ciclo en registros YMM de 256 bits) y *hardware prefetching* sobre memoria contigua sin crear $N$ objetos \`PyFloatObject\` en el heap.
+2. **Layout Físico Arrow vs NumPy:** En NumPy, los arrays son bloques planos con *strides* fijos (\`dtype=float64\` o \`int64\`). En **PyArrow (\`dtype_backend="pyarrow"\`)**, cada columna consta de buffers inmutables (validity bitmap + offsets buffer + data buffer) compatibles **zero-copy** con DuckDB, Polars y Parquet/IPC.
+3. **Copy-on-Write (CoW) Obligatorio en Pandas 3.0:** A diferencia de Pandas 1.x/2.x, en **Pandas 3.0** CoW está siempre activo. Proyectar columnas (\`df[["a", "b"]]\`), hacer slicing o incluso llamar \`.copy()\` no duplica los buffers subyacentes; solo incrementa el conteo de referencias sobre los bloques del \`BlockManager\` en $O(1)$. Únicamente cuando mutas una columna derivada se copia perezosamente ese bloque específico (*lazy copy-on-write*).
+4. **El Nuevo \`StringDtype\` en Pandas 3.0:** Las columnas de texto ya no usan \`object\` (punteros dispersos \`PyUnicodeObject*\`), sino el dtype nativo \`str\` respaldado por buffers contiguos (PyArrow cuando está disponible), reduciendo el uso de RAM entre un 50% y 75% y acelerando \`.str.strip()\` / \`.str.upper()\`.
 
 ---
 
@@ -181,9 +182,10 @@ En Python, \`and\`, \`or\` y \`not\` invocan \`__bool__()\`, obligando a reducir
 
 ## 3. Comportamiento Interno en CPython, NumPy y PyArrow
 
-- **Máscaras Booleanas (\`bool_\`):** Una máscara en NumPy ocupa exactamente **1 byte por fila** (1M filas = ~1 MB). Evaluar \`(s >= 100) & (s <= 5000)\` crea dos arrays temporales de 1 MB y ejecuta un \`AND\` bit-a-bit en C a velocidades de memoria L3 (>20 GB/s).
-- **Motor \`numexpr\` bajo \`.query()\`:** Para DataFrames grandes ($>10^5$ filas) con múltiples condiciones aritméticas, \`df.query("amount >= 100 and status in ['PENDING', 'PROCESSING']")\` evita asignar arrays booleanos intermedios compilando la expresión a bloques que caben en caché L1/L2 de CPU (si \`numexpr\` está instalado).
-- **Trampa de \`np.select\` con Strings y Nulos:** En NumPy 2.x + Pandas 3.0, mezcla de strings y \`np.nan\` en \`np.select\` requiere \`default=None\` o \`dtype=object\` si el retorno incluye nulos, mientras que si todas las ramas son strings puros (\`"CRITICAL"\`, \`"LOW"\`), NumPy infiere \`<U8\` contiguo ultrarrápido.
+- **Máscaras Booleanas (\`bool_\`) y SIMD:** Una máscara NumPy ocupa exactamente **1 byte por fila** (1M filas = ~1 MB) y carece de nulos; evaluar \`(s >= 100) & (s <= 5000)\` crea dos arrays temporales de 1 MB y ejecuta un \`AND\` bit-a-bit en C a velocidades de memoria L3 (>20 GB/s). En contraste, una máscara PyArrow \`bool[pyarrow]\` empaca **8 booleanos por byte** (bit-packing) más su bitmap de validez.
+- **Motor \`numexpr\` bajo \`.query()\`:** Para DataFrames grandes ($>10^5$ filas) con múltiples condiciones aritméticas, \`df.query("amount >= 100 and status in ['PENDING', 'PROCESSING']")\` evita asignar arrays booleanos intermedios compilando la expresión a bloques de ~4096 elementos que caben en caché L1/L2 de CPU (si \`numexpr\` está instalado).
+- **Trampa de \`np.select\` con Strings y Nulos:** En NumPy 2.x + Pandas 3.0, mezclar strings y \`np.nan\` en \`np.select\` falla por incompatibilidad de dtype a menos que uses \`default=None\` o \`dtype=object\`, mientras que si todas las ramas son strings puros (\`"CRITICAL"\`, \`"LOW"\`), NumPy infiere \`<U8\` contiguo ultrarrápido sin punteros en heap.
+- **Costo de \`apply(axis=1)\` vs Cython/Vectorizado:** \`.apply(..., axis=1)\` construye un objeto \`pd.Series\` nuevo por cada fila y entra al intérprete de CPython en cada iteración; reemplazarlo por \`np.select\` o expresiones \`.str\` elimina 100% del overhead de despacho por fila.
 
 ---
 
@@ -286,9 +288,10 @@ En SQL escribes \`SUM(CASE WHEN status = 'SETTLED' THEN amount ELSE 0 END)\`. En
 
 ## 3. Comportamiento Interno en CPython, NumPy y PyArrow
 
-1. **Cython Hash Table Groupers:** \`groupby()\` **no ordena** todo el DataFrame para agrupar si usas \`sort=False\` (aunque por defecto \`sort=True\` ordena las claves resultantes). Construye un arreglo de códigos enteros \`codes\` (\`intp\`) en $O(N)$ mediante tablas hash en Cython (\`kh_int64\`, \`kh_str\`, etc.) y ejecuta reducciones (\`sum\`, \`mean\`, \`count\`, \`nunique\`) en pasadas contiguas sobre el buffer sin llamar a Python.
+1. **Cython Hash Table Groupers:** \`groupby()\` **no ordena** todo el DataFrame para agrupar si usas \`sort=False\` (aunque por defecto \`sort=True\` ordena las claves resultantes). Construye un arreglo de códigos enteros \`codes\` (\`intp\`) en $O(N)$ mediante tablas hash open-addressing en Cython (\`kh_int64\`, \`kh_str\`, etc.) y ejecuta reducciones (\`sum\`, \`mean\`, \`count\`, \`nunique\`) en pasadas contiguas sobre el buffer sin llamar a Python ni asignar objetos intermedios.
 2. **El Costo Oculto de \`lambda\` dentro de \`.agg()\`:** Si pasas \`.agg(custom=("col", lambda s: (s > 0).sum()))\`, Pandas cae fuera de la ruta rápida de Cython e invoca el bytecode de Python **una vez por cada grupo**. Si tienes 100,000 \`user_id\` distintos, pagas 100,000 veces el overhead de construir un objeto \`pd.Series\`. Pre-computar la columna booleana fuera del \`groupby\` es entre **20x y 100x más rápido**.
-3. **\`observed=False\` vs \`observed=True\` en \`category\`:** Al agrupar por columnas \`category\`, Pandas exige explicitar \`observed=True\` (solo combinaciones presentes) o \`observed=False\` (producto cartesiano de categorías) para evitar explosiones combinatorias accidentales.
+3. **CoW y Grupos PyArrow:** Con columnas respaldadas por PyArrow, \`groupby()\` aprovecha los bitmaps de validez directamente sin convertir \`pd.NA\` a centinelas \`float64\`, y \`as_index=False\` evita construir un \`MultiIndex\` costoso.
+4. **\`observed=False\` vs \`observed=True\` en \`category\`:** Al agrupar por columnas \`category\`, Pandas exige explicitar \`observed=True\` (solo combinaciones presentes) o \`observed=False\` (producto cartesiano de categorías) para evitar explosiones combinatorias accidentales.
 
 ---
 
@@ -339,118 +342,15 @@ def merchant_funnel_having(txns: pd.DataFrame) -> pd.DataFrame:
 3. **\`nunique\` y Nulos:** Por defecto, \`nunique(dropna=True)\` imita exactamente a \`COUNT(DISTINCT col)\` en SQL ignorando valores nulos.`,
   },
   {
-    id: "pandas-window-transform",
-    slug: "pandas-window-transform",
-    arena: "pandas",
-    order: 4,
-    title: "Vectorized Window Functions (transform, rank, shift, cumsum)",
-    subtitle:
-      "Equivalencia exacta de OVER (PARTITION BY ... ORDER BY ...) mediante groupby().transform(), dense_rank, lag/lead y acumulados sin colapsar filas.",
-    certTracks: ["problem-solving", "swe"],
-    guideMarkdown: `# Módulo 04: Vectorized Window Functions (transform, rank, shift, cumsum)
-
-La diferencia fundamental entre \`GROUP BY\` y una **Window Function (\`OVER (...)\`)** en SQL es la **preservación de cardinalidad**: \`GROUP BY\` colapsa $N$ filas a $G$ grupos, mientras que \`OVER (PARTITION BY ... ORDER BY ...)\` conserva las $N$ filas originales inyectando una métrica de partición o secuencia. En Pandas, esa preservación de longitud se logra con \`.groupby().transform()\`, \`.rank()\`, \`.shift()\` y \`.cumsum()\`.
-
----
-
-## 1. Fundamentos Teóricos y Equivalencia Relacional-Vectorizada
-
-### Diccionario Canónico SQL Window ➔ Pandas
-
-| Window Function SQL | Equivalente Vectorizado en Pandas | Pre-requisito Crítico |
-| :--- | :--- | :--- |
-| \`SUM(x) OVER (PARTITION BY p)\` | \`df.groupby("p")["x"].transform("sum")\` | Ninguno |
-| \`ROW_NUMBER() OVER (PARTITION BY p ORDER BY o)\` | \`df.sort_values(["p", "o"]).groupby("p").cumcount() + 1\` | **Orden previo obligatorio** |
-| \`DENSE_RANK() OVER (PARTITION BY p ORDER BY x DESC)\` | \`df.groupby("p")["x"].rank(method="dense", ascending=False)\` | Manejar empates y nulos |
-| \`RANK() OVER (PARTITION BY p ORDER BY x DESC)\` | \`df.groupby("p")["x"].rank(method="min", ascending=False)\` | \`method="min"\` deja huecos |
-| \`LAG(x, 1) OVER (PARTITION BY p ORDER BY t)\` | \`df.sort_values(["p", "t"]).groupby("p")["x"].shift(1)\` | **Orden previo obligatorio** |
-| \`LEAD(x, 1) OVER (PARTITION BY p ORDER BY t)\` | \`df.sort_values(["p", "t"]).groupby("p")["x"].shift(-1)\` | Desplazamiento negativo |
-| \`SUM(x) OVER (PARTITION BY p ORDER BY t)\` | \`df.sort_values(["p", "t"]).groupby("p")["x"].cumsum()\` | \`ROWS UNBOUNDED PRECEDING\` |
-
----
-
-## 2. Modelos Mentales Visuales en Diagramas ASCII / Unicode
-
-\`\`\`text
-┌─────────────────────────────────────────────────────────────────────────────┐
-│  ARQUITECTURA DE TRANSFORMACIÓN: groupby().agg() vs groupby().transform()   │
-├─────────────────────────────────────────────────────────────────────────────┤
-│  Entrada (4 filas):                                                         │
-│  [Eng, Ana, 90k], [Eng, Bob, 90k], [Eng, Mia, 70k], [Sales, Leo, 80k]       │
-│                                                                             │
-│  groupby("dept").agg()            groupby("dept")["salary"].transform("sum")│
-│  ┌───────┬─────────┐              ┌───────┬────────┬──────────┐             │
-│  │ dept  │ sum_sal │  (Colapsa    │ dept  │ salary │ dept_sum │ (Broadcast  │
-│  ├───────┼─────────┤   a 2 filas) ├───────┼────────┼──────────┤  alineado   │
-│  │ Eng   │ 250k    │              │ Eng   │  90k   │   250k   │  al índice  │
-│  │ Sales │  80k    │              │ Eng   │  90k   │   250k   │  de las 4   │
-│  └───────┴─────────┘              │ Eng   │  70k   │   250k   │  filas!)    │
-│                                   │ Sales │  80k   │    80k   │             │
-│                                   └───────┴────────┴──────────┘             │
-│                                                                             │
-│  DENSE_RANK (method="dense", ascending=False):                              │
-│  90k -> 1, 90k -> 1, 70k -> 2  (Sin huecos: ideal para "Top-3 Salaries")    │
-└─────────────────────────────────────────────────────────────────────────────┘
-\`\`\`
-
----
-
-## 3. Comportamiento Interno en CPython, NumPy y PyArrow
-
-1. **Alineación Automática por Índice en \`.transform()\`:** \`groupby().transform("sum")\` calcula el agregado en Cython (igual que \`agg\`) y luego realiza una **indexación inversa (\`take\`)** sobre los códigos de grupo \`codes\` para proyectar un \`np.ndarray\` de longitud exactamente igual a \`len(df)\` con el mismo \`df.index\`. Nunca necesitas hacer \`merge\` manual de vuelta para traer totales de partición.
-2. **Por qué \`shift()\` y \`cumsum()\` exigen \`sort_values()\` previo:** A diferencia de SQL donde \`ORDER BY\` vive dentro de \`OVER (...)\`, Pandas aplica \`shift(1)\` y \`cumsum()\` sobre el **orden físico actual de las filas** dentro de cada partición. Si el DataFrame llega desordenado por fecha o secuencia, \`shift(1)\` leerá un registro futuro o aleatorio.
-3. **Semántica de \`rank(method=...)\`:** En Pandas el default es \`method="average"\` (promedia posiciones en empates, ej. \`1.5, 1.5\`), lo cual **no existe en SQL**. Para SQL \`RANK()\` usa \`method="min"\`; para SQL \`DENSE_RANK()\` usa \`method="dense"\`; para \`ROW_NUMBER()\` con desempate usa \`method="first"\` o \`.cumcount() + 1\` tras ordenar.
-
----
-
-## 4. Patrones de Producción y Modismos Canónicos
-
-\`\`\`python
-import numpy as np
-import pandas as pd
-
-def department_top_three_salaries(employees: pd.DataFrame) -> pd.DataFrame:
-    cols = ["dept", "name", "salary"]
-    if employees.empty:
-        return pd.DataFrame(columns=cols)
-
-    # DENSE_RANK() OVER (PARTITION BY dept ORDER BY salary DESC)
-    salary_rank = employees.groupby("dept")["salary"].rank(method="dense", ascending=False)
-    top_mask = salary_rank.le(3).fillna(False)
-
-    return (
-        employees.loc[top_mask, cols]
-        .sort_values(by=["dept", "salary", "name"], ascending=[True, False, True])
-        .reset_index(drop=True)
-    )
-\`\`\`
-
----
-
-## 5. Antipatrones Reales de Producción y Escenarios de Falla
-
-- **Antipatrón 1 — \`df.groupby("acct")["rev"].pct_change()\` sin ordenar primero:** En series temporales recibidas de Kafka o CDC desordenado, calcular \`shift(1)\` o \`pct_change()\` sin \`sort_values(["acct", "month"])\` corrompe silenciosamente el cálculo MoM/YoY.
-- **Antipatrón 2 — \`groupby().agg()\` + \`merge()\` innecesario:** Hacer \`df.merge(df.groupby("dept", as_index=False)["salary"].sum(), on="dept")\` duplica memoria y ejecuta un join hash costoso cuando \`df.groupby("dept")["salary"].transform("sum")\` lo resuelve en un único paso $O(N)$ de indexación directa.
-- **Antipatrón 3 — Olvidar el valor por defecto de \`rank(na_option="keep")\`:** Los salarios \`NaN\` reciben rango \`NaN\`. Si filtras \`rank <= 3\`, asegúrate de usar \`.le(3).fillna(False)\` para no arrastrar errores de máscara.
-
----
-
-## 6. Heurísticas Avanzadas para Entrevistas FAANG / HackerRank
-
-1. **Top-N por Grupo (LeetCode 185 / HackerRank):** Si admite empates por valor distinto ("Top 3 salaries"), usa \`rank(method="dense", ascending=False) <= 3\`. Si exige exactamente $K$ filas por grupo, ordena con columna de desempate y usa \`groupby("dept").cumcount() < K\`.
-2. **Porcentaje sobre Total de Partición:** Combina \`total = df.groupby("p")["amt"].transform("sum")\` con \`np.where(total != 0, (100.0 * df["amt"] / total).round(2), 0.0)\` para inmunizarte contra grupos de suma cero.
-3. **Diferencias y Acumulados con Nulos:** \`cumsum()\` por defecto salta los \`NaN\` (\`skipna=True\`) dejando \`NaN\` en esa fila. Si un ledger contable requiere arrastrar el saldo anterior sobre un registro con \`amount = NaN\`, rellena primero con \`.fillna(0.0)\`.`,
-  },
-  {
     id: "pandas-joins-antijoins",
     slug: "pandas-joins-antijoins",
     arena: "pandas",
-    order: 5,
+    order: 4,
     title: "Relational Joins, Anti-Joins & merge_asof",
     subtitle:
       "pd.merge con validación de cardinalidad (1:1, 1:m), anti-joins deterministas con indicator=True, prevención de fan-out y joins temporales con merge_asof.",
     certTracks: ["swe"],
-    guideMarkdown: `# Módulo 05: Relational Joins, Anti-Joins & merge_asof
+    guideMarkdown: `# Módulo 04: Relational Joins, Anti-Joins & merge_asof
 
 En SQL, un \`JOIN\` mal planteado provoca el temido **fan-out cartesiano** (duplicación silenciosa de métricas financieras) o el colapso por \`NULL\` en \`NOT IN\`. En Pandas, \`pd.merge()\` implementa un Hash Join en Cython extremadamente veloz, pero añade sus propios riesgos: **explosión por claves \`NaN == NaN\`**, **sufijos \`_x\` / \`_y\`** y **requisitos estrictos de dtype en \`merge_asof()\` en Pandas 3.0**.
 
@@ -490,8 +390,8 @@ En SQL, \`NULL = NULL\` evalúa a \`UNKNOWN\`: dos registros con \`customer_id I
 │        tickets.groupby(cid) ─┼─► customers.merge(..., validate="1:1")       │
 │                                                                             │
 │  3. merge_asof (Point-in-Time FX Lookup):                                   │
-│     fx_rates:  [09:00 -> 1.08]             [11:00 -> 1.12]                  │
-│     trade_ts:             [10:15] ──(backward)──► toma 1.08 (rate_ts<=ts)   │
+│     fx_rates:  [9:00 AM -> 1.08]           [11:00 AM -> 1.12]               │
+│     trade_ts:             [10:15 AM] ──(backward)──► toma 1.08 (rate<=ts)   │
 └─────────────────────────────────────────────────────────────────────────────┘
 \`\`\`
 
@@ -499,9 +399,10 @@ En SQL, \`NULL = NULL\` evalúa a \`UNKNOWN\`: dos registros con \`customer_id I
 
 ## 3. Comportamiento Interno en CPython, NumPy y PyArrow
 
-1. **Hash Join Factorizado en Cython:** \`pd.merge()\` convierte las claves de unión de ambos DataFrames en códigos enteros compartidos usando una \`Factorizer\` hash table en Cython, y construye arreglos de índices \`left_indexer\` y \`right_indexer\` (\`intp[]\`). Luego ejecuta un \`take\` vectorizado sobre cada columna sin copiar datos innecesariamente.
+1. **Hash Join Factorizado en Cython:** \`pd.merge()\` convierte las claves de unión de ambos DataFrames en códigos enteros compartidos usando una \`Factorizer\` hash table en Cython, y construye arreglos de índices \`left_indexer\` y \`right_indexer\` (\`intp[]\`). Luego ejecuta un \`take\` vectorizado sobre cada columna sin copiar datos innecesariamente (bajo CoW, las columnas no clave mantienen sus buffers compartidos hasta que se mutan).
 2. **El Contrato \`validate=\` en Producción:** Pasar \`validate="one_to_one"\` (\`"1:1"\`), \`"one_to_many"\` (\`"1:m"\`) o \`"many_to_one"\` (\`"m:1"\`) solo cuesta un chequeo $O(N)$ de unicidad sobre el índice hash, pero **aborta inmediatamente con \`MergeError\`** si una tabla dimensional trae duplicados corruptos antes de que inflen los KPIs financieros.
 3. **Resolución de Datetimes en \`merge_asof\` (Pandas 3.0):** En Pandas 3.0, \`pd.to_datetime()\` infiere resoluciones variables (\`datetime64[s]\`, \`datetime64[us]\`, \`datetime64[ns]\`) según el string de entrada. \`pd.merge_asof()\` exige que \`left_on\` y \`right_on\` tengan **exactamente la misma resolución**; de lo contrario lanza \`MergeError: incompatible merge keys\`. Normaliza ambos lados con \`.astype("datetime64[ns]")\`.
+4. **\`join_coalesce\` / Arrow Buffers:** Al unir DataFrames con \`ArrowDtype\`, las filas sin match en \`LEFT JOIN\` rellenan únicamente el *validity bitmap* con ceros sin asignar centinelas \`float64\`, preservando enteros exactos de 64 bits (\`int64[pyarrow]\`).
 
 ---
 
@@ -558,6 +459,109 @@ def customer_health_summary(
 3. **Sufijos Explícitos:** Si necesitas columnas homónimas tras un self-join, pasa siempre \`suffixes=("_emp", "_mgr")\` en lugar de dejar \`_x\` / \`_y\`.`,
   },
   {
+    id: "pandas-window-transform",
+    slug: "pandas-window-transform",
+    arena: "pandas",
+    order: 5,
+    title: "Vectorized Window Functions (transform, rank, shift, cumsum)",
+    subtitle:
+      "Equivalencia exacta de OVER (PARTITION BY ... ORDER BY ...) mediante groupby().transform(), dense_rank, lag/lead y acumulados sin colapsar filas.",
+    certTracks: ["problem-solving", "swe"],
+    guideMarkdown: `# Módulo 05: Vectorized Window Functions (transform, rank, shift, cumsum)
+
+La diferencia fundamental entre \`GROUP BY\` y una **Window Function (\`OVER (...)\`)** en SQL es la **preservación de cardinalidad**: \`GROUP BY\` colapsa $N$ filas a $G$ grupos, mientras que \`OVER (PARTITION BY ... ORDER BY ...)\` conserva las $N$ filas originales inyectando una métrica de partición o secuencia. En Pandas, esa preservación de longitud se logra con \`.groupby().transform()\`, \`.rank()\`, \`.shift()\` y \`.cumsum()\`.
+
+---
+
+## 1. Fundamentos Teóricos y Equivalencia Relacional-Vectorizada
+
+### Diccionario Canónico SQL Window ➔ Pandas
+
+| Window Function SQL | Equivalente Vectorizado en Pandas | Pre-requisito Crítico |
+| :--- | :--- | :--- |
+| \`SUM(x) OVER (PARTITION BY p)\` | \`df.groupby("p")["x"].transform("sum")\` | Ninguno |
+| \`ROW_NUMBER() OVER (PARTITION BY p ORDER BY o)\` | \`df.sort_values(["p", "o"]).groupby("p").cumcount() + 1\` | **Orden previo obligatorio** |
+| \`DENSE_RANK() OVER (PARTITION BY p ORDER BY x DESC)\` | \`df.groupby("p")["x"].rank(method="dense", ascending=False)\` | Manejar empates y nulos |
+| \`RANK() OVER (PARTITION BY p ORDER BY x DESC)\` | \`df.groupby("p")["x"].rank(method="min", ascending=False)\` | \`method="min"\` deja huecos |
+| \`LAG(x, 1) OVER (PARTITION BY p ORDER BY t)\` | \`df.sort_values(["p", "t"]).groupby("p")["x"].shift(1)\` | **Orden previo obligatorio** |
+| \`LEAD(x, 1) OVER (PARTITION BY p ORDER BY t)\` | \`df.sort_values(["p", "t"]).groupby("p")["x"].shift(-1)\` | Desplazamiento negativo |
+| \`SUM(x) OVER (PARTITION BY p ORDER BY t)\` | \`df.sort_values(["p", "t"]).groupby("p")["x"].cumsum()\` | \`ROWS UNBOUNDED PRECEDING\` |
+
+---
+
+## 2. Modelos Mentales Visuales en Diagramas ASCII / Unicode
+
+\`\`\`text
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  ARQUITECTURA DE TRANSFORMACIÓN: groupby().agg() vs groupby().transform()   │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  Entrada (4 filas):                                                         │
+│  [Eng, Ana, 90k], [Eng, Bob, 90k], [Eng, Mia, 70k], [Sales, Leo, 80k]       │
+│                                                                             │
+│  groupby("dept").agg()            groupby("dept")["salary"].transform("sum")│
+│  ┌───────┬─────────┐              ┌───────┬────────┬──────────┐             │
+│  │ dept  │ sum_sal │  (Colapsa    │ dept  │ salary │ dept_sum │ (Broadcast  │
+│  ├───────┼─────────┤   a 2 filas) ├───────┼────────┼──────────┤  alineado   │
+│  │ Eng   │ 250k    │              │ Eng   │  90k   │   250k   │  al índice  │
+│  │ Sales │  80k    │              │ Eng   │  90k   │   250k   │  de las 4   │
+│  └───────┴─────────┘              │ Eng   │  70k   │   250k   │  filas!)    │
+│                                   │ Sales │  80k   │    80k   │             │
+│                                   └───────┴────────┴──────────┘             │
+│                                                                             │
+│  DENSE_RANK (method="dense", ascending=False):                              │
+│  90k -> 1, 90k -> 1, 70k -> 2  (Sin huecos: ideal para "Top-3 Salaries")    │
+└─────────────────────────────────────────────────────────────────────────────┘
+\`\`\`
+
+---
+
+## 3. Comportamiento Interno en CPython, NumPy y PyArrow
+
+1. **Alineación Automática por Índice en \`.transform()\`:** \`groupby().transform("sum")\` calcula el agregado en Cython (igual que \`agg\`) y luego realiza una **indexación inversa (\`take\`)** sobre los códigos de grupo \`codes\` para proyectar un \`np.ndarray\` de longitud exactamente igual a \`len(df)\` con el mismo \`df.index\`. Nunca necesitas hacer \`merge\` manual de vuelta para traer totales de partición.
+2. **Por qué \`shift()\` y \`cumsum()\` exigen \`sort_values()\` previo:** A diferencia de SQL donde \`ORDER BY\` vive dentro de \`OVER (...)\`, Pandas aplica \`shift(1)\` y \`cumsum()\` sobre el **orden físico actual de las filas** dentro de cada partición. Si el DataFrame llega desordenado por fecha o secuencia, \`shift(1)\` leerá un registro futuro o aleatorio.
+3. **Semántica de \`rank(method=...)\` y Nulos:** En Pandas el default es \`method="average"\` (promedia posiciones en empates, ej. \`1.5, 1.5\`), lo cual **no existe en SQL**. Para SQL \`RANK()\` usa \`method="min"\`; para SQL \`DENSE_RANK()\` usa \`method="dense"\`; para \`ROW_NUMBER()\` con desempate usa \`method="first"\` o \`.cumcount() + 1\` tras ordenar. Bajo tipos anulables (\`Float64\`/\`ArrowDtype\`), \`rank()\` devuelve \`Float64\` con \`pd.NA\` en nulos; usa siempre \`.le(3).fillna(False)\`.
+
+---
+
+## 4. Patrones de Producción y Modismos Canónicos
+
+\`\`\`python
+import numpy as np
+import pandas as pd
+
+def department_top_three_salaries(employees: pd.DataFrame) -> pd.DataFrame:
+    cols = ["dept", "name", "salary"]
+    if employees.empty:
+        return pd.DataFrame(columns=cols)
+
+    # DENSE_RANK() OVER (PARTITION BY dept ORDER BY salary DESC)
+    salary_rank = employees.groupby("dept")["salary"].rank(method="dense", ascending=False)
+    top_mask = salary_rank.le(3).fillna(False)
+
+    return (
+        employees.loc[top_mask, cols]
+        .sort_values(by=["dept", "salary", "name"], ascending=[True, False, True])
+        .reset_index(drop=True)
+    )
+\`\`\`
+
+---
+
+## 5. Antipatrones Reales de Producción y Escenarios de Falla
+
+- **Antipatrón 1 — \`df.groupby("acct")["rev"].pct_change()\` sin ordenar primero:** En series temporales recibidas de Kafka o CDC desordenado, calcular \`shift(1)\` o \`pct_change()\` sin \`sort_values(["acct", "month"])\` corrompe silenciosamente el cálculo MoM/YoY.
+- **Antipatrón 2 — \`groupby().agg()\` + \`merge()\` innecesario:** Hacer \`df.merge(df.groupby("dept", as_index=False)["salary"].sum(), on="dept")\` duplica memoria y ejecuta un join hash costoso cuando \`df.groupby("dept")["salary"].transform("sum")\` lo resuelve en un único paso $O(N)$ de indexación directa.
+- **Antipatrón 3 — Olvidar el valor por defecto de \`rank(na_option="keep")\`:** Los salarios \`NaN\` reciben rango \`NaN\`. Si filtras \`rank <= 3\`, asegúrate de usar \`.le(3).fillna(False)\` para no arrastrar errores de máscara.
+
+---
+
+## 6. Heurísticas Avanzadas para Entrevistas FAANG / HackerRank
+
+1. **Top-N por Grupo (LeetCode 185 / HackerRank):** Si admite empates por valor distinto ("Top 3 salaries"), usa \`rank(method="dense", ascending=False) <= 3\`. Si exige exactamente $K$ filas por grupo, ordena con columna de desempate y usa \`groupby("dept").cumcount() < K\`.
+2. **Porcentaje sobre Total de Partición:** Combina \`total = df.groupby("p")["amt"].transform("sum")\` con \`np.where(total != 0, (100.0 * df["amt"] / total).round(2), 0.0)\` para inmunizarte contra grupos de suma cero.
+3. **Diferencias y Acumulados con Nulos:** \`cumsum()\` por defecto salta los \`NaN\` (\`skipna=True\`) dejando \`NaN\` en esa fila. Si un ledger contable requiere arrastrar el saldo anterior sobre un registro con \`amount = NaN\`, rellena primero con \`.fillna(0.0)\`.`,
+  },
+  {
     id: "pandas-reshaping-pivots",
     slug: "pandas-reshaping-pivots",
     arena: "pandas",
@@ -612,7 +616,7 @@ En SQL de Data Warehousing, rotar filas a columnas requiere decenas de líneas r
 
 1. **\`pivot()\` vs \`pivot_table()\`:** \`pivot()\` reindexa directamente los valores sobre un producto cartesiano de índices únicos ($O(N)$ sin agregación) y falla rápido con \`ValueError: Index contains duplicate entries\` si existen colisiones. \`pivot_table()\` ejecuta primero un \`groupby(observed=False)\` seguido de \`unstack()\`, rellenando huecos con \`fill_value\`.
 2. **El Problema de las Columnas Faltantes en \`pivot_table()\`:** Si en un trimestre de prueba nadie vendió en \`"Q3"\`, \`pivot_table()\` **no creará la columna \`"Q3"\`**. En producción debes encadenar \`.reindex(columns=["Q1", "Q2", "Q3", "Q4"], fill_value=0.0)\` para garantizar un esquema estable hacia Looker Studio o BigQuery.
-3. **Mecánica de \`explode()\`:** Desempaqueta listas/tuplas por fila calculando un arreglo de repetición \`np.repeat(df.index, lengths)\` en C/NumPy y concatenando las sublistas en un bloque plano, evitando bucles de expansión en Python.
+3. **Mecánica de \`explode()\` y Arrow \`list\`:** Desempaqueta listas/tuplas por fila calculando un arreglo de repetición \`np.repeat(df.index, lengths)\` en C/NumPy y concatenando las sublistas en un bloque plano, evitando bucles de expansión en Python. Con columnas \`ArrowDtype(pa.list_(pa.string()))\`, los strings ya viven en un buffer plano contiguo con offsets, evitando miles de \`PyListObject\` dispersos en el heap de CPython.
 
 ---
 
@@ -688,11 +692,11 @@ Dada una secuencia cronológica de eventos por \`user_id\`:
 │  SESSIONIZACIÓN VECTORIZADA (Gaps & Islands con Threshold = 30 min)         │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  event_ts    diff()       gap > 30m OR NaT?   cumsum() (session_num)        │
-│  10:00       NaT          True  (1)           1                             │
-│  10:12       12 min       False (0)           1  (misma sesión)             │
-│  10:29       17 min       False (0)           1  (misma sesión)             │
-│  11:05       36 min  ──►  True  (1)     ──►   2  (¡NUEVA SESIÓN!)           │
-│  11:10        5 min       False (0)           2                             │
+│  10:00 AM    NaT          True  (1)           1                             │
+│  10:12 AM    12 min       False (0)           1  (misma sesión)             │
+│  10:29 AM    17 min       False (0)           1  (misma sesión)             │
+│  11:05 AM    36 min  ──►  True  (1)     ──►   2  (¡NUEVA SESIÓN!)           │
+│  11:10 AM     5 min       False (0)           2                             │
 └─────────────────────────────────────────────────────────────────────────────┘
 \`\`\`
 
@@ -700,9 +704,9 @@ Dada una secuencia cronológica de eventos por \`user_id\`:
 
 ## 3. Comportamiento Interno en CPython, NumPy y PyArrow
 
-1. **Enteros de 64 bits bajo el Capó:** Todo \`datetime64\` y \`timedelta64\` se almacena como un entero \`int64\` contiguo (segundos, microsegundos o nanosegundos desde Unix Epoch). Por eso \`.diff()\`, \`.rolling()\` y comparaciones con \`pd.Timedelta\` operan como aritmética entera pura en C/NumPy.
+1. **Enteros de 64 bits bajo el Capó:** Todo \`datetime64\` y \`timedelta64\` se almacena como un entero \`int64\` contiguo (segundos, microsegundos o nanosegundos desde Unix Epoch), con \`iNaT\` ($-2^{63}$) como centinela nulo. Por eso \`.diff()\`, \`.rolling()\` y comparaciones con \`pd.Timedelta\` operan como aritmética entera vectorizada pura en C/Cython sin instanciar objetos \`datetime.datetime\` de Python.
 2. **Cambios de Resolución en Pandas 3.0:** En Pandas 3.0, \`pd.to_datetime(["2026-01-01"])\` puede producir \`datetime64[s]\` mientras \`pd.to_datetime(["2026-01-01 10:00:00.123"])\` produce \`datetime64[us]\` o \`[ns]\`. Estandariza con \`format="ISO8601"\` para parsear fechas heterogéneas sin excepciones y fuerza \`.astype("datetime64[ns]")\` al cruzar tablas.
-3. **\`rolling()\` con \`min_periods=1\` vs \`min_periods=N\`:** Por defecto \`min_periods == window\`, generando \`NaN\` en las primeras $W-1$ filas de cada grupo. Fijar \`min_periods=1\` imita exactamente \`ROWS BETWEEN 2 PRECEDING AND CURRENT ROW\` de SQL.
+3. **\`rolling()\` con \`min_periods=1\` vs \`min_periods=N\`:** Por defecto \`min_periods == window\`, generando \`NaN\` en las primeras $W-1$ filas de cada grupo. Fijar \`min_periods=1\` imita exactamente \`ROWS BETWEEN 2 PRECEDING AND CURRENT ROW\` de SQL. Internamente, \`rolling().mean()\` en Cython usa un acumulador deslizante de suma/conteo en $O(N)$ con corrección de estabilidad numérica.
 
 ---
 
@@ -796,9 +800,10 @@ Un DataFrame de 10M filas con \`status_code\` (0..599) en \`int64\` consume **80
 
 ## 3. Comportamiento Interno en CPython, NumPy y PyArrow
 
-1. **Por qué \`.iterrows()\` destruye el rendimiento:** En cada iteración, \`.iterrows()\` transpone la fila desde arreglos columnares contiguos hacia un nuevo objeto \`pd.Series\` nuevo en el heap de CPython, disparando boxeo de escalares (\`np.int64\`, \`PyFloat\`) y **desactivando el caché de CPU** por completo. Además, si las columnas tienen tipos mixtos, puede hacer *upcasting* silencioso convirtiendo enteros en flotantes y perdiendo precisión en IDs de 64 bits.
-2. **Anatomía de \`CategoricalDtype\`:** Internamente almacena \`codes\` (un arreglo NumPy de \`int8\`/\`int16\` donde \`-1\` representa \`NaN\`) y \`categories\` (un único \`Index\` con los valores distintos). Operaciones como \`groupby("event_type")\` y \`==\` operan directamente sobre enteros \`int8\` en lugar de comparar cadenas.
-3. **\`pd.to_numeric(..., downcast=...)\`:** Inspecciona el \`min\` y \`max\` del vector en una pasada $O(N)$ y elige el tipo más compacto que no cause *overflow* (\`int8\`, \`int16\`, \`int32\`, o \`float32\`).
+1. **Por qué \`.iterrows()\` destruye el rendimiento:** En cada iteración, \`.iterrows()\` transpone la fila desde arreglos columnares contiguos hacia un nuevo objeto \`pd.Series\` en el heap de CPython, disparando boxeo de escalares (\`np.int64\`, \`PyFloat\`) y **destruyendo la localidad espacial de caché L1/L2** por completo. Además, si las columnas tienen tipos mixtos, puede hacer *upcasting* silencioso convirtiendo enteros en flotantes y perdiendo precisión en IDs de 64 bits.
+2. **Copy-on-Write y Buffers PyArrow (\`dtype_backend="pyarrow"\`):** Con \`pd.ArrowDtype\`, los nulos nunca provocan *upcasting* de \`int64\` a \`float64\`: un bitmap de 1 bit/fila acompaña al buffer contiguo, y \`CoW\` comparte esos buffers inmutables en $O(1)$ al filtrar o proyectar columnas.
+3. **Anatomía de \`CategoricalDtype\`:** Internamente almacena \`codes\` (un arreglo NumPy de \`int8\`/\`int16\` donde \`-1\` representa \`NaN\`) y \`categories\` (un único \`Index\` con los valores distintos). Operaciones como \`groupby("event_type")\` y \`==\` operan directamente sobre enteros \`int8\` en lugar de comparar cadenas.
+4. **\`pd.to_numeric(..., downcast=...)\`:** Inspecciona el \`min\` y \`max\` del vector en una pasada $O(N)$ y elige el tipo más compacto que no cause *overflow* (\`int8\`, \`int16\`, \`int32\`, o \`float32\`).
 
 ---
 
@@ -899,8 +904,9 @@ def select_active_customers(customers: pd.DataFrame) -> pd.DataFrame:
     )
 `,
     hints: [
-      "Guard against nullable booleans in `is_active` using `.eq(True).fillna(False)` before indexing with `.loc`.",
-      "Project only `[\"customer_id\", \"name\", \"ltv\"]`, sort by `[\"ltv\", \"customer_id\"]` with `ascending=[False, True]`, then `.head(5)`.",
+      "What happens if `customers` is empty or contains `pd.NA` in `is_active` under 3-valued logic?",
+      "Guard nullable booleans using `.eq(True).fillna(False)` and null `ltv` values before indexing with `.loc`.",
+      "Project only `[\"customer_id\", \"name\", \"ltv\"]`, sort by `[\"ltv\", \"customer_id\"]` with `ascending=[False, True]`, apply `.head(5)`, and call `.reset_index(drop=True)`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1037,8 +1043,9 @@ def distinct_customer_tiers(events: pd.DataFrame) -> pd.DataFrame:
     )
 `,
     hints: [
-      "Use `.dropna(subset=[\"customer_id\", \"tier\"])` before normalizing strings.",
-      "Normalize with `.astype(\"string\").str.strip().str.upper()`, filter `tier != \"\"`, then call `.drop_duplicates()`.",
+      "Think about row-level nulls vs whitespace-only strings: why must empty strings after trimming also be dropped?",
+      "Drop rows missing `customer_id` or `tier` with `.dropna(subset=[...])`, then normalize text via `.astype(\"string\").str.strip().str.upper()`.",
+      "Filter out `tier == \"\"`, deduplicate on `[\"customer_id\", \"tier\"]`, and sort ascending on both columns before `.reset_index(drop=True)`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1176,8 +1183,9 @@ def top_k_products(sales: pd.DataFrame, k: int) -> pd.DataFrame:
     )
 `,
     hints: [
-      "Check `k <= 0` and `sales.empty` up front.",
-      "Filter out null/non-positive `units` and negative `unit_price` before computing `revenue`.",
+      "Check edge boundaries first: what should the function return if `sales.empty` or `k <= 0`?",
+      "Build a boolean mask excluding null or non-positive `units` and negative `unit_price` before multiplying.",
+      "Round `units * unit_price` to 2 decimals, sort by `[\"revenue\", \"product_id\"]` (`[False, True]`), slice `.head(k)`, and reset the index.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1309,8 +1317,9 @@ def triage_priority_orders(orders: pd.DataFrame) -> pd.DataFrame:
     return orders.loc[mask, cols].sort_values("order_id").reset_index(drop=True)
 `,
     hints: [
-      "Remember `~orders[\"country\"].isin(...)` evaluates to `True` for `NaN` unless you also guard with `orders[\"country\"].notna()`.",
-      "Wrap every boolean condition in parentheses when combining with `&`.",
+      "Think about SQL `NOT IN` vs Pandas: what does `~orders[\"country\"].isin([\"TEST\", \"INTERNAL\"])` evaluate to when `country` is `NaN`?",
+      "Combine `orders[\"country\"].notna()` explicitly and wrap every predicate in parentheses before joining with `&`.",
+      "Use `.between(100.0, 5000.0, inclusive=\"both\").fillna(False)` so nullable floats don't produce `pd.NA` in the `.loc` mask.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1447,8 +1456,9 @@ def classify_risk_tiers(accounts: pd.DataFrame) -> pd.DataFrame:
     return out.sort_values("account_id").reset_index(drop=True)
 `,
     hints: [
-      "Use `np.select(conditions, choices, default=\"LOW\")` ordered from highest severity to lowest.",
-      "Normalize nulls safely with `.fillna(...)` before comparisons so `pd.NA` never breaks bitwise masks.",
+      "In a multi-branch `CASE WHEN`, why does the order of conditions matter when an account qualifies for multiple tiers?",
+      "Sanitize nulls on each input column first (e.g., `.fillna(0)` / `.eq(True).fillna(False)` / `.fillna(-1.0)`) so `pd.NA` cannot trigger any condition or crash NumPy.",
+      "Pass the ordered masks and labels to `np.select(conditions, choices, default=\"LOW\")`, then sort by `account_id` and reset the index.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1587,8 +1597,9 @@ def filter_valid_domains(users: pd.DataFrame) -> pd.DataFrame:
     return out.sort_values("user_id").reset_index(drop=True)
 `,
     hints: [
-      "Use `.astype(\"string\").str.strip().str.lower()` for vectorized text normalization.",
-      "Validate `^[^@\\s]+@[^@\\s]+$` with `.str.match(..., na=False)` and extract the domain with `.str.split(\"@\", n=1).str[1]`.",
+      "What edge cases exist in email validation (multiple `@`, leading spaces, missing local or domain part, uppercase channels)?",
+      "Normalize both columns vectorized with `.astype(\"string\").str.strip().str.lower()`, then check `^[^@\\s]+@[^@\\s]+$` via `.str.match(..., na=False)`.",
+      "Extract the domain with `.str.split(\"@\", n=1).str[1]`, exclude blocked domains (handling `NaN` safely), filter allowed channels, and sort by `user_id`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1723,8 +1734,9 @@ def summarize_channel_metrics(orders: pd.DataFrame) -> pd.DataFrame:
     return grouped[cols].sort_values("channel", na_position="last").reset_index(drop=True)
 `,
     hints: [
-      "Pass `dropna=False` and `as_index=False` to `.groupby()` so null channels are preserved as a group.",
-      "Use `.fillna(0.0).round(2)` on `avg_order_value` to handle groups where every `amount` is `NaN`.",
+      "How does Pandas `groupby()` differ from SQL `GROUP BY` when the grouping key contains `NULL`/`NaN`?",
+      "Pass `dropna=False` and `as_index=False` to `.groupby(\"channel\", ...)` with named aggregations (`count`, `sum`, `mean`).",
+      "Fill all-null group averages/sums with `.fillna(0.0).round(2)` and sort with `na_position=\"last\"`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -1863,8 +1875,9 @@ def campaign_conversion_rates(events: pd.DataFrame) -> pd.DataFrame:
     return agg[cols].sort_values("campaign_id").reset_index(drop=True)
 `,
     hints: [
-      "Pre-compute binary indicator columns with `.assign(...)` before `.groupby()` so Cython sums them natively.",
-      "Use `np.where(agg[\"clicks\"] > 0, ..., 0.0)` to avoid division-by-zero errors.",
+      "Why are Python `lambda` functions inside `.agg()` slower and brittle compared to pre-computed indicator columns?",
+      "Create binary indicator columns (`0`/`1` integers) with `.assign(...)` before `.groupby(\"campaign_id\", as_index=False)` so Cython sums them directly.",
+      "Guard the conversion rate division against `clicks == 0` using `np.where(agg[\"clicks\"] > 0, ..., 0.0)` and round to 2 decimals.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2009,8 +2022,9 @@ def high_value_merchants(txns: pd.DataFrame) -> pd.DataFrame:
     return res.sort_values(["settled_volume", "merchant_id"], ascending=[False, True]).reset_index(drop=True)
 `,
     hints: [
-      "Note `nunique` matches SQL `COUNT(DISTINCT user_id)` by ignoring null `user_id` values.",
-      "Apply the `HAVING` filter after `.groupby(...).agg(...)`, then sort and reset index.",
+      "How do you translate `SUM(CASE WHEN status = 'SETTLED' THEN amount ELSE 0 END)` without row loops or per-group lambdas?",
+      "Pre-compute a conditional settled amount column via `np.where(...)`, then aggregate `nunique` (which ignores nulls like SQL `COUNT(DISTINCT ...)`) and `sum`.",
+      "Apply the `HAVING` predicate mask on the aggregated frame, round `settled_volume`, and sort by `[\"settled_volume\", \"merchant_id\"]` (`[False, True]`).",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2140,8 +2154,9 @@ def top_salaries_by_dept(employees: pd.DataFrame) -> pd.DataFrame:
     return res.sort_values(by=["dept", "salary", "name"], ascending=[True, False, True]).reset_index(drop=True)
 `,
     hints: [
-      "Use `df.groupby(\"dept\")[\"salary\"].rank(method=\"dense\", ascending=False)`.",
-      "Filter with `.le(3).fillna(False)` and sort by `[\"dept\", \"salary\", \"name\"]`.",
+      "Why must null salaries be dropped before ranking, and which `rank(method=...)` avoids gaps on ties?",
+      "Compute per-department ranks with `.groupby(\"dept\")[\"salary\"].rank(method=\"dense\", ascending=False)`.",
+      "Filter using `.le(3).fillna(False)` and sort by `[\"dept\", \"salary\", \"name\"]` with `[True, False, True]`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2269,8 +2284,9 @@ def mom_revenue_delta(monthly: pd.DataFrame) -> pd.DataFrame:
     return df[cols]
 `,
     hints: [
-      "Sort by `[\"account_id\", \"month\"]` BEFORE calling `.groupby(\"account_id\")[\"revenue\"].shift(1)`.",
-      "Subtracting `prev_revenue` from `revenue` naturally preserves `NaN` on each account's first row.",
+      "Input rows may arrive out of chronological order—what happens to `.shift(1)` if you forget to sort first?",
+      "Sort by `[\"account_id\", \"month\"]` and reset the index before calling `.groupby(\"account_id\")[\"revenue\"].shift(1)`.",
+      "Compute `delta = (revenue - prev_revenue).round(2)` so the first month of each account naturally stays null.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2407,8 +2423,9 @@ def account_running_share(ledger: pd.DataFrame) -> pd.DataFrame:
     return df[cols]
 `,
     hints: [
-      "Sort by `[\"account_id\", \"tx_seq\"]` first so `.cumsum()` follows transaction sequence.",
-      "Use `.groupby(\"account_id\")[\"_amt\"].transform(\"sum\")` to broadcast the partition total without collapsing rows.",
+      "Null amounts should act as `0.0` in the running balance and share, yet the original `amount` column in the output must preserve nulls.",
+      "Sort by `[\"account_id\", \"tx_seq\"]`, compute a temporary filled column, and get the running sum via `.groupby(\"account_id\")[\"_amt\"].cumsum()`.",
+      "Broadcast the partition total via `.transform(\"sum\")` and guard division by zero with `np.where(acct_total != 0.0, ..., 0.0)`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2538,8 +2555,9 @@ def find_customers_without_orders(customers: pd.DataFrame, orders: pd.DataFrame)
     return res.sort_values("customer_id", na_position="last").reset_index(drop=True)
 `,
     hints: [
-      "Deduplicate and `.dropna()` `orders[[\"customer_id\"]]` first to avoid fan-out and `NaN == NaN` matches.",
-      "Use `merge(..., how=\"left\", indicator=True)` and keep rows where `_merge == \"left_only\"`.",
+      "Unlike SQL where `NULL = NULL` never joins, `pd.merge()` matches `NaN` with `NaN` by default—why is that dangerous here?",
+      "Extract deduplicated, non-null keys from `orders` via `orders[[\"customer_id\"]].dropna().drop_duplicates()` before merging.",
+      "Perform a left merge with `indicator=True`, filter `_merge == \"left_only\"`, and sort by `customer_id` (`na_position=\"last\"`).",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2705,8 +2723,9 @@ def customer_health_summary(customers: pd.DataFrame, orders: pd.DataFrame, ticke
     return res[cols].sort_values("customer_id").reset_index(drop=True)
 `,
     hints: [
-      "Aggregate `orders` by `customer_id` and `tickets` by `customer_id` into separate `1:1` frames first.",
-      "Use `validate=\"one_to_one\"` on both left merges and `.fillna(0)` for customers with no orders or tickets.",
+      "Why does joining `customers -> orders -> tickets` directly inflate `total_spent` and `ticket_count`?",
+      "Aggregate `orders` by `customer_id` and `tickets` by `customer_id` separately (dropping null keys) into `1:1` frames first.",
+      "Left-merge both aggregated frames with `validate=\"one_to_one\"`, fill missing counts/amounts with `0`, cast counts to `int64`, and round `total_spent`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -2897,8 +2916,9 @@ def convert_trades_to_usd(trades: pd.DataFrame, fx_rates: pd.DataFrame) -> pd.Da
     return merged[cols].sort_values("trade_id").reset_index(drop=True)
 `,
     hints: [
-      "Cast both timestamp columns via `.astype(\"datetime64[ns]\")` so Pandas 3.0 doesn't raise `MergeError` on `[s]` vs `[us]`/`[ns]` mismatch.",
-      "Sort `trades` by `trade_ts` and `fx_rates` by `rate_ts` globally (not by `currency` first!) before `pd.merge_asof`.",
+      "Handle empty `trades` or empty `fx_rates` explicitly before calling `pd.merge_asof()`.",
+      "Normalize both timestamp columns to identical `datetime64[ns]` dtype (Pandas 3.0 may infer `[s]` vs `[us]`/`[ns]`) and both `currency` columns to `string`.",
+      "Sort `trades` globally by `trade_ts` and `fx_rates` globally by `rate_ts` (not by `currency` first!), then call `pd.merge_asof(..., by=\"currency\", direction=\"backward\")`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -3054,8 +3074,9 @@ def pivot_quarterly_revenue(sales: pd.DataFrame) -> pd.DataFrame:
     return pivoted[cols].sort_values("region").reset_index(drop=True)
 `,
     hints: [
-      "Use `pd.pivot_table(..., aggfunc=\"sum\", fill_value=0.0)` to handle duplicate `(region, quarter)` entries.",
-      "Chain `.reindex(columns=[\"Q1\", \"Q2\", \"Q3\", \"Q4\"], fill_value=0.0)` so missing quarters always appear.",
+      "Why can `df.pivot(...)` fail here if two rows share the same `(region, quarter)`, and what happens if `" + '"Q3"' + "` is absent from input?",
+      "Use `pd.pivot_table(..., index=\"region\", columns=\"quarter\", values=\"revenue\", aggfunc=\"sum\", fill_value=0.0)`.",
+      "Chain `.reindex(columns=[\"Q1\", \"Q2\", \"Q3\", \"Q4\"], fill_value=0.0).round(2).reset_index()`, clear `columns.name = None`, and sort by `region`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -3180,8 +3201,9 @@ def unpivot_quarterly_metrics(wide_df: pd.DataFrame) -> pd.DataFrame:
     return melted[cols].sort_values(["store_id", "quarter"]).reset_index(drop=True)
 `,
     hints: [
-      "Use `wide_df.melt(id_vars=[\"store_id\"], value_vars=[\"Q1\", \"Q2\", \"Q3\", \"Q4\"], var_name=\"quarter\", value_name=\"revenue\")`.",
-      "Call `.dropna(subset=[\"revenue\"])` after melting so missing cells are excluded.",
+      "Think about empty inputs and rows where all four quarterly columns are `NaN`.",
+      "Unpivot with `wide_df.melt(id_vars=[\"store_id\"], value_vars=[\"Q1\", \"Q2\", \"Q3\", \"Q4\"], var_name=\"quarter\", value_name=\"revenue\")`.",
+      "Drop null `revenue` rows via `.dropna(subset=[\"revenue\"])`, round to 2 decimals, and sort by `[\"store_id\", \"quarter\"]`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -3314,8 +3336,9 @@ def count_article_tags(articles: pd.DataFrame) -> pd.DataFrame:
     return res[cols].sort_values(["article_count", "tag"], ascending=[False, True]).reset_index(drop=True)
 `,
     hints: [
-      "Split `tags` with `.astype(\"string\").str.split(\",\")`, then call `.explode(\"tag\")`.",
-      "Strip whitespace after exploding, filter out `\"\"`, and use `.groupby(\"tag\")[\"article_id\"].nunique()`.",
+      "An article can list the same tag twice (e.g., `\"sql, pandas, sql\"`)—what is the difference between `.value_counts()` and `.nunique()`?",
+      "Drop null `tags`, split with `.astype(\"string\").str.split(\",\")`, and normalize to 1NF using `.explode(\"tag\")`.",
+      "Strip whitespace, drop empty tags, group by `tag` with `article_id` `.nunique()`, and sort by `[\"article_count\", \"tag\"]` (`[False, True]`).",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -3452,8 +3475,9 @@ def sensor_rolling_avg(readings: pd.DataFrame) -> pd.DataFrame:
     return df[cols]
 `,
     hints: [
-      "Sort by `[\"sensor_id\", \"_dt\"]` and `.reset_index(drop=True)` before computing `.groupby(\"sensor_id\")[\"value\"].rolling(3, min_periods=1).mean()`.",
-      "Use `.reset_index(level=0, drop=True)` to align the MultiIndex returned by `groupby().rolling()` back to `df`.",
+      "What happens to `.rolling(3)` if input dates for a sensor are unsorted or if `min_periods` defaults to `3`?",
+      "Parse dates, sort by `[\"sensor_id\", \"_dt\"]`, and `.reset_index(drop=True)` before calling `.groupby(\"sensor_id\")[\"value\"].rolling(window=3, min_periods=1).mean()`.",
+      "Drop the outer group level with `.reset_index(level=0, drop=True)`, round to 2 decimals, and format `reading_date` back to `\"%Y-%m-%d\"`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -3589,8 +3613,9 @@ def daily_revenue_complete(orders: pd.DataFrame) -> pd.DataFrame:
     return res[cols]
 `,
     hints: [
-      "Aggregate by `order_date` first, then build a continuous `pd.date_range(min, max, freq=\"D\")` and `.reindex(full_idx, fill_value=0.0)`.",
-      "Format the date back to string via `.dt.strftime(\"%Y-%m-%d\")`.",
+      "If `orders` only has transactions on Oct 1 and Oct 3, how do you materialize Oct 2 with `0.0` revenue?",
+      "Convert `order_date` to datetime and sum `amount` per day via `.groupby(\"order_date\")[\"amount\"].sum()`.",
+      "Build `pd.date_range(daily.index.min(), daily.index.max(), freq=\"D\")`, `.reindex(full_idx, fill_value=0.0).round(2)`, and format dates as `\"%Y-%m-%d\"`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -3715,8 +3740,9 @@ def assign_session_ids(events: pd.DataFrame) -> pd.DataFrame:
     return df[cols]
 `,
     hints: [
-      "Sort by `[\"user_id\", \"_ts\", \"event_id\"]` first so timestamp ties are deterministic.",
-      "Compute `gap = df.groupby(\"user_id\")[\"_ts\"].diff()`, mark `new_sess = gap.isna() | (gap > pd.Timedelta(minutes=30))`, and take `.cumsum()` per `user_id`.",
+      "Notice tie-breaking: if two events for the same user share the exact same `event_ts`, why must `event_id` be in the sort key?",
+      "Parse `event_ts`, sort by `[\"user_id\", \"_ts\", \"event_id\"]`, and compute per-user inter-event gaps with `.groupby(\"user_id\")[\"_ts\"].diff()`.",
+      "Flag new sessions where `gap.isna() | (gap > pd.Timedelta(minutes=30))`, then take `.groupby(df[\"user_id\"]).cumsum().astype(\"int64\")`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -3857,8 +3883,9 @@ def compute_unit_economics(campaigns: pd.DataFrame) -> pd.DataFrame:
     return df[cols].sort_values("campaign_id").reset_index(drop=True)
 `,
     hints: [
-      "`a.combine_first(b).fillna(0.0)` is the Pandas idiomatic equivalent of `COALESCE(a, b, 0.0)`.",
-      "Protect the ratio with `np.where(eff > 0.0, (rev / eff).round(2), 0.0)`.",
+      "How do you express `COALESCE(override_spend, base_spend, 0.0)` across columns without `apply(axis=1)`?",
+      "Chain `df[\"override_spend\"].combine_first(df[\"base_spend\"]).fillna(0.0).round(2)` to compute `effective_spend`.",
+      "Guard against `effective_spend == 0` (SQL `NULLIF(..., 0)`) using `np.where(eff > 0.0, (rev / eff).round(2), 0.0)`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -3979,8 +4006,9 @@ def compact_event_frame(df: pd.DataFrame) -> pd.DataFrame:
     return out.sort_values("event_id").reset_index(drop=True)
 `,
     hints: [
-      "Use `pd.to_numeric(col, downcast=\"integer\")` and `downcast=\"float\"`.",
-      "Convert low-cardinality string columns via `.astype(\"category\")`.",
+      "What happens if you call `downcast=\"integer\"` on an empty column or a column containing nulls?",
+      "Copy only the target columns `[\"event_id\", \"event_type\", \"status_code\", \"amount\"]` first so CoW isolation holds cleanly.",
+      "Apply `pd.to_numeric(..., downcast=\"integer\")` / `downcast=\"float\"` and `.astype(\"category\")`, then sort by `event_id` and reset index.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -4123,8 +4151,9 @@ def apply_vectorized_discounts(txns: pd.DataFrame) -> pd.DataFrame:
     return df[cols].sort_values("tx_id").reset_index(drop=True)
 `,
     hints: [
-      "Replace the per-customer stateful counter with `df.sort_values([\"customer_id\", \"_dt\", \"tx_id\"]).groupby(\"customer_id\").cumcount() + 1`.",
-      "Combine `np.select` (for tiers), `np.where` (for volume and loyalty bonuses), and `np.minimum(..., 0.25)`.",
+      "How can you compute a per-customer chronological transaction counter (`1, 2, 3, ...`) without `.iterrows()` or Python state?",
+      "Sort by `[\"customer_id\", \"_dt\", \"tx_id\"]` and replace the loop counter with `(df.groupby(\"customer_id\").cumcount() + 1) >= 3`.",
+      "Combine `np.select` (for normalized `tier` rates), `np.where` (for volume & loyalty bonuses), `np.minimum(..., 0.25)`, and sort output by `tx_id`.",
     ],
     timeLimitMs: 3000,
     memoryLimitMb: 256,
@@ -4232,6 +4261,17 @@ function validateBuild() {
   if (PROBLEMS.length !== 24) {
     throw new Error(`Expected 24 problems, got ${PROBLEMS.length}`);
   }
+  const orders = TOPICS.map((t) => t.order);
+  for (let i = 0; i < orders.length; i++) {
+    if (orders[i] !== i + 1) {
+      throw new Error(`Topic ${TOPICS[i].id} expected order ${i + 1}, got ${orders[i]}`);
+    }
+  }
+  const joinsOrder = TOPICS.find((t) => t.id === "pandas-joins-antijoins")?.order;
+  const winOrder = TOPICS.find((t) => t.id === "pandas-window-transform")?.order;
+  if (joinsOrder !== 4 || winOrder !== 5) {
+    throw new Error(`Expected joins=4 and window=5, got joins=${joinsOrder}, window=${winOrder}`);
+  }
   const topicIds = new Set(TOPICS.map((t) => t.id));
   for (const t of TOPICS) {
     if (t.guideMarkdown.length < 2000) {
@@ -4244,16 +4284,19 @@ function validateBuild() {
       if (idx <= lastIdx) throw new Error(`Topic ${t.id} heading out of order: ${h}`);
       lastIdx = idx;
     }
-    if (!/[┌│─┼└]/.test(t.guideMarkdown) && !/\`\`\`(text|ascii)/.test(t.guideMarkdown)) {
+    if (!/[┌│─┼└]/.test(t.guideMarkdown) && !/```(text|ascii)/.test(t.guideMarkdown)) {
       throw new Error(`Topic ${t.id} missing ASCII/Unicode diagram`);
     }
-    if (!/\`\`\`python/.test(t.guideMarkdown)) {
+    if (!/```python/.test(t.guideMarkdown)) {
       throw new Error(`Topic ${t.id} missing python code block`);
     }
   }
   for (const p of PROBLEMS) {
     if (!topicIds.has(p.topicId)) {
       throw new Error(`Problem ${p.id} references unknown topicId: ${p.topicId}`);
+    }
+    if (!Array.isArray(p.hints) || p.hints.length < 3) {
+      throw new Error(`Problem ${p.id} needs >=3 progressive Socratic hints`);
     }
     if (p.visibleTestCases.length < 2 || p.hiddenTestCases.length < 2) {
       throw new Error(`Problem ${p.id} needs >=2 visible and >=2 hidden test cases`);
