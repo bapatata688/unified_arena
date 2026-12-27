@@ -1,0 +1,27 @@
+name: Keep Render Backend Warm (4:00 AM - 9:59 PM SV)
+
+on:
+  schedule:
+    # Runs every 14 minutes during 4:00 AM - 9:59 PM America/El_Salvador (UTC-6)
+    # 10:00-23:59 UTC + 00:00-03:59 UTC = 18h/day (~558h/mo, safely under Render Free 750h/mo)
+    - cron: '*/14 10-23,0-3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-alive-render
+  cancel-in-progress: true
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping Unified Arena Render /api/health
+        run: |
+          response=$(curl -fsS --max-time 70 --retry 1 --retry-delay 5 \
+            https://unified-arena-api.onrender.com/api/health)
+          echo "Health response: $response"
+          echo "$response" | grep -q '"status":"ok"'
