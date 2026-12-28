@@ -137,6 +137,67 @@ export default function Navbar({
   const solvedCount = telemetrySummary?.solvedCount ?? 0;
   const totalCatalog = telemetrySummary?.totalCatalogProblems ?? problems.length;
 
+  // Per-arena completion stats (for all 7 arena pills + active arena progress strip)
+  const arenaProgressMap = useMemo(() => {
+    const out = {};
+    const byArena = telemetrySummary?.byArena || {};
+    for (const arena of ARENAS) {
+      const stat = byArena[arena.id];
+      if (stat) {
+        const isQ = arena.kind === 'quiz';
+        const done = isQ ? (stat.correctCount ?? 0) : (stat.solvedCount ?? 0);
+        const total = isQ ? (stat.totalQuestions ?? 0) : (stat.totalProblems ?? 0);
+        const pct =
+          stat.completionPct != null
+            ? Math.round(Number(stat.completionPct))
+            : total > 0
+              ? Math.round((done / total) * 100)
+              : 0;
+        out[arena.id] = { done, total, pct };
+      } else {
+        out[arena.id] = { done: 0, total: 0, pct: 0 };
+      }
+    }
+    return out;
+  }, [telemetrySummary]);
+
+  // Per-module completion stats for the active arena's <select> dropdown
+  const topicProgressMap = useMemo(() => {
+    const map = {};
+    const rawList = isQuizArena ? quizzes || [] : problems || [];
+    for (const t of topics) {
+      map[t.id] = { done: 0, total: 0, pct: 0 };
+    }
+    for (const item of rawList) {
+      if (!item?.topicId) continue;
+      if (!map[item.topicId]) map[item.topicId] = { done: 0, total: 0, pct: 0 };
+      map[item.topicId].total += 1;
+      const done = isQuizArena
+        ? Boolean(
+            quizAttempts[item.id] ? quizAttempts[item.id].isCorrect : item.lastCorrect
+          )
+        : solvedSet.has(item.id);
+      if (done) map[item.topicId].done += 1;
+    }
+    for (const stats of Object.values(map)) {
+      stats.pct = stats.total > 0 ? Math.round((stats.done / stats.total) * 100) : 0;
+    }
+    return map;
+  }, [topics, problems, quizzes, isQuizArena, quizAttempts, solvedSet]);
+
+  const activeArenaProg = arenaProgressMap[activeArena] || { done: 0, total: 0, pct: 0 };
+  const activeTopicProg = currentTopic
+    ? topicProgressMap[currentTopic.id] || { done: 0, total: 0, pct: 0 }
+    : { done: 0, total: 0, pct: 0 };
+
+  const formatTopicOptionLabel = (t) => {
+    const prefix = t.order != null ? `${String(t.order).padStart(2, '0')}. ` : '';
+    const st = topicProgressMap[t.id];
+    if (!st || st.total === 0) return `${prefix}${t.title}`;
+    const check = st.pct === 100 ? ' ✓' : '';
+    return `${prefix}${t.title} — ${st.pct}% (${st.done}/${st.total})${check}`;
+  };
+
   const pickerTitle = isQuizArena
     ? currentQuiz
       ? currentQuiz.question?.slice(0, 42) || currentQuiz.id
@@ -232,11 +293,12 @@ export default function Navbar({
 
             {showPicker && (
               <div className="absolute left-1/2 -translate-x-1/2 top-10 w-[min(94vw,680px)] rounded-xl border border-slate-600/80 ring-1 ring-white/10 bg-slate-900 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)] overflow-hidden z-50">
-                {/* 6-Arena Switcher inside Picker */}
+                {/* 7-Arena Switcher inside Picker (with live completion %) */}
                 <div className="p-2.5 border-b border-slate-800 bg-slate-950/60 flex items-center gap-1 overflow-x-auto">
                   {ARENAS.map((arena) => {
                     const Icon = ARENA_ICONS[arena.id] || Database;
                     const isActive = activeArena === arena.id;
+                    const aProg = arenaProgressMap[arena.id] || { pct: 0 };
                     return (
                       <button
                         key={arena.id}
@@ -253,19 +315,30 @@ export default function Navbar({
                       >
                         <Icon className="w-3.5 h-3.5 shrink-0" />
                         <span>{arena.shortLabel || arena.label}</span>
+                        <span
+                          className={`font-mono text-[11px] tabular-nums ${
+                            aProg.pct === 100
+                              ? 'text-emerald-300'
+                              : aProg.pct > 0
+                                ? 'text-sky-300'
+                                : 'text-slate-500'
+                          }`}
+                        >
+                          {aProg.pct}%
+                        </span>
                       </button>
                     );
                   })}
                   {activeArena === 'sql' && (
-                    <span className="ml-auto text-[10px] font-mono text-slate-400 px-1.5 shrink-0">
+                    <span className="ml-auto text-xs font-mono text-slate-400 px-1.5 shrink-0">
                       {dialectLabel}
                     </span>
                   )}
                 </div>
 
-                {/* Filters Row: Track + Topic + Search */}
+                {/* Filters Row: Track + Topic (with % per module) + Search */}
                 <div className="p-2.5 border-b border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-2">
-                  <div className="relative sm:col-span-4">
+                  <div className="relative sm:col-span-3">
                     <Award className="w-3.5 h-3.5 text-amber-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <select
                       id="navbar-track-select"
@@ -284,7 +357,7 @@ export default function Navbar({
                     <ChevronDown className="w-3 h-3 text-slate-500 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
 
-                  <div className="relative sm:col-span-4">
+                  <div className="relative sm:col-span-5">
                     <select
                       id="navbar-topic-select"
                       name="activeTopic"
@@ -299,8 +372,7 @@ export default function Navbar({
                     >
                       {topics.map((t) => (
                         <option key={t.id} value={t.id}>
-                          {t.order != null ? `${String(t.order).padStart(2, '0')}. ` : ''}
-                          {t.title}
+                          {formatTopicOptionLabel(t)}
                         </option>
                       ))}
                     </select>
@@ -320,6 +392,38 @@ export default function Navbar({
                       className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
                     />
                   </div>
+                </div>
+
+                {/* Live Arena & Active Module Completion Bar */}
+                <div className="px-3.5 py-2 border-b border-slate-800/80 bg-slate-950/40 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                  <div className="flex items-center gap-2">
+                    <span className="text-slate-400">
+                      Arena {activeMeta.shortLabel || activeMeta.label}:
+                    </span>
+                    <span className="font-bold text-indigo-300 tabular-nums">
+                      {activeArenaProg.pct}% ({activeArenaProg.done}/{activeArenaProg.total})
+                    </span>
+                  </div>
+                  {currentTopic && (
+                    <div className="flex items-center gap-2 min-w-[180px]">
+                      <span className="text-slate-400">Módulo:</span>
+                      <div className="w-20 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all ${
+                            activeTopicProg.pct === 100 ? 'bg-emerald-400' : 'bg-indigo-400'
+                          }`}
+                          style={{ width: `${activeTopicProg.pct}%` }}
+                        />
+                      </div>
+                      <span
+                        className={`font-bold tabular-nums ${
+                          activeTopicProg.pct === 100 ? 'text-emerald-300' : 'text-slate-200'
+                        }`}
+                      >
+                        {activeTopicProg.pct}% ({activeTopicProg.done}/{activeTopicProg.total})
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Scrollable Problems / Quiz List */}
@@ -596,6 +700,7 @@ export default function Navbar({
             {ARENAS.map((arena) => {
               const Icon = ARENA_ICONS[arena.id] || Database;
               const isActive = activeArena === arena.id;
+              const aProg = arenaProgressMap[arena.id] || { pct: 0 };
               return (
                 <button
                   key={arena.id}
@@ -604,7 +709,7 @@ export default function Navbar({
                     onSelectArena(arena.id);
                     setPickerSearch('');
                   }}
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border whitespace-nowrap transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold border whitespace-nowrap transition cursor-pointer ${
                     isActive
                       ? arena.activeTabClass
                       : 'border-transparent text-slate-400'
@@ -612,6 +717,7 @@ export default function Navbar({
                 >
                   <Icon className="w-3 h-3 shrink-0" />
                   <span>{arena.shortLabel || arena.label}</span>
+                  <span className="font-mono text-[11px] opacity-80">{aProg.pct}%</span>
                 </button>
               );
             })}
@@ -631,8 +737,7 @@ export default function Navbar({
             >
               {topics.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.order != null ? `${String(t.order).padStart(2, '0')}. ` : ''}
-                  {t.title}
+                  {formatTopicOptionLabel(t)}
                 </option>
               ))}
             </select>
