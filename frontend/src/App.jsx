@@ -274,6 +274,7 @@ export default function App() {
   const [visitorNotice, setVisitorNotice] = useState(null);
 
   const [leftTab, setLeftTab] = useState('problem'); // 'problem' | 'guide' | 'notebooks'
+  const [guideScrollTarget, setGuideScrollTarget] = useState(null); // { section: 'theory'|'video', nonce: number }
   const [mobilePane, setMobilePane] = useState('primary'); // 'primary' | 'secondary' (< lg)
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
@@ -1149,7 +1150,9 @@ export default function App() {
         ...(prev || { arena: activeArena, topicId: currentTopic.id }),
         readingCompleted: Boolean(res.progress?.readingCompleted ?? nextVal),
       }));
-      refreshTelemetry();
+      invalidateApiCache('/api/modules');
+      invalidateApiCache('/api/roadmap');
+      refreshTelemetry(true);
     } catch (err) {
       console.error('Failed to save reading progress:', err);
     } finally {
@@ -1176,7 +1179,9 @@ export default function App() {
         ...(prev || { arena: activeArena, topicId: currentTopic.id }),
         videoCompleted: Boolean(res.progress?.videoCompleted ?? nextVal),
       }));
-      refreshTelemetry();
+      invalidateApiCache('/api/modules');
+      invalidateApiCache('/api/roadmap');
+      refreshTelemetry(true);
     } catch (err) {
       console.error('Failed to save video progress:', err);
     } finally {
@@ -1460,6 +1465,7 @@ export default function App() {
                   onClick={() => {
                     if (!isQuizArena) setLeftTab('guide');
                     setMobilePane('primary');
+                    setGuideScrollTarget({ section: 'theory', nonce: Date.now() });
                   }}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono border transition cursor-pointer ${
                     moduleStepSummary.readingDone
@@ -1482,20 +1488,28 @@ export default function App() {
                   onClick={() => {
                     if (!isQuizArena) setLeftTab('guide');
                     setMobilePane('primary');
+                    setGuideScrollTarget({ section: 'video', nonce: Date.now() });
                   }}
+                  title="Ir al reproductor de video y Mini-Quiz del módulo"
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono border transition cursor-pointer ${
                     moduleStepSummary.videoDone
                       ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                      : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-rose-500/50'
+                      : moduleStepSummary.videoWatched
+                        ? 'bg-sky-500/15 border-sky-400/50 text-sky-200 hover:border-sky-400'
+                        : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-rose-500/50'
                   }`}
                 >
                   {moduleStepSummary.videoDone ? (
                     <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                  ) : moduleStepSummary.videoWatched ? (
+                    <CheckCircle2 className="w-3 h-3 text-sky-400" />
                   ) : (
                     <Circle className="w-3 h-3 text-slate-500" />
                   )}
                   <span>
-                    2. Video &amp; Mini-Quiz
+                    {moduleStepSummary.videoWatched
+                      ? '2. Video ✓ · Mini-Quiz'
+                      : '2. Video & Mini-Quiz'}
                     {moduleStepSummary.videoQuizTotal > 0
                       ? ` (${moduleStepSummary.videoQuizDoneCount}/${moduleStepSummary.videoQuizTotal})`
                       : ''}
@@ -1630,6 +1644,7 @@ export default function App() {
                     writeProtected={writeProtected}
                     ownerUnlocked={ownerUnlocked}
                     onVisitorBlocked={handleVisitorBlocked}
+                    scrollTarget={guideScrollTarget}
                   />
                 </div>
               </section>
@@ -1785,6 +1800,7 @@ export default function App() {
                       writeProtected={writeProtected}
                       ownerUnlocked={ownerUnlocked}
                       onVisitorBlocked={handleVisitorBlocked}
+                      scrollTarget={guideScrollTarget}
                     />
                   )}
                   {leftTab === 'notebooks' && activeArena === 'dsa' && (

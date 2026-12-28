@@ -225,6 +225,11 @@ export async function saveModuleProgress({
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
+  if (res.ok && res.status !== 401) {
+    invalidateApiCache('/api/modules');
+    invalidateApiCache('/api/telemetry');
+    invalidateApiCache('/api/roadmap');
+  }
   return {
     ok: res.ok,
     status: res.status,
@@ -251,6 +256,11 @@ export async function submitQuizAnswer({
     body: JSON.stringify(payload),
   });
   const data = await res.json().catch(() => ({}));
+  if (res.ok && res.status !== 401) {
+    invalidateApiCache('/api/modules');
+    invalidateApiCache('/api/telemetry');
+    invalidateApiCache('/api/roadmap');
+  }
   return {
     ok: res.ok,
     status: res.status,

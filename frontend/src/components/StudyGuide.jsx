@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { BookOpen, CheckCircle2, Circle, Cpu } from 'lucide-react';
@@ -18,7 +19,28 @@ export default function StudyGuide({
   writeProtected = false,
   ownerUnlocked = false,
   onVisitorBlocked,
+  scrollTarget = null,
 }) {
+  const scrollContainerRef = useRef(null);
+  const videoSectionRef = useRef(null);
+
+  useEffect(() => {
+    if (!scrollTarget) return undefined;
+    const rafId = requestAnimationFrame(() => {
+      const container = scrollContainerRef.current;
+      if (!container) return;
+      if (scrollTarget.section === 'theory') {
+        container.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (scrollTarget.section === 'video' && videoSectionRef.current) {
+        const containerRect = container.getBoundingClientRect();
+        const targetRect = videoSectionRef.current.getBoundingClientRect();
+        const nextTop = container.scrollTop + (targetRect.top - containerRect.top) - 12;
+        container.scrollTo({ top: Math.max(0, nextTop), behavior: 'smooth' });
+      }
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [scrollTarget]);
+
   if (!topic) {
     return (
       <div className="p-8 text-center text-slate-400 text-sm">
@@ -38,7 +60,7 @@ export default function StudyGuide({
   const videos = Array.isArray(topic.youtubeVideos) ? topic.youtubeVideos : [];
 
   return (
-    <div className="h-full overflow-y-auto px-5 sm:px-7 py-6 text-slate-200 leading-relaxed">
+    <div ref={scrollContainerRef} className="h-full overflow-y-auto px-5 sm:px-7 py-6 text-slate-200 leading-relaxed">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Module Header Card + Step 1 Toggle */}
         <div className="surface-card rounded-xl p-5 sm:p-6 space-y-3.5">
@@ -243,20 +265,22 @@ export default function StudyGuide({
         )}
 
         {/* Step 2: Embedded Video & Video Mini-Quiz */}
-        <ModuleVideoPanel
-          arena={arena || topic.arena}
-          topic={topic}
-          videos={videos}
-          moduleFlow={moduleFlow}
-          loadingFlow={loadingFlow}
-          savingVideo={savingVideo}
-          onToggleVideoCompleted={onToggleVideoCompleted}
-          onVideoQuizSubmitted={onVideoQuizSubmitted}
-          videoQuizAttempts={videoQuizAttempts}
-          writeProtected={writeProtected}
-          ownerUnlocked={ownerUnlocked}
-          onVisitorBlocked={onVisitorBlocked}
-        />
+        <div ref={videoSectionRef}>
+          <ModuleVideoPanel
+            arena={arena || topic.arena}
+            topic={topic}
+            videos={videos}
+            moduleFlow={moduleFlow}
+            loadingFlow={loadingFlow}
+            savingVideo={savingVideo}
+            onToggleVideoCompleted={onToggleVideoCompleted}
+            onVideoQuizSubmitted={onVideoQuizSubmitted}
+            videoQuizAttempts={videoQuizAttempts}
+            writeProtected={writeProtected}
+            ownerUnlocked={ownerUnlocked}
+            onVisitorBlocked={onVisitorBlocked}
+          />
+        </div>
       </div>
     </div>
   );
