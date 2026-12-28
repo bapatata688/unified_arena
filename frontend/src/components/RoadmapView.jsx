@@ -38,7 +38,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ARENAS, ARENA_MAP, getDifficultyBadgeClass } from '../constants/arenas.js';
-import { apiFetch, formatTextTimes12h, formatTime12h } from '../lib/api.js';
+import { apiFetch, cachedApiJson, formatTextTimes12h, formatTime12h } from '../lib/api.js';
 import ProgressDashboard from './ProgressDashboard.jsx';
 
 const ARENA_ICONS = {
@@ -414,32 +414,30 @@ export default function RoadmapView({
   const [openRoutineMeta, setOpenRoutineMeta] = useState(false);
   const [openGaps, setOpenGaps] = useState({});
 
-  const loadAllData = useCallback(async () => {
+  const loadAllData = useCallback(async ({ force = false } = {}) => {
     setLoading(true);
     setLoadError(null);
     setSlowColdStart(false);
     const slowTimer = setTimeout(() => setSlowColdStart(true), 2500);
     try {
-      const [roadmapRes, routineRes, sessionsRes] = await Promise.all([
-        apiFetch('/api/roadmap'),
-        apiFetch('/api/routine'),
-        apiFetch('/api/sessions'),
+      const [rmRes, rtRes, ssRes] = await Promise.allSettled([
+        cachedApiJson('/api/roadmap', { ttlMs: 30_000, force }),
+        cachedApiJson('/api/routine', { ttlMs: 300_000, force }),
+        cachedApiJson('/api/sessions', { ttlMs: 30_000, force }),
       ]);
 
-      if (!roadmapRes.ok && !routineRes.ok) {
-        throw new Error(`HTTP ${roadmapRes.status}`);
+      if (rmRes.status === 'rejected' && rtRes.status === 'rejected') {
+        throw rmRes.reason || rtRes.reason || new Error('Failed to load roadmap data');
       }
 
-      if (roadmapRes.ok) {
-        const rm = await roadmapRes.json();
-        setRoadmap(rm);
+      if (rmRes.status === 'fulfilled' && rmRes.value) {
+        setRoadmap(rmRes.value);
       }
-      if (routineRes.ok) {
-        const rt = await routineRes.json();
-        setRoutine(rt);
+      if (rtRes.status === 'fulfilled' && rtRes.value) {
+        setRoutine(rtRes.value);
       }
-      if (sessionsRes.ok) {
-        const ss = await sessionsRes.json();
+      if (ssRes.status === 'fulfilled' && ssRes.value) {
+        const ss = ssRes.value;
         const list = Array.isArray(ss) ? ss : ss?.sessions || [];
         setSessions(list);
       }
@@ -698,12 +696,13 @@ export default function RoadmapView({
     let cancelled = false;
     (async () => {
       try {
-        const [topicsRes, itemsRes] = await Promise.all([
-          apiFetch(`/api/topics?arena=${encodeURIComponent(arenaId)}`),
-          apiFetch(`/api/${isQuiz ? 'quizzes' : 'problems'}?arena=${encodeURIComponent(arenaId)}`),
+        const [topicsList, rawItems] = await Promise.all([
+          cachedApiJson(`/api/topics?arena=${encodeURIComponent(arenaId)}`, { ttlMs: 300_000 }),
+          cachedApiJson(
+            `/api/${isQuiz ? 'quizzes' : 'problems'}?arena=${encodeURIComponent(arenaId)}`,
+            { ttlMs: 300_000 }
+          ),
         ]);
-        const topicsList = topicsRes.ok ? await topicsRes.json() : [];
-        const rawItems = itemsRes.ok ? await itemsRes.json() : [];
         const itemsList = Array.isArray(rawItems) ? rawItems : rawItems?.quizzes || [];
 
         const synthesized = topicsList.map((t, idx) => {
@@ -1153,10 +1152,11 @@ export default function RoadmapView({
         type: 'success',
         text: `${wasEditing ? 'Sesión actualizada' : 'Sesión guardada'}: ${formatDayLabelFromIso(sessionDate)} ${sessionDate} (${cleanExercises} ej · ${cleanMinutes} min · E:${cleanEnergy}/5).`,
       });
-      const listRes = await apiFetch('/api/sessions');
-      if (listRes.ok) {
-        const ss = await listRes.json();
+      try {
+        const ss = await cachedApiJson('/api/sessions', { ttlMs: 30_000, force: true });
         setSessions(Array.isArray(ss) ? ss : ss?.sessions || []);
+      } catch {
+        // Ignore background refresh error after save
       }
     } catch (err) {
       setConfirmingSave(false);
@@ -1212,20 +1212,20 @@ export default function RoadmapView({
             ) : (
               <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
             )}
-            <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 font-bold shrink-0">
+            <span className="text-xs font-mono uppercase px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 font-bold shrink-0">
               {m.type === 'capstone' ? 'Capstone' : 'Milestone'}
             </span>
-            <span className="text-xs font-semibold text-slate-100 truncate">
+            <span className="text-[13px] font-semibold text-slate-100 truncate">
               {m.title || m.name}
             </span>
             {m.threshold != null && (
-              <span className="text-[10px] font-mono text-slate-400 tabular-nums shrink-0">
+              <span className="text-xs font-mono text-slate-300 tabular-nums shrink-0">
                 Meta: {activePhaseProgress.completedCount}/{m.threshold} (de {phaseTarget})
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() =>
@@ -1234,7 +1234,7 @@ export default function RoadmapView({
                   [mId]: !prev[mId],
                 }))
               }
-              className="text-[10px] font-mono px-1.5 py-0.5 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer"
+              className="text-xs font-mono px-2 py-1 rounded text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
             >
               {showEvidence ? 'Ocultar' : 'Evidencia'}
             </button>
@@ -1252,7 +1252,7 @@ export default function RoadmapView({
                 handleSaveMilestone(mId, next, noteVal);
               }}
               disabled={savingMilestoneId === mId}
-              className="bg-slate-900 border border-slate-700 text-slate-200 text-[11px] rounded px-2 py-0.5 focus:outline-none focus:border-indigo-500 shrink-0"
+              className="bg-slate-900 border border-slate-700 text-slate-100 text-xs rounded px-2.5 py-1 focus:outline-none focus:border-indigo-500 shrink-0"
             >
               {MILESTONE_STATUS_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -1264,7 +1264,7 @@ export default function RoadmapView({
         </div>
 
         {showEvidence && (
-          <div className="flex gap-1.5 pl-5">
+          <div className="flex gap-2 pl-5">
             <label htmlFor={`inline-ms-note-${mId}`} className="sr-only">
               Evidencia para {m.title || mId}
             </label>
@@ -1277,15 +1277,15 @@ export default function RoadmapView({
                 setMilestoneNotes((prev) => ({ ...prev, [mId]: e.target.value }))
               }
               placeholder="URL de certificado / evidencia / repo..."
-              className="flex-1 bg-slate-900 border border-slate-800 rounded px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="flex-1 bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
             />
             <button
               type="button"
               disabled={savingMilestoneId === mId}
               onClick={() => handleSaveMilestone(mId, status, noteVal)}
-              className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] cursor-pointer shrink-0 flex items-center gap-1"
+              className="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-xs cursor-pointer shrink-0 flex items-center gap-1.5"
             >
-              <Save className="w-3 h-3 text-teal-400" />
+              <Save className="w-3.5 h-3.5 text-teal-400" />
               <span>Guardar</span>
             </button>
           </div>
@@ -1296,9 +1296,9 @@ export default function RoadmapView({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-slate-950 overflow-hidden select-text">
-      {/* Slim h-10 Integrated Sub-navigation Header */}
-      <div className="h-10 px-4 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0 overflow-x-auto">
-        <div className="flex items-center gap-1 shrink-0">
+      {/* Integrated Sub-navigation Header */}
+      <div className="min-h-11 px-4 py-1.5 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0 overflow-x-auto">
+        <div className="flex items-center gap-1.5 shrink-0">
           {[
             { id: 'roadmap', label: 'Skill Tree', Icon: GitBranch, color: 'text-indigo-400' },
             { id: 'dashboard', label: 'Progreso & Gráficas', Icon: BarChart3, color: 'text-cyan-400' },
@@ -1310,10 +1310,10 @@ export default function RoadmapView({
               key={id}
               type="button"
               onClick={() => setSubTab(id)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                 subTab === id
                   ? 'bg-slate-800 text-slate-100'
-                  : 'text-slate-400 hover:text-slate-200'
+                  : 'text-slate-300 hover:text-white'
               }`}
             >
               <Icon className={`w-3.5 h-3.5 ${color}`} />
@@ -1323,7 +1323,7 @@ export default function RoadmapView({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono tabular-nums text-slate-300">
+          <div className="hidden sm:flex items-center gap-2 text-xs font-mono tabular-nums text-slate-200">
             <span className="text-emerald-400 font-semibold">
               {globalTotals.totalSolved}/{globalTotals.totalAll}
             </span>
@@ -1333,7 +1333,7 @@ export default function RoadmapView({
                 style={{ width: `${globalTotals.pct}%` }}
               />
             </div>
-            <span className="text-slate-400">{globalTotals.pct}%</span>
+            <span className="text-slate-300">{globalTotals.pct}%</span>
           </div>
 
           {onOpenTelemetry && (
@@ -1341,9 +1341,9 @@ export default function RoadmapView({
               type="button"
               onClick={onOpenTelemetry}
               title="Abrir modal de Telemetría"
-              className="hidden md:inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] font-mono bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 transition cursor-pointer"
+              className="hidden md:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-xs font-mono bg-slate-950 hover:bg-slate-800 text-slate-200 border border-slate-800 transition cursor-pointer"
             >
-              <Activity className="w-3 h-3 text-emerald-400" />
+              <Activity className="w-3.5 h-3.5 text-emerald-400" />
               <span>Telemetría</span>
             </button>
           )}
@@ -1353,18 +1353,18 @@ export default function RoadmapView({
               type="button"
               onClick={onExportBitacora}
               title="Exportar Bitácora Markdown (.md)"
-              className="hidden md:inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11px] font-mono bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 transition cursor-pointer"
+              className="hidden md:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-xs font-mono bg-slate-950 hover:bg-slate-800 text-slate-200 border border-slate-800 transition cursor-pointer"
             >
-              <Download className="w-3 h-3 text-teal-400" />
+              <Download className="w-3.5 h-3.5 text-teal-400" />
               <span>Bitácora</span>
             </button>
           )}
 
           <button
             type="button"
-            onClick={loadAllData}
+            onClick={() => loadAllData({ force: true })}
             disabled={loading}
-            className="w-7 h-7 rounded-md inline-flex items-center justify-center bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800 transition cursor-pointer"
+            className="w-8 h-8 rounded-md inline-flex items-center justify-center bg-slate-950 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition cursor-pointer"
             title="Recargar datos"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -1396,7 +1396,7 @@ export default function RoadmapView({
           )}
 
           {isVisitor && (subTab === 'milestones' || subTab === 'routine' || subTab === 'roadmap') && (
-            <div className="rounded-lg bg-amber-950/35 border border-amber-700/50 px-3.5 py-2 text-[11px] font-mono text-amber-200 flex items-center gap-2">
+            <div className="rounded-lg bg-amber-950/35 border border-amber-700/50 px-3.5 py-2.5 text-xs font-mono text-amber-200 flex items-center gap-2 leading-relaxed">
               <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               <span>
                 Visitor Mode (solo lectura): puedes explorar tu roadmap y probar el formulario, pero guardar en Neon DB requiere desbloquear la Owner Key en el menú superior.
@@ -1421,7 +1421,7 @@ export default function RoadmapView({
               <button
                 type="button"
                 onClick={() => setMilestoneBanner(null)}
-                className="text-[11px] underline opacity-80 hover:opacity-100 cursor-pointer shrink-0"
+                className="text-xs underline opacity-85 hover:opacity-100 cursor-pointer shrink-0"
               >
                 Cerrar
               </button>
@@ -1464,15 +1464,15 @@ export default function RoadmapView({
                         key={arena.id}
                         type="button"
                         onClick={() => setActiveRoadmapArena(arena.id)}
-                        className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition cursor-pointer shrink-0 ${
+                        className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold border whitespace-nowrap transition cursor-pointer shrink-0 ${
                           isActive
                             ? 'bg-indigo-600/20 border-indigo-500/60 text-indigo-100'
-                            : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                            : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
                         }`}
                       >
-                        <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-300' : 'text-slate-500'}`} />
+                        <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-300' : 'text-slate-400'}`} />
                         <span>{arena.shortLabel || arena.label}</span>
-                        <span className={`font-mono text-[10px] tabular-nums ${prog.completedCount > 0 ? 'text-emerald-400' : 'text-slate-500'}`}>
+                        <span className={`font-mono text-xs tabular-nums ${prog.completedCount > 0 ? 'text-emerald-400' : 'text-slate-400'}`}>
                           {prog.completedCount}/{prog.targetCount}
                         </span>
                       </button>
@@ -1504,21 +1504,21 @@ export default function RoadmapView({
 
               {/* Compact NeetCode-Style Skill-Tree Graph with Floating Corner Legend */}
               <div className="relative rounded-xl border border-slate-800 bg-slate-900/40 overflow-hidden">
-                <div className="hidden sm:flex items-center gap-3 absolute top-2.5 right-3 z-20 px-2.5 py-1 rounded-md bg-slate-950/85 border border-slate-800/90 text-[10px] font-mono text-slate-400 backdrop-blur-sm">
-                  <span className="inline-flex items-center gap-1">
+                <div className="hidden sm:flex items-center gap-3 absolute top-2.5 right-3 z-20 px-3 py-1.5 rounded-md bg-slate-950/85 border border-slate-800/90 text-xs font-mono text-slate-300 backdrop-blur-sm">
+                  <span className="inline-flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-400" />
                     Done
                   </span>
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-indigo-400" />
                     Active
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-slate-600" />
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-slate-500" />
                     Open
                   </span>
                   <span className="text-slate-600">|</span>
-                  <span className="text-slate-300 tabular-nums">
+                  <span className="text-slate-200 tabular-nums">
                     {activePhaseProgress.completedCount}/{activePhaseProgress.targetCount} ({activePhaseProgress.pct}%)
                   </span>
                 </div>
@@ -1663,12 +1663,12 @@ export default function RoadmapView({
                                 onMouseEnter={() => setHoveredModuleId(mod.topicId)}
                                 onMouseLeave={() => setHoveredModuleId(null)}
                                 onClick={() => handleNodeClick(mod.topicId)}
-                                className={`w-[205px] sm:w-[225px] text-left rounded-xl border p-3 transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2 ${nodeBorder} ${ringClass} ${
+                                className={`w-[215px] sm:w-[235px] text-left rounded-xl border p-3.5 transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2.5 ${nodeBorder} ${ringClass} ${
                                   isDimmed ? 'opacity-45' : 'opacity-100'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800 text-slate-300 tabular-nums">
+                                  <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-950/90 border border-slate-800 text-slate-200 tabular-nums">
                                     {String(mod.order).padStart(2, '0')}
                                   </span>
 
@@ -1676,17 +1676,17 @@ export default function RoadmapView({
                                     {!mod.prereqsMet &&
                                       mod.state === 'available' &&
                                       (mod.prerequisites || []).length > 0 && (
-                                        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400">
+                                        <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-300">
                                           Prereq
                                         </span>
                                       )}
                                     <span
-                                      className={`text-[11px] font-mono font-bold tabular-nums ${
+                                      className={`text-xs font-mono font-bold tabular-nums ${
                                         mod.state === 'completed'
                                           ? 'text-emerald-300'
                                           : mod.state === 'in_progress'
                                             ? 'text-indigo-300'
-                                            : 'text-slate-400'
+                                            : 'text-slate-300'
                                       }`}
                                     >
                                       {mod.completedCount}/{mod.totalCount}
@@ -1697,7 +1697,7 @@ export default function RoadmapView({
                                   </div>
                                 </div>
 
-                                <div className="text-xs font-bold text-slate-100 leading-snug line-clamp-2">
+                                <div className="text-[13px] font-bold text-slate-100 leading-snug line-clamp-2">
                                   {mod.title}
                                 </div>
 
@@ -1764,21 +1764,21 @@ export default function RoadmapView({
                         value={moduleSearch}
                         onChange={(e) => setModuleSearch(e.target.value)}
                         placeholder="Filtrar módulo..."
-                        className="w-full h-7 bg-slate-900 border border-slate-800 rounded-md pl-8 pr-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                        className="w-full h-8 bg-slate-900 border border-slate-800 rounded-md pl-8 pr-2.5 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
                       />
                     </div>
 
                     <button
                       type="button"
                       onClick={handleExpandAll}
-                      className="h-7 px-2 rounded-md text-[11px] font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition cursor-pointer"
+                      className="h-8 px-2.5 rounded-md text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition cursor-pointer"
                     >
                       Expandir
                     </button>
                     <button
                       type="button"
                       onClick={handleCollapseAll}
-                      className="h-7 px-2 rounded-md text-[11px] font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition cursor-pointer"
+                      className="h-8 px-2.5 rounded-md text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 transition cursor-pointer"
                     >
                       Colapsar
                     </button>
@@ -1813,7 +1813,7 @@ export default function RoadmapView({
                           }`}
                         >
                           {/* Compact Single-Row Module Header */}
-                          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-slate-900/60 transition">
+                          <div className="px-4 py-3 flex items-center justify-between gap-2.5 hover:bg-slate-900/60 transition">
                             <button
                               type="button"
                               onClick={() =>
@@ -1822,26 +1822,26 @@ export default function RoadmapView({
                                   [mod.topicId]: !prev[mod.topicId],
                                 }))
                               }
-                              className="flex items-center gap-2.5 text-left flex-1 min-w-0 cursor-pointer group"
+                              className="flex items-center gap-3 text-left flex-1 min-w-0 cursor-pointer group"
                             >
                               <span
-                                className={`w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-mono font-bold border shrink-0 tabular-nums ${
+                                className={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-mono font-bold border shrink-0 tabular-nums ${
                                   mod.state === 'completed'
                                     ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                                     : mod.state === 'in_progress'
                                       ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-300'
-                                      : 'bg-slate-950 border-slate-800 text-slate-400'
+                                      : 'bg-slate-950 border-slate-800 text-slate-300'
                                 }`}
                               >
                                 {String(mod.order).padStart(2, '0')}
                               </span>
 
                               <div className="min-w-0 flex-1 flex items-center gap-2">
-                                <span className="text-xs sm:text-[13px] font-semibold text-slate-100 group-hover:text-indigo-200 transition truncate">
+                                <span className="text-[13px] sm:text-sm font-semibold text-slate-100 group-hover:text-indigo-200 transition truncate">
                                   {mod.title}
                                 </span>
                                 {!isExpanded && (
-                                  <span className="hidden lg:inline text-[11px] text-slate-500 truncate flex-1">
+                                  <span className="hidden lg:inline text-xs text-slate-400 truncate flex-1">
                                     — {mod.summary}
                                   </span>
                                 )}
@@ -1851,21 +1851,21 @@ export default function RoadmapView({
                             <div className="flex items-center gap-2 shrink-0">
                               {videos.length > 0 && (
                                 <span
-                                  className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-rose-300/80"
+                                  className="hidden sm:inline-flex items-center gap-1 text-xs font-mono text-rose-300/90"
                                   title={`${videos.length} videos recomendados`}
                                 >
-                                  <Video className="w-3 h-3" />
+                                  <Video className="w-3.5 h-3.5" />
                                   {videos.length}
                                 </span>
                               )}
 
                               <span
-                                className={`text-[11px] font-mono tabular-nums ${
+                                className={`text-xs font-mono tabular-nums ${
                                   mod.state === 'completed'
                                     ? 'text-emerald-400 font-semibold'
                                     : mod.state === 'in_progress'
                                       ? 'text-indigo-300 font-semibold'
-                                      : 'text-slate-400'
+                                      : 'text-slate-300'
                                 }`}
                               >
                                 {mod.completedCount}/{mod.totalCount}
@@ -1883,7 +1883,7 @@ export default function RoadmapView({
                                   })
                                 }
                                 title="Abrir Guía de Estudio"
-                                className="h-6 w-6 rounded flex items-center justify-center text-slate-400 hover:text-teal-300 hover:bg-slate-800 transition cursor-pointer"
+                                className="h-7 w-7 rounded flex items-center justify-center text-slate-300 hover:text-teal-300 hover:bg-slate-800 transition cursor-pointer"
                               >
                                 <BookOpen className="w-3.5 h-3.5" />
                               </button>
@@ -1902,9 +1902,9 @@ export default function RoadmapView({
                                   })
                                 }
                                 title="Empezar / Continuar Módulo"
-                                className="h-6 px-2 rounded text-[11px] font-semibold bg-indigo-600/80 hover:bg-indigo-500 text-white inline-flex items-center gap-1 transition cursor-pointer"
+                                className="h-7 px-2.5 rounded text-xs font-semibold bg-indigo-600/85 hover:bg-indigo-500 text-white inline-flex items-center gap-1 transition cursor-pointer"
                               >
-                                <Play className="w-2.5 h-2.5 fill-current" />
+                                <Play className="w-3 h-3 fill-current" />
                                 <span className="hidden sm:inline">Play</span>
                               </button>
 
@@ -1916,7 +1916,7 @@ export default function RoadmapView({
                                     [mod.topicId]: !prev[mod.topicId],
                                   }))
                                 }
-                                className="text-slate-500 hover:text-slate-300 cursor-pointer"
+                                className="text-slate-400 hover:text-slate-200 cursor-pointer"
                               >
                                 {isExpanded ? (
                                   <ChevronDown className="w-4 h-4" />
@@ -1929,11 +1929,11 @@ export default function RoadmapView({
 
                           {/* Expanded Module Body: Summary + Collapsible Videos + Ordered Items */}
                           {isExpanded && (
-                            <div className="border-t border-slate-800/70 bg-slate-950/60 px-4 py-3 space-y-3">
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 leading-relaxed">
+                            <div className="border-t border-slate-800/70 bg-slate-950/60 px-4 py-3.5 space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-slate-300 leading-relaxed">
                                 <p className="flex-1 min-w-[220px]">{mod.summary}</p>
                                 {(mod.prerequisites || []).length > 0 && (
-                                  <div className="flex flex-wrap items-center gap-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
                                     {(mod.prerequisites || []).map((prereqId) => {
                                       const prereqMod = enrichedModules.find(
                                         (m) => m.topicId === prereqId
@@ -1943,7 +1943,7 @@ export default function RoadmapView({
                                           key={prereqId}
                                           type="button"
                                           onClick={() => handleNodeClick(prereqId)}
-                                          className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800 hover:border-indigo-500/50 transition cursor-pointer"
+                                          className="text-xs font-mono px-2 py-0.5 rounded bg-slate-900 text-slate-200 border border-slate-800 hover:border-indigo-500/50 transition cursor-pointer"
                                         >
                                           ← {prereqMod ? `${String(prereqMod.order).padStart(2, '0')}. ${prereqMod.title}` : prereqId}
                                         </button>
@@ -1964,16 +1964,16 @@ export default function RoadmapView({
                                         [mod.topicId]: !prev[mod.topicId],
                                       }))
                                     }
-                                    className="w-full px-3 py-1.5 flex items-center justify-between text-[11px] font-mono text-rose-300 hover:bg-slate-900 transition cursor-pointer"
+                                    className="w-full px-3.5 py-2 flex items-center justify-between text-xs font-mono text-rose-300 hover:bg-slate-900 transition cursor-pointer"
                                   >
                                     <span className="inline-flex items-center gap-1.5">
                                       <Video className="w-3.5 h-3.5" />
                                       <span>{videos.length} Videos recomendados (resumen por título)</span>
                                     </span>
                                     {showVideos ? (
-                                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                                      <ChevronDown className="w-4 h-4 text-slate-400" />
                                     ) : (
-                                      <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                                      <ChevronRight className="w-4 h-4 text-slate-400" />
                                     )}
                                   </button>
 
@@ -1985,23 +1985,23 @@ export default function RoadmapView({
                                           href={video.url}
                                           target="_blank"
                                           rel="noopener noreferrer"
-                                          className="block px-3 py-2 hover:bg-slate-900 transition group"
+                                          className="block px-3.5 py-2.5 hover:bg-slate-900 transition group"
                                         >
                                           <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0">
-                                              <div className="text-xs font-semibold text-slate-100 group-hover:text-rose-200 transition truncate">
+                                              <div className="text-[13px] font-semibold text-slate-100 group-hover:text-rose-200 transition truncate">
                                                 {video.title}
                                               </div>
-                                              <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                                              <div className="text-xs font-mono text-slate-400 mt-0.5">
                                                 {video.channel} · {(video.lang || 'EN').toUpperCase()}
                                               </div>
                                               {video.summary && (
-                                                <p className="text-[11px] text-slate-400 mt-1 leading-snug">
+                                                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
                                                   {video.summary}
                                                 </p>
                                               )}
                                             </div>
-                                            <ExternalLink className="w-3.5 h-3.5 text-slate-500 group-hover:text-rose-300 shrink-0 mt-0.5" />
+                                            <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-rose-300 shrink-0 mt-0.5" />
                                           </div>
                                         </a>
                                       ))}
@@ -2027,28 +2027,28 @@ export default function RoadmapView({
                                         initialLeftTab: isActiveQuizArena ? null : 'problem',
                                       })
                                     }
-                                    className="w-full text-left px-3 py-2 hover:bg-slate-800/50 transition flex items-center justify-between gap-2.5 cursor-pointer group"
+                                    className="w-full text-left px-3.5 py-2.5 hover:bg-slate-800/50 transition flex items-center justify-between gap-2.5 cursor-pointer group"
                                   >
                                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                       {item.isCompleted ? (
-                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                                       ) : item.isWrong ? (
-                                        <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                                        <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
                                       ) : (
-                                        <Circle className="w-3.5 h-3.5 text-slate-600 group-hover:text-indigo-400 shrink-0 transition" />
+                                        <Circle className="w-4 h-4 text-slate-500 group-hover:text-indigo-400 shrink-0 transition" />
                                       )}
 
-                                      <span className="text-[11px] font-mono text-slate-500 tabular-nums shrink-0">
+                                      <span className="text-xs font-mono text-slate-400 tabular-nums shrink-0">
                                         {item.order}.
                                       </span>
 
                                       <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2 min-w-0">
-                                          <span className="text-xs font-medium text-slate-100 group-hover:text-indigo-200 transition truncate">
+                                          <span className="text-[13px] font-medium text-slate-100 group-hover:text-indigo-200 transition truncate">
                                             {String(item.title || '').replace(/^\d+\.\s*/, '')}
                                           </span>
                                           <span
-                                            className={`text-[10px] px-1.5 py-0.5 rounded border font-semibold shrink-0 ${getDifficultyBadgeClass(
+                                            className={`text-xs px-2 py-0.5 rounded border font-semibold shrink-0 ${getDifficultyBadgeClass(
                                               item.difficulty
                                             )}`}
                                           >
@@ -2056,14 +2056,14 @@ export default function RoadmapView({
                                           </span>
                                         </div>
                                         {item.summary && (
-                                          <p className="text-[11px] text-slate-500 line-clamp-1">
+                                          <p className="text-xs text-slate-400 line-clamp-1 mt-0.5">
                                             {item.summary}
                                           </p>
                                         )}
                                       </div>
                                     </div>
 
-                                    <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-indigo-300 group-hover:translate-x-0.5 transition shrink-0" />
+                                    <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-indigo-300 group-hover:translate-x-0.5 transition shrink-0" />
                                   </button>
                                 ))}
                               </div>
@@ -2094,11 +2094,11 @@ export default function RoadmapView({
                     {crossArenaMilestones.map((cm) => (
                       <div
                         key={cm.id}
-                        className="lg:col-span-5 rounded-xl border border-amber-500/35 bg-amber-950/15 p-3.5 space-y-2.5"
+                        className="lg:col-span-5 rounded-xl border border-amber-500/35 bg-amber-950/15 p-4 space-y-3"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
-                            <Target className="w-3.5 h-3.5 text-amber-400" />
+                          <span className="text-[13px] font-bold text-amber-200 flex items-center gap-1.5">
+                            <Target className="w-4 h-4 text-amber-400" />
                             <span>{cm.title}</span>
                           </span>
                           <span className="text-xs font-mono font-bold text-amber-300 tabular-nums">
@@ -2108,7 +2108,7 @@ export default function RoadmapView({
                         <div className="space-y-2">
                           {(cm.requirements || []).map((req, rIdx) => (
                             <div key={`${cm.id}-${req.arena}-${rIdx}`} className="space-y-1">
-                              <div className="flex items-center justify-between text-[11px] font-mono">
+                              <div className="flex items-center justify-between text-xs font-mono">
                                 <span className="text-slate-200 uppercase">
                                   {req.arena}
                                   {Array.isArray(req.topicIds) ? ` (${req.topicIds.join(', ')})` : ''}
@@ -2133,32 +2133,32 @@ export default function RoadmapView({
                       <div
                         className={`${
                           crossArenaMilestones.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'
-                        } rounded-xl border border-slate-800 bg-slate-900/50 p-3.5 space-y-2`}
+                        } rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-2.5`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-indigo-200">
+                          <span className="text-[13px] font-bold text-indigo-200">
                             Estrategia de Secuenciación: {sequencingStrategy.model}
                           </span>
-                          <span className="text-[10px] font-mono text-amber-300">
+                          <span className="text-xs font-mono text-amber-300">
                             Regla anti-estancamiento 35 min
                           </span>
                         </div>
                         {sequencingStrategy.antiStagnationRule && (
-                          <p className="text-[11px] text-slate-300 leading-relaxed">
+                          <p className="text-xs text-slate-300 leading-relaxed">
                             {sequencingStrategy.antiStagnationRule}
                           </p>
                         )}
                         {Array.isArray(sequencingStrategy.stages) && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                             {sequencingStrategy.stages.map((st) => (
                               <div
                                 key={st.stage}
-                                className="rounded-lg bg-slate-950/75 border border-slate-800 px-2.5 py-1.5 text-[11px]"
+                                className="rounded-lg bg-slate-950/75 border border-slate-800 px-3 py-2 text-xs"
                               >
                                 <div className="font-semibold text-slate-100">
                                   {st.stage}. {st.title}
                                 </div>
-                                <div className="text-[10px] font-mono text-cyan-300">
+                                <div className="text-xs font-mono text-cyan-300 mt-0.5">
                                   [{(st.arenas || []).join(' + ')}]
                                 </div>
                               </div>
@@ -2186,8 +2186,8 @@ export default function RoadmapView({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <Target className="w-4 h-4 text-amber-400 shrink-0" />
-                          <h3 className="text-sm font-bold text-amber-100">{cm.title}</h3>
-                          <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300">
+                          <h3 className="text-[15px] font-bold text-amber-100">{cm.title}</h3>
+                          <span className="text-xs font-mono uppercase px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300">
                             Cross-Arena Gate
                           </span>
                         </div>
@@ -2196,15 +2196,15 @@ export default function RoadmapView({
                         </span>
                       </div>
                       {cm.description && (
-                        <p className="text-xs text-slate-300">{cm.description}</p>
+                        <p className="text-[13px] text-slate-300 leading-relaxed">{cm.description}</p>
                       )}
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         {(cm.requirements || []).map((req, rIdx) => (
                           <div
                             key={`${cm.id}-${req.arena}-${rIdx}`}
-                            className="rounded-lg border border-slate-800 bg-slate-950/80 p-2.5 space-y-1.5"
+                            className="rounded-lg border border-slate-800 bg-slate-950/80 p-3 space-y-1.5"
                           >
-                            <div className="flex items-center justify-between text-[11px] font-mono">
+                            <div className="flex items-center justify-between text-xs font-mono">
                               <span className="text-slate-200 uppercase font-bold">
                                 {req.arena}
                                 {Array.isArray(req.topicIds) ? ` (${req.topicIds.join(', ')})` : ''}
@@ -2251,29 +2251,29 @@ export default function RoadmapView({
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span
-                              className={`text-[11px] font-mono px-2 py-0.5 rounded border font-semibold ${arenaMeta.badgeClass}`}
+                              className={`text-xs font-mono px-2.5 py-0.5 rounded border font-semibold ${arenaMeta.badgeClass}`}
                             >
                               {arenaMeta.label}
                             </span>
-                            <h3 className="text-sm font-bold text-slate-100">{phase.title}</h3>
+                            <h3 className="text-[15px] font-bold text-slate-100">{phase.title}</h3>
                           </div>
                           {phase.description && (
-                            <p className="text-xs text-slate-400">{phase.description}</p>
+                            <p className="text-[13px] text-slate-300 leading-relaxed">{phase.description}</p>
                           )}
                         </div>
 
                         <div className="flex items-center gap-3 shrink-0">
-                          <span className="text-xs font-mono font-bold text-emerald-400 tabular-nums">
+                          <span className="text-[13px] font-mono font-bold text-emerald-400 tabular-nums">
                             {completedCount}/{targetCount} ({pct}%)
                           </span>
                           {onJumpToArena && arenaId && (
                             <button
                               type="button"
                               onClick={() => onJumpToArena(arenaId)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition cursor-pointer"
                             >
                               <span>Practicar</span>
-                              <ExternalLink className="w-3 h-3" />
+                              <ExternalLink className="w-3.5 h-3.5" />
                             </button>
                           )}
                         </div>
@@ -2307,30 +2307,30 @@ export default function RoadmapView({
                             return (
                               <div
                                 key={mId}
-                                className={`px-3 py-2 space-y-2 ${
+                                className={`px-3.5 py-2.5 space-y-2 ${
                                   isCompleted ? 'bg-emerald-950/15' : ''
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex items-center gap-2 min-w-0">
                                     {m.type === 'capstone' ? (
-                                      <Sparkles className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                                      <Sparkles className="w-4 h-4 text-sky-400 shrink-0" />
                                     ) : (
-                                      <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                      <Award className="w-4 h-4 text-amber-400 shrink-0" />
                                     )}
                                     <div className="min-w-0 truncate">
-                                      <span className="text-xs font-medium text-slate-200">
+                                      <span className="text-[13px] font-medium text-slate-100">
                                         {m.title || m.name}
                                       </span>
                                       {m.threshold != null && (
-                                        <span className="ml-2 text-[10px] font-mono text-slate-500 tabular-nums">
+                                        <span className="ml-2 text-xs font-mono text-slate-400 tabular-nums">
                                           {m.threshold}/{targetCount}
                                         </span>
                                       )}
                                     </div>
                                   </div>
 
-                                  <div className="flex items-center gap-1.5 shrink-0">
+                                  <div className="flex items-center gap-2 shrink-0">
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -2339,7 +2339,7 @@ export default function RoadmapView({
                                           [mId]: !prev[mId],
                                         }))
                                       }
-                                      className="text-[10px] font-mono px-1.5 py-0.5 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer"
+                                      className="text-xs font-mono px-2 py-1 rounded text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
                                     >
                                       {showEvidence ? 'Ocultar' : 'Evidencia'}
                                     </button>
@@ -2360,7 +2360,7 @@ export default function RoadmapView({
                                         handleSaveMilestone(mId, next, noteVal);
                                       }}
                                       disabled={savingMilestoneId === mId}
-                                      className="bg-slate-900 border border-slate-700 text-slate-200 text-[11px] rounded px-2 py-0.5 focus:outline-none focus:border-indigo-500 shrink-0"
+                                      className="bg-slate-900 border border-slate-700 text-slate-100 text-xs rounded px-2.5 py-1 focus:outline-none focus:border-indigo-500 shrink-0"
                                     >
                                       {MILESTONE_STATUS_OPTIONS.map((opt) => (
                                         <option key={opt.value} value={opt.value}>
@@ -2372,7 +2372,7 @@ export default function RoadmapView({
                                 </div>
 
                                 {showEvidence && (
-                                  <div className="flex gap-1.5 pl-5">
+                                  <div className="flex gap-2 pl-6">
                                     <label htmlFor={`tab-ms-note-${mId}`} className="sr-only">
                                       Evidencia de {m.title || mId}
                                     </label>
@@ -2388,15 +2388,15 @@ export default function RoadmapView({
                                         }))
                                       }
                                       placeholder="URL de certificado / evidencia / repo..."
-                                      className="flex-1 bg-slate-900 border border-slate-800 rounded px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-indigo-500"
+                                      className="flex-1 bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
                                     />
                                     <button
                                       type="button"
                                       disabled={savingMilestoneId === mId}
                                       onClick={() => handleSaveMilestone(mId, status, noteVal)}
-                                      className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] cursor-pointer shrink-0 flex items-center gap-1"
+                                      className="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-xs cursor-pointer shrink-0 flex items-center gap-1.5"
                                     >
-                                      <Save className="w-3 h-3 text-teal-400" />
+                                      <Save className="w-3.5 h-3.5 text-teal-400" />
                                       <span>Guardar</span>
                                     </button>
                                   </div>
@@ -2415,9 +2415,9 @@ export default function RoadmapView({
 
           {/* TAB 3: 2027 Routine & Daily Session Tracker (12-hour AM/PM everywhere) */}
           {subTab === 'routine' && (
-            <div className="space-y-3.5">
+            <div className="space-y-4">
               {/* Compact Single-Line Guardrails Strip */}
-              <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-300">
+              <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-slate-200">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span>Wake <strong className="text-slate-100">{formatTime12h(routine?.rules?.weekdayWakeUp || '04:00')}</strong></span>
                   <span className="text-slate-700">·</span>
@@ -2435,9 +2435,9 @@ export default function RoadmapView({
                 <button
                   type="button"
                   onClick={() => setOpenRoutineMeta((v) => !v)}
-                  className="inline-flex items-center gap-1 text-[11px] font-mono text-amber-300 hover:text-amber-200 transition cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1.5 text-xs font-mono text-amber-300 hover:text-amber-200 transition cursor-pointer shrink-0"
                 >
-                  <AlertTriangle className="w-3 h-3" />
+                  <AlertTriangle className="w-3.5 h-3.5" />
                   <span>Alertas &amp; Q1–Q4</span>
                   {openRoutineMeta ? (
                     <ChevronDown className="w-3.5 h-3.5" />
@@ -2449,22 +2449,22 @@ export default function RoadmapView({
 
               {/* Collapsible Logistical Alerts & Quarterly Phases */}
               {openRoutineMeta && (
-                <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] text-slate-200 leading-relaxed">
-                    <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2.5">
-                      <div className="font-mono font-bold text-sky-300 mb-0.5">
+                <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/50 p-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-200 leading-relaxed">
+                    <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-3">
+                      <div className="font-mono font-bold text-sky-300 mb-1">
                         Gym 4×/sem Track B (Realista 75–90m)
                       </div>
                       <strong>Lun 6:45–8:00 PM (75m):</strong> el microbús te deja frente al gym + <strong>15m caminata a casa</strong>. <strong>Jue 5:15–6:35 PM (80m)</strong> · <strong>Vie 4:35–5:55 PM (80m)</strong> · <strong>Sáb 11:00 AM–12:30 PM (90m)</strong>. Mar/Mié/Dom = recuperación SNC.
                     </div>
-                    <div className="rounded-lg bg-slate-950/75 border border-amber-700/50 p-2.5">
-                      <div className="font-mono font-bold text-amber-300 mb-0.5">
+                    <div className="rounded-lg bg-slate-950/75 border border-amber-700/50 p-3">
+                      <div className="font-mono font-bold text-amber-300 mb-1">
                         Alerta Miércoles (Culto 7:00 PM)
                       </div>
                       Retorno estimado <strong>5:00 PM – 7:00 PM</strong> llega justo al inicio del Culto (<strong>7:00 PM – 8:15 PM</strong>). Ir directo a la iglesia y mantener miércoles como descanso físico total.
                     </div>
-                    <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-2.5">
-                      <div className="font-mono font-bold text-emerald-300 mb-0.5">
+                    <div className="rounded-lg bg-slate-950/75 border border-slate-800 p-3">
+                      <div className="font-mono font-bold text-emerald-300 mb-1">
                         Viernes Continuo (Sin Almuerzo)
                       </div>
                       Turno continuo <strong>8:00 AM – 2:00 PM</strong> · Retorno <strong>2:00 PM – 3:45 PM</strong> · Primera comida 3:45 PM – 4:20 PM · Gym Upper #2 <strong>4:35 PM – 5:55 PM (80m)</strong> · Culto <strong>7:00 PM – 8:15 PM</strong>.
@@ -2472,27 +2472,27 @@ export default function RoadmapView({
                   </div>
 
                   {Array.isArray(routine?.quarterlyPhases) && routine.quarterlyPhases.length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {routine.quarterlyPhases.map((qp) => (
                         <div
                           key={qp.id}
-                          className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 space-y-1"
+                          className="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5 space-y-1.5"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-slate-100">{qp.months}</span>
+                            <span className="text-[13px] font-bold text-slate-100">{qp.months}</span>
                             <span
-                              className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                              className={`text-xs font-mono px-2 py-0.5 rounded border ${
                                 qp.careerOpsActive
                                   ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                                  : 'bg-slate-800 text-slate-400 border-slate-700'
+                                  : 'bg-slate-800 text-slate-300 border-slate-700'
                               }`}
                             >
                               {qp.careerOpsActive ? 'Career-Ops ACTIVO' : 'En Pausa'}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-300">{formatTextTimes12h(qp.focus)}</p>
+                          <p className="text-xs text-slate-300 leading-relaxed">{formatTextTimes12h(qp.focus)}</p>
                           {qp.exception && (
-                            <p className="text-[10px] font-mono text-amber-300">
+                            <p className="text-xs font-mono text-amber-300">
                               Excepción: {qp.exception}
                             </p>
                           )}
@@ -2508,7 +2508,7 @@ export default function RoadmapView({
                 {/* 7-Day Conflict-Free Schedule */}
                 <div className="lg:col-span-7 rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden flex flex-col">
                   <div className="px-4 py-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-bold text-slate-100">
+                    <div className="flex items-center gap-2 text-[13px] font-bold text-slate-100">
                       <Clock className="w-4 h-4 text-sky-400" />
                       <span>Rutina Semanal 2027 (Formato 12h AM/PM)</span>
                     </div>
@@ -2522,7 +2522,7 @@ export default function RoadmapView({
                           className={`px-2.5 py-1 rounded text-xs font-mono font-semibold border transition cursor-pointer ${
                             selectedDay === d.key
                               ? 'bg-sky-600/25 text-sky-200 border-sky-500/50'
-                              : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                              : 'bg-slate-950 text-slate-300 border-slate-800 hover:text-white'
                           }`}
                         >
                           {d.label}
@@ -2531,13 +2531,13 @@ export default function RoadmapView({
                     </div>
                   </div>
 
-                  <div className="p-4 space-y-2 max-h-[540px] overflow-y-auto">
-                    <div className="text-xs font-semibold text-sky-300 mb-2">
+                  <div className="p-4 space-y-2.5 max-h-[540px] overflow-y-auto">
+                    <div className="text-[13px] font-semibold text-sky-300 mb-2">
                       {DAY_ORDER.find((d) => d.key === selectedDay)?.full}
                     </div>
 
                     {daySchedule.length === 0 ? (
-                      <div className="text-xs text-slate-500 py-8 text-center">
+                      <div className="text-[13px] text-slate-400 py-8 text-center">
                         Cargando bloques horarios de {selectedDay.toUpperCase()}...
                       </div>
                     ) : (
@@ -2550,7 +2550,7 @@ export default function RoadmapView({
                           <div
                             key={block.id}
                             onClick={() => toggleBlockCompletion(block.id)}
-                            className={`rounded-lg border p-2.5 flex items-start justify-between gap-3 transition cursor-pointer ${
+                            className={`rounded-lg border p-3 flex items-start justify-between gap-3 transition cursor-pointer ${
                               isChecked
                                 ? 'border-emerald-500/40 bg-emerald-950/20'
                                 : 'border-slate-800 bg-slate-950/80 hover:border-slate-700'
@@ -2561,27 +2561,27 @@ export default function RoadmapView({
                                 {isChecked ? (
                                   <CheckSquare className="w-4 h-4" />
                                 ) : (
-                                  <Square className="w-4 h-4 text-slate-600" />
+                                  <Square className="w-4 h-4 text-slate-500" />
                                 )}
                               </div>
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="font-mono text-[11px] font-bold text-slate-200 tabular-nums">
+                                  <span className="font-mono text-xs font-bold text-slate-200 tabular-nums">
                                     {formatTime12h(block.start)} – {formatTime12h(block.end)}
                                   </span>
                                   <span
-                                    className={`text-[10px] font-mono uppercase px-1.5 py-0.5 rounded border ${catClass}`}
+                                    className={`text-xs font-mono uppercase px-2 py-0.5 rounded border ${catClass}`}
                                   >
                                     {block.category}
                                   </span>
-                                  <span className="text-xs font-semibold text-slate-100">
+                                  <span className="text-[13px] font-semibold text-slate-100">
                                     {formatTextTimes12h(
                                       String(block.title || '').replace(/\s*\(\d{1,2}:\d{2}(?:\s*[AP]M)?\s*[–-]\s*\d{1,2}:\d{2}(?:\s*[AP]M)?\)\s*$/i, '')
                                     )}
                                   </span>
                                 </div>
                                 {block.notes && (
-                                  <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                                  <p className="text-xs text-slate-300 mt-1 leading-relaxed">
                                     {formatTextTimes12h(block.notes)}
                                   </p>
                                 )}
@@ -2597,10 +2597,10 @@ export default function RoadmapView({
                 {/* Daily Session Tracker */}
                 <div
                   ref={sessionFormRef}
-                  className="lg:col-span-5 rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-4"
+                  className="lg:col-span-5 rounded-xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5 space-y-4"
                 >
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                    <div className="flex items-center gap-2 text-xs font-bold text-slate-100">
+                    <div className="flex items-center gap-2 text-[13px] font-bold text-slate-100">
                       <Flame className="w-4 h-4 text-orange-400" />
                       <span>
                         {editingDate
@@ -2608,13 +2608,13 @@ export default function RoadmapView({
                           : 'Daily Session Tracker'}
                       </span>
                     </div>
-                    <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                    <span className="text-xs font-mono text-slate-300 tabular-nums">
                       {completedBlocks.length}/{daySchedule.length} bloques
                     </span>
                   </div>
 
                   {editingDate && (
-                    <div className="rounded-lg border border-sky-500/50 bg-sky-950/40 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                    <div className="rounded-lg border border-sky-500/50 bg-sky-950/40 px-3 py-2 flex items-center justify-between gap-2 text-xs">
                       <div className="font-mono text-sky-200 flex items-center gap-1.5">
                         <Pencil className="w-3.5 h-3.5 shrink-0" />
                         <span>
@@ -2624,7 +2624,7 @@ export default function RoadmapView({
                       <button
                         type="button"
                         onClick={handleCancelEdit}
-                        className="text-[11px] font-mono text-slate-300 hover:text-white underline cursor-pointer shrink-0"
+                        className="text-xs font-mono text-slate-200 hover:text-white underline cursor-pointer shrink-0"
                       >
                         Cancelar edición
                       </button>
@@ -2636,11 +2636,11 @@ export default function RoadmapView({
                       <div className="flex items-center justify-between mb-1">
                         <label
                           htmlFor="session-tracker-date"
-                          className="block text-[11px] font-semibold text-slate-400"
+                          className="block text-xs font-semibold text-slate-300"
                         >
                           Fecha de Sesión (vinculada a Lun–Dom)
                         </label>
-                        <span className="text-[11px] font-mono font-semibold text-sky-300">
+                        <span className="text-xs font-mono font-semibold text-sky-300">
                           {formatDayLabelFromIso(sessionDate)}
                           {existingSessionForDate && !editingDate ? ' · guardada' : ''}
                         </span>
@@ -2651,7 +2651,7 @@ export default function RoadmapView({
                         type="date"
                         value={sessionDate}
                         onChange={(e) => handleSessionDateChange(e.target.value)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-[13px] text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
                       />
                     </div>
 
@@ -2659,7 +2659,7 @@ export default function RoadmapView({
                       <div>
                         <label
                           htmlFor="session-tracker-exercises"
-                          className="block text-[11px] font-semibold text-slate-400 mb-1"
+                          className="block text-xs font-semibold text-slate-300 mb-1"
                         >
                           Ejercicios realizados
                         </label>
@@ -2675,14 +2675,14 @@ export default function RoadmapView({
                             setExercisesCompleted(e.target.value);
                             setConfirmingSave(false);
                           }}
-                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
+                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-[13px] text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor="session-tracker-minutes"
-                          className="block text-[11px] font-semibold text-slate-400 mb-1"
+                          className="block text-xs font-semibold text-slate-300 mb-1"
                         >
                           Minutos de Estudio
                         </label>
@@ -2697,7 +2697,7 @@ export default function RoadmapView({
                             setStudyMinutes(e.target.value);
                             setConfirmingSave(false);
                           }}
-                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
+                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-[13px] text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
                         />
                       </div>
                     </div>
@@ -2705,14 +2705,14 @@ export default function RoadmapView({
                     <div>
                       <span
                         id="session-energy-label"
-                        className="block text-[11px] font-semibold text-slate-400 mb-1"
+                        className="block text-xs font-semibold text-slate-300 mb-1"
                       >
                         Energía (1–5)
                       </span>
                       <div
                         role="group"
                         aria-labelledby="session-energy-label"
-                        className="flex items-center gap-1"
+                        className="flex items-center gap-1.5"
                       >
                         {[1, 2, 3, 4, 5].map((val) => (
                           <button
@@ -2723,10 +2723,10 @@ export default function RoadmapView({
                               setEnergyRating(val);
                               setConfirmingSave(false);
                             }}
-                            className={`flex-1 py-2 rounded-lg font-mono font-bold border transition cursor-pointer ${
+                            className={`flex-1 py-2 rounded-lg font-mono text-[13px] font-bold border transition cursor-pointer ${
                               Number(energyRating) === val
                                 ? 'bg-emerald-600/30 border-emerald-500 text-emerald-200'
-                                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                                : 'bg-slate-950 border-slate-800 text-slate-300 hover:text-white'
                             }`}
                           >
                             {val}
@@ -2738,7 +2738,7 @@ export default function RoadmapView({
                     <div>
                       <label
                         htmlFor="session-tracker-notes"
-                        className="block text-[11px] font-semibold text-slate-400 mb-1"
+                        className="block text-xs font-semibold text-slate-300 mb-1"
                       >
                         Notas de Sesión / Bitácora Diaria
                       </label>
@@ -2752,7 +2752,7 @@ export default function RoadmapView({
                           setConfirmingSave(false);
                         }}
                         placeholder="Ej. Completé 3 SQL Window Functions en almuerzo + 45m UoPeople..."
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500 resize-y"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-[13px] text-slate-100 focus:outline-none focus:border-emerald-500 resize-y"
                       />
                     </div>
 
@@ -2761,7 +2761,7 @@ export default function RoadmapView({
                         type="button"
                         onClick={handleRequestSaveConfirm}
                         disabled={savingSession}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition disabled:opacity-50 cursor-pointer"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-[13px] font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition disabled:opacity-50 cursor-pointer"
                       >
                         <Save className="w-4 h-4" />
                         <span>
@@ -2774,7 +2774,7 @@ export default function RoadmapView({
                       </button>
                     ) : (
                       <div className="rounded-lg border border-amber-500/60 bg-amber-950/35 p-3 space-y-2.5">
-                        <div className="text-[11px] font-mono text-amber-200 leading-relaxed">
+                        <div className="text-xs font-mono text-amber-200 leading-relaxed">
                           <div className="font-bold text-amber-300 mb-1">
                             {editingDate || existingSessionForDate
                               ? '¿Confirmar actualización de sesión?'
@@ -2811,7 +2811,7 @@ export default function RoadmapView({
 
                     {sessionBanner && (
                       <div
-                        className={`rounded-lg border p-2.5 text-[11px] font-mono ${
+                        className={`rounded-lg border p-3 text-xs font-mono ${
                           sessionBanner.type === 'success'
                             ? 'bg-emerald-950/40 border-emerald-700/60 text-emerald-200'
                             : sessionBanner.type === 'warning'
@@ -2826,36 +2826,36 @@ export default function RoadmapView({
 
                   {/* Recent Sessions History */}
                   <div className="pt-3 border-t border-slate-800 space-y-2">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-slate-300">
                       Sesiones Recientes ({sessions.length})
                     </div>
                     {sessions.length === 0 ? (
-                      <div className="text-[11px] text-slate-500 italic">
+                      <div className="text-xs text-slate-400 italic">
                         Aún no hay sesiones guardadas. Marca bloques en la rutina y guarda tu día.
                       </div>
                     ) : (
-                      <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                      <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                         {sessions.slice(0, 7).map((s, i) => {
                           const sDate = String(s.sessionDate || '').slice(0, 10);
                           const isBeingEdited = editingDate === sDate;
                           return (
                             <div
                               key={sDate || i}
-                              className={`p-2 rounded-lg bg-slate-950 border flex items-center justify-between gap-2 text-[11px] ${
+                              className={`p-2.5 rounded-lg bg-slate-950 border flex items-center justify-between gap-2 text-xs ${
                                 isBeingEdited
                                   ? 'border-sky-500/60 bg-sky-950/20'
                                   : 'border-slate-800 hover:border-slate-700'
                               }`}
                             >
                               <div className="min-w-0">
-                                <div className="font-mono font-bold text-slate-200">
+                                <div className="font-mono font-bold text-slate-100">
                                   {sDate}{' '}
-                                  <span className="text-slate-500 font-normal">
+                                  <span className="text-slate-400 font-normal">
                                     ({formatDayLabelFromIso(sDate)})
                                   </span>
                                 </div>
                                 {s.sessionNotes && (
-                                  <div className="text-slate-400 truncate">{s.sessionNotes}</div>
+                                  <div className="text-slate-300 truncate">{s.sessionNotes}</div>
                                 )}
                               </div>
                               <div className="flex items-center gap-2 font-mono shrink-0">
@@ -2866,7 +2866,7 @@ export default function RoadmapView({
                                   type="button"
                                   onClick={() => handleEditSession(s)}
                                   title={`Editar sesión ${sDate}`}
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 hover:border-sky-500/60 text-slate-300 hover:text-sky-200 transition cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-900 border border-slate-700 hover:border-sky-500/60 text-slate-200 hover:text-sky-200 transition cursor-pointer"
                                 >
                                   <Pencil className="w-3 h-3" />
                                   <span>Editar</span>
@@ -2886,12 +2886,12 @@ export default function RoadmapView({
           {/* TAB 4: Profile Gap Analysis (Compact Expandable Rows) */}
           {subTab === 'gaps' && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-100">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                <div className="flex items-center gap-2 text-[15px] font-bold text-slate-100">
                   <Target className="w-4 h-4 text-amber-400" />
                   <span>Auditoría de Brechas 2027 ({gapItems.length})</span>
                 </div>
-                <span className="hidden sm:inline text-[11px] font-mono text-slate-500">
+                <span className="hidden sm:inline text-xs font-mono text-slate-400">
                   CVs 01–03 · OntoTab · Fitness · Career Ops
                 </span>
               </div>
@@ -2908,44 +2908,44 @@ export default function RoadmapView({
                         onClick={() =>
                           setOpenGaps((prev) => ({ ...prev, [gKey]: !prev[gKey] }))
                         }
-                        className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900/80 transition cursor-pointer"
+                        className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-900/80 transition cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-                          <span className="text-xs font-semibold text-slate-100 shrink-0">
+                          <span className="text-[13px] font-semibold text-slate-100 shrink-0">
                             {gap.area || gap.title}
                           </span>
-                          <span className="hidden md:inline text-[11px] text-slate-500 truncate">
+                          <span className="hidden md:inline text-xs text-slate-400 truncate">
                             — {formatTextTimes12h(gap.finding || gap.gap)}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                          <span className="text-xs font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
                             {gap.severity || gap.priority || 'Prioritario'}
                           </span>
                           {isOpen ? (
-                            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                            <ChevronDown className="w-4 h-4 text-slate-400" />
                           ) : (
-                            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                            <ChevronRight className="w-4 h-4 text-slate-400" />
                           )}
                         </div>
                       </button>
 
                       {isOpen && (
-                        <div className="px-4 pb-3 pt-1 space-y-2 text-xs bg-slate-950/50 border-t border-slate-800/60">
-                          <p className="text-slate-300 leading-relaxed">
+                        <div className="px-4 pb-3.5 pt-2 space-y-2 text-[13px] bg-slate-950/50 border-t border-slate-800/60">
+                          <p className="text-slate-200 leading-relaxed">
                             <span className="font-semibold text-rose-300">Hallazgo: </span>
                             {formatTextTimes12h(gap.finding || gap.gap)}
                           </p>
-                          <p className="text-slate-200 leading-relaxed flex items-start gap-2">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                          <p className="text-slate-100 leading-relaxed flex items-start gap-2">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                             <span>
                               <span className="font-semibold text-emerald-300">Acción: </span>
                               {formatTextTimes12h(gap.action || gap.recommendation)}
                             </span>
                           </p>
                           {gap.source && (
-                            <div className="text-[10px] font-mono text-slate-500">
+                            <div className="text-xs font-mono text-slate-400">
                               Fuente: {gap.source}
                             </div>
                           )}

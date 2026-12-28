@@ -1,16 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
 import Editor, { loader } from '@monaco-editor/react';
-import * as monaco from 'monaco-editor';
+import 'monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.css';
+import 'monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon-modifiers.css';
+import 'monaco-editor/editor/browser/coreCommands.js';
+import 'monaco-editor/editor/browser/widget/codeEditor/codeEditorWidget.js';
+import 'monaco-editor/editor/contrib/bracketMatching/browser/bracketMatching.js';
+import 'monaco-editor/editor/contrib/clipboard/browser/clipboard.js';
+import 'monaco-editor/editor/contrib/comment/browser/comment.js';
+import 'monaco-editor/editor/contrib/contextmenu/browser/contextmenu.js';
+import 'monaco-editor/features/find/register.js';
+import 'monaco-editor/editor/contrib/folding/browser/folding.js';
+import 'monaco-editor/editor/contrib/indentation/browser/indentation.js';
+import 'monaco-editor/editor/contrib/lineSelection/browser/lineSelection.js';
+import 'monaco-editor/editor/contrib/linesOperations/browser/linesOperations.js';
+import 'monaco-editor/editor/contrib/multicursor/browser/multicursor.js';
+import 'monaco-editor/editor/contrib/smartSelect/browser/smartSelect.js';
+import 'monaco-editor/editor/contrib/suggest/browser/suggestController.js';
+import 'monaco-editor/editor/contrib/wordHighlighter/browser/wordHighlighter.js';
+import 'monaco-editor/editor/contrib/wordOperations/browser/wordOperations.js';
+import 'monaco-editor/editor/common/standaloneStrings.js';
+import 'monaco-editor/languages/definitions/sql/register.js';
+import 'monaco-editor/languages/definitions/pgsql/register.js';
+import 'monaco-editor/languages/definitions/mysql/register.js';
+import 'monaco-editor/languages/definitions/python/register.js';
+import * as monaco from 'monaco-editor/editor/editor.api.js';
 import editorWorker from 'monaco-editor/editor/editor.worker?worker';
-import jsonWorker from 'monaco-editor/language/json/json.worker?worker';
 import { Check, Keyboard, RotateCcw } from 'lucide-react';
 
 if (!globalThis.MonacoEnvironment) {
   globalThis.MonacoEnvironment = {
-    getWorker(_workerId, label) {
-      if (label === 'json') {
-        return new jsonWorker();
-      }
+    getWorker() {
       return new editorWorker();
     },
   };
@@ -73,7 +92,7 @@ export default function CodeEditor({
             }`}
           />
           <span className="font-semibold truncate">{filename}</span>
-          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-950 text-slate-400 border border-slate-800 shrink-0">
+          <span className="text-xs px-2 py-0.5 rounded bg-slate-950 text-slate-300 border border-slate-800 shrink-0">
             {badgeText}
           </span>
         </div>
@@ -81,7 +100,7 @@ export default function CodeEditor({
         <div className="flex items-center gap-1.5 shrink-0">
           <span
             title="Atajos: Ctrl+Enter (Run) · Ctrl+Shift+Enter (Submit)"
-            className="hidden sm:inline-flex items-center justify-center w-6 h-6 rounded-md text-slate-500 hover:text-slate-300 transition cursor-help"
+            className="hidden sm:inline-flex items-center justify-center w-6 h-6 rounded-md text-slate-400 hover:text-slate-200 transition cursor-help"
           >
             <Keyboard className="w-3.5 h-3.5" />
           </span>
@@ -89,7 +108,7 @@ export default function CodeEditor({
           <button
             type="button"
             onClick={handleResetClick}
-            className={`flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-md border transition cursor-pointer ${
+            className={`flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-md border transition cursor-pointer ${
               justReset
                 ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700/60'
                 : 'bg-slate-950/80 text-slate-300 hover:text-slate-100 border-slate-800 hover:bg-slate-800'

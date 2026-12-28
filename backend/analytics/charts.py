@@ -6,7 +6,9 @@ Uses the non-interactive Agg backend, dark-slate (#020617 / #0f172a) styling,
 
 from __future__ import annotations
 
+import base64
 from datetime import datetime, timedelta, timezone
+import gc
 import io
 import json
 import os
@@ -38,10 +40,10 @@ BG_CANVAS = "#020617"
 BG_CARD = "#0f172a"
 BG_ELEVATED = "#1e293b"
 BORDER = "#334155"
-GRID = "#1e293b"
+GRID = "#263349"
 TEXT_PRIMARY = "#f8fafc"
-TEXT_SECONDARY = "#94a3b8"
-TEXT_MUTED = "#64748b"
+TEXT_SECONDARY = "#cbd5e1"
+TEXT_MUTED = "#94a3b8"
 
 CYAN = "#22d3ee"
 SKY = "#0ea5e9"
@@ -79,8 +81,16 @@ def _configure_theme() -> None:
             "grid.color": GRID,
             "grid.linestyle": "--",
             "grid.linewidth": 0.7,
-            "font.family": "DejaVu Sans",
-            "font.size": 9.5,
+            "font.family": "sans-serif",
+            "font.sans-serif": [
+                "Inter",
+                "Segoe UI",
+                "DejaVu Sans",
+                "Arial",
+                "Helvetica",
+                "sans-serif",
+            ],
+            "font.size": 11.5,
             "svg.fonttype": "none",
         }
     )
@@ -133,9 +143,9 @@ def _style_axis(ax) -> None:
         ax.spines[spine].set_visible(False)
     for spine in ("left", "bottom"):
         ax.spines[spine].set_color(BORDER)
-        ax.spines[spine].set_linewidth(0.9)
-    ax.tick_params(colors=TEXT_SECONDARY, labelsize=8.5, length=3)
-    ax.grid(True, linestyle="--", linewidth=0.65, color=GRID, alpha=0.85)
+        ax.spines[spine].set_linewidth(1.0)
+    ax.tick_params(colors=TEXT_SECONDARY, labelsize=10.5, length=4)
+    ax.grid(True, linestyle="--", linewidth=0.7, color=GRID, alpha=0.85)
     ax.set_axisbelow(True)
 
 
@@ -147,59 +157,60 @@ def _short_date(date_str: str) -> str:
 
 
 def _render_empty_state(title: str, subtitle: str, tz_name: str) -> plt.Figure:
-    fig, ax = plt.subplots(figsize=(10.5, 5.2), dpi=150)
+    fig, ax = plt.subplots(figsize=(8.8, 4.7), dpi=150)
     fig.patch.set_facecolor(BG_CANVAS)
     _style_axis(ax)
     ax.set_xlim(0, 10)
     ax.set_ylim(0, 5)
     ax.set_xticks([2, 4, 6, 8])
-    ax.set_xticklabels(["Sem 1", "Sem 2", "Sem 3", "Sem 4"], color=TEXT_MUTED)
+    ax.set_xticklabels(["Sem 1", "Sem 2", "Sem 3", "Sem 4"], color=TEXT_SECONDARY, fontsize=10.5)
     ax.set_yticks([1, 2, 3, 4])
-    ax.set_yticklabels(["1h", "2h", "3h", "4h"], color=TEXT_MUTED)
+    ax.set_yticklabels(["1h", "2h", "3h", "4h"], color=TEXT_SECONDARY, fontsize=10.5)
 
     # Subtle placeholder baseline
-    ax.plot([0.5, 9.5], [1.2, 1.2], color=BORDER, linestyle=":", linewidth=1.1, alpha=0.6)
+    ax.plot([0.5, 9.5], [1.2, 1.2], color=BORDER, linestyle=":", linewidth=1.2, alpha=0.7)
 
     ax.text(
         5.0,
-        2.85,
+        2.95,
         EMPTY_STATE_MESSAGE,
         ha="center",
         va="center",
-        fontsize=11.5,
+        fontsize=12.0,
         fontweight="bold",
         color=TEXT_PRIMARY,
         bbox=dict(
             boxstyle="round,pad=0.65",
             facecolor=BG_ELEVATED,
             edgecolor=CYAN,
-            linewidth=1.1,
+            linewidth=1.2,
             alpha=0.95,
         ),
     )
     ax.text(
         5.0,
-        1.85,
+        1.8,
         subtitle,
         ha="center",
         va="center",
-        fontsize=9.0,
+        fontsize=10.5,
         color=TEXT_SECONDARY,
     )
 
+    plt.subplots_adjust(left=0.08, right=0.97, top=0.81, bottom=0.14)
     fig.text(
-        0.06,
-        0.94,
+        0.05,
+        0.92,
         title,
-        fontsize=13.5,
+        fontsize=15.5,
         fontweight="bold",
         color=TEXT_PRIMARY,
     )
     fig.text(
-        0.06,
-        0.025,
+        0.05,
+        0.03,
         f"Corte diario: 4:00 AM - 10:00 PM | Actualizado: {_now_label_12h(tz_name)} ({tz_name})",
-        fontsize=8.0,
+        fontsize=10.0,
         color=TEXT_MUTED,
     )
     return fig
@@ -244,9 +255,9 @@ def _render_study_hours_trend(payload: dict) -> plt.Figure:
         window = hours[max(0, idx - 2) : idx + 1]
         ma3.append(sum(window) / len(window))
 
-    fig = plt.figure(figsize=(11.2, 6.4), dpi=150)
+    fig = plt.figure(figsize=(8.8, 4.7), dpi=150)
     fig.patch.set_facecolor(BG_CANVAS)
-    gs = GridSpec(2, 1, figure=fig, height_ratios=[1.0, 2.25], hspace=0.28, top=0.82, bottom=0.14, left=0.08, right=0.96)
+    gs = GridSpec(2, 1, figure=fig, height_ratios=[1.0, 2.15], hspace=0.22, top=0.79, bottom=0.14, left=0.09, right=0.97)
 
     ax_top = fig.add_subplot(gs[0])
     ax_bot = fig.add_subplot(gs[1], sharex=ax_top)
@@ -259,25 +270,26 @@ def _render_study_hours_trend(payload: dict) -> plt.Figure:
     valid_pts = [(x, e) for x, e in zip(x_idx, energies) if e is not None]
     ax_top.set_ylim(0.6, 5.4)
     ax_top.set_yticks([1, 2, 3, 4, 5])
-    ax_top.set_yticklabels(["1 Bajo", "2", "3 Medio", "4", "5 Óptimo"], fontsize=8.0)
-    ax_top.set_ylabel("Energía", fontsize=8.5, color=AMBER)
+    ax_top.set_yticklabels(["1 Bajo", "2", "3 Medio", "4", "5 Óptimo"], fontsize=10.0)
+    ax_top.set_ylabel("Energía", fontsize=11.5, fontweight="bold", color=AMBER)
     if valid_pts:
         vx = [p[0] for p in valid_pts]
         vy = [p[1] for p in valid_pts]
         avg_energy = sum(vy) / len(vy)
-        ax_top.plot(vx, vy, color=AMBER, linewidth=2.0, marker="o", markersize=5.5, markerfacecolor="#fbbf24", markeredgecolor=BG_CANVAS, zorder=4, label="Energía diaria")
-        ax_top.fill_between(vx, 0.8, vy, color=AMBER, alpha=0.12)
-        ax_top.axhline(avg_energy, color=AMBER, linestyle=":", linewidth=1.0, alpha=0.65)
+        ax_top.plot(vx, vy, color=AMBER, linewidth=2.2, marker="o", markersize=6.0, markerfacecolor="#fbbf24", markeredgecolor=BG_CANVAS, zorder=4, label="Energía diaria")
+        ax_top.fill_between(vx, 0.8, vy, color=AMBER, alpha=0.14)
+        ax_top.axhline(avg_energy, color=AMBER, linestyle=":", linewidth=1.1, alpha=0.7)
         ax_top.text(
             0.99,
-            0.86,
+            0.88,
             f"Energía media: {avg_energy:.1f}/5",
             transform=ax_top.transAxes,
             ha="right",
             va="top",
-            fontsize=8.2,
+            fontsize=10.5,
+            fontweight="bold",
             color=AMBER,
-            bbox=dict(boxstyle="round,pad=0.25", facecolor=BG_ELEVATED, edgecolor=AMBER, linewidth=0.7),
+            bbox=dict(boxstyle="round,pad=0.28", facecolor=BG_ELEVATED, edgecolor=AMBER, linewidth=0.8),
         )
     else:
         ax_top.text(
@@ -287,7 +299,7 @@ def _render_study_hours_trend(payload: dict) -> plt.Figure:
             transform=ax_top.transAxes,
             ha="center",
             va="center",
-            fontsize=8.5,
+            fontsize=10.5,
             color=TEXT_MUTED,
         )
     plt.setp(ax_top.get_xticklabels(), visible=False)
@@ -302,7 +314,7 @@ def _render_study_hours_trend(payload: dict) -> plt.Figure:
         color=bar_colors,
         edgecolor="#082f49",
         linewidth=0.8,
-        alpha=0.9,
+        alpha=0.92,
         zorder=3,
         label="Horas de estudio",
     )
@@ -310,22 +322,22 @@ def _render_study_hours_trend(payload: dict) -> plt.Figure:
         x_idx,
         ma3,
         color=VIOLET,
-        linewidth=2.3,
+        linewidth=2.5,
         marker="o",
-        markersize=5.0,
+        markersize=5.5,
         markerfacecolor=TEXT_PRIMARY,
         markeredgecolor=VIOLET,
-        markeredgewidth=1.4,
+        markeredgewidth=1.5,
         zorder=5,
         label="Media móvil (3 días)",
     )
 
     max_h = max(hours) if hours else 1.0
-    y_ceil = max(2.5, max_h * 1.28)
+    y_ceil = max(2.5, max_h * 1.32)
     ax_bot.set_ylim(0, y_ceil)
-    ax_bot.set_ylabel("Horas de Estudio (h)", fontsize=9.0, color=CYAN)
+    ax_bot.set_ylabel("Horas (h)", fontsize=11.5, fontweight="bold", color=CYAN)
 
-    if len(x_idx) <= 18:
+    if len(x_idx) <= 14:
         for bar, h_val, ex_cnt in zip(bars, hours, exercises):
             if h_val > 0 or ex_cnt > 0:
                 lbl = f"{h_val:.1f}h" if ex_cnt == 0 else f"{h_val:.1f}h\n({ex_cnt} ej)"
@@ -335,22 +347,28 @@ def _render_study_hours_trend(payload: dict) -> plt.Figure:
                     lbl,
                     ha="center",
                     va="bottom",
-                    fontsize=7.3,
+                    fontsize=10.0,
+                    fontweight="bold",
                     color=TEXT_PRIMARY,
                 )
 
-    step = 1 if len(dates) <= 14 else max(2, len(dates) // 10)
+    step = 1 if len(dates) <= 12 else max(2, len(dates) // 9)
     tick_positions = x_idx[::step]
     tick_labels = [dates[i] for i in tick_positions]
     ax_bot.set_xticks(tick_positions)
-    ax_bot.set_xticklabels(tick_labels, rotation=25 if len(dates) > 9 else 0, ha="right" if len(dates) > 9 else "center")
+    ax_bot.set_xticklabels(
+        tick_labels,
+        rotation=20 if len(dates) > 7 else 0,
+        ha="right" if len(dates) > 7 else "center",
+        fontsize=10.5,
+    )
 
     leg = ax_bot.legend(
         loc="upper left",
         frameon=True,
         facecolor=BG_ELEVATED,
         edgecolor=BORDER,
-        fontsize=8.2,
+        fontsize=10.2,
     )
     for txt in leg.get_texts():
         txt.set_color(TEXT_PRIMARY)
@@ -359,25 +377,26 @@ def _render_study_hours_trend(payload: dict) -> plt.Figure:
     total_h = total_minutes / 60.0
     avg_h = total_h / len(sessions)
     fig.text(
-        0.08,
-        0.93,
-        "Tendencia de Estudio Diario y Energía (Unified Arena)",
-        fontsize=13.5,
+        0.05,
+        0.925,
+        "Tendencia de Estudio Diario y Energía",
+        fontsize=15.5,
         fontweight="bold",
         color=TEXT_PRIMARY,
     )
     fig.text(
-        0.08,
-        0.885,
+        0.05,
+        0.855,
         f"Total: {total_h:.1f}h  |  Promedio: {avg_h:.2f}h/día  |  Ejercicios: {total_exercises}  |  Sesiones: {len(sessions)}",
-        fontsize=9.2,
+        fontsize=11.5,
+        fontweight="semibold",
         color=CYAN,
     )
     fig.text(
-        0.08,
+        0.05,
         0.025,
         f"Bloques: 4:00 AM - 11:30 AM (cafeína) - 10:00 PM | Renderizado: {_now_label_12h(tz_name)} ({tz_name})",
-        fontsize=8.0,
+        fontsize=10.0,
         color=TEXT_MUTED,
     )
     return fig
@@ -475,7 +494,7 @@ def _render_arena_progress(payload: dict) -> plt.Figure:
     rows_rev = list(reversed(rows))
     y_pos = list(range(len(rows_rev)))
 
-    fig, ax = plt.subplots(figsize=(11.6, 6.2), dpi=150)
+    fig, ax = plt.subplots(figsize=(9.2, 5.0), dpi=150)
     fig.patch.set_facecolor(BG_CANVAS)
     _style_axis(ax)
 
@@ -486,21 +505,21 @@ def _render_arena_progress(payload: dict) -> plt.Figure:
     q_seg = [r["quizPct"] * 0.25 for r in rows_rev]
 
     # Background track bar (0..100%)
-    ax.barh(y_pos, [100.0] * len(rows_rev), height=0.56, color=BG_ELEVATED, edgecolor=BORDER, linewidth=0.7, zorder=1)
+    ax.barh(y_pos, [100.0] * len(rows_rev), height=0.58, color=BG_ELEVATED, edgecolor=BORDER, linewidth=0.8, zorder=1)
 
-    ax.barh(y_pos, r_seg, height=0.52, color=CYAN, edgecolor=BG_CANVAS, linewidth=0.6, zorder=2, label="Lectura (25%)")
+    ax.barh(y_pos, r_seg, height=0.54, color=CYAN, edgecolor=BG_CANVAS, linewidth=0.6, zorder=2, label="Lectura (25%)")
     left_v = r_seg
-    ax.barh(y_pos, v_seg, left=left_v, height=0.52, color=VIOLET, edgecolor=BG_CANVAS, linewidth=0.6, zorder=2, label="Video (25%)")
+    ax.barh(y_pos, v_seg, left=left_v, height=0.54, color=VIOLET, edgecolor=BG_CANVAS, linewidth=0.6, zorder=2, label="Video (25%)")
     left_e = [a + b for a, b in zip(left_v, v_seg)]
-    ax.barh(y_pos, e_seg, left=left_e, height=0.52, color=EMERALD, edgecolor=BG_CANVAS, linewidth=0.6, zorder=2, label="Ejercicios (25%)")
+    ax.barh(y_pos, e_seg, left=left_e, height=0.54, color=EMERALD, edgecolor=BG_CANVAS, linewidth=0.6, zorder=2, label="Ejercicios (25%)")
     left_q = [a + b for a, b in zip(left_e, e_seg)]
-    ax.barh(y_pos, q_seg, left=left_q, height=0.52, color=AMBER, edgecolor=BG_CANVAS, linewidth=0.6, zorder=2, label="Mini-Quizzes (25%)")
+    ax.barh(y_pos, q_seg, left=left_q, height=0.54, color=AMBER, edgecolor=BG_CANVAS, linewidth=0.6, zorder=2, label="Mini-Quizzes (25%)")
 
-    ax.set_xlim(0, 158)
+    ax.set_xlim(0, 185)
     ax.set_xticks([0, 25, 50, 75, 100])
-    ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"])
+    ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"], fontsize=10.5)
     ax.set_yticks(y_pos)
-    ax.set_yticklabels([r["label"] for r in rows_rev], fontsize=9.3, fontweight="bold", color=TEXT_PRIMARY)
+    ax.set_yticklabels([r["label"] for r in rows_rev], fontsize=11.0, fontweight="bold", color=TEXT_PRIMARY)
 
     for y, r in zip(y_pos, rows_rev):
         summary_txt = (
@@ -516,7 +535,8 @@ def _render_arena_progress(payload: dict) -> plt.Figure:
             summary_txt,
             va="center",
             ha="left",
-            fontsize=8.2,
+            fontsize=10.0,
+            fontweight="semibold",
             color=TEXT_PRIMARY if r["overallPct"] > 0 else TEXT_MUTED,
         )
 
@@ -527,33 +547,34 @@ def _render_arena_progress(payload: dict) -> plt.Figure:
         frameon=True,
         facecolor=BG_ELEVATED,
         edgecolor=BORDER,
-        fontsize=8.1,
-        bbox_to_anchor=(1.0, 1.11),
+        fontsize=10.0,
+        bbox_to_anchor=(1.0, 1.13),
     )
     for txt in leg.get_texts():
         txt.set_color(TEXT_PRIMARY)
 
-    plt.subplots_adjust(left=0.17, right=0.97, top=0.80, bottom=0.13)
+    plt.subplots_adjust(left=0.20, right=0.97, top=0.77, bottom=0.13)
     fig.text(
         0.04,
         0.93,
-        "Desglose de Dominio por Arena (Lectura · Video · Ejercicios · Mini-Quizzes)",
-        fontsize=13.0,
+        "Desglose de Dominio por Arena (Lectura · Video · Ejercicios · Quizzes)",
+        fontsize=15.0,
         fontweight="bold",
         color=TEXT_PRIMARY,
     )
     fig.text(
         0.04,
-        0.885,
+        0.865,
         f"Maestría Global Promedio: {avg_overall:.1f}%  |  7 Arenas Activas  |  238 Ítems Totales",
-        fontsize=9.0,
+        fontsize=11.5,
+        fontweight="semibold",
         color=EMERALD,
     )
     fig.text(
         0.04,
         0.025,
         f"Rutina 2027: 4:00 AM - 10:00 PM | Actualizado: {_now_label_12h(tz_name)} ({tz_name})",
-        fontsize=8.0,
+        fontsize=10.0,
         color=TEXT_MUTED,
     )
     return fig
@@ -582,7 +603,7 @@ def _render_milestone_velocity(payload: dict) -> plt.Figure:
             tz_name,
         )
 
-    fig, ax = plt.subplots(figsize=(11.2, 5.8), dpi=150)
+    fig, ax = plt.subplots(figsize=(8.8, 4.7), dpi=150)
     fig.patch.set_facecolor(BG_CANVAS)
     _style_axis(ax)
 
@@ -604,27 +625,27 @@ def _render_milestone_velocity(payload: dict) -> plt.Figure:
             x_idx,
             cum_ex,
             color=CYAN,
-            linewidth=2.6,
+            linewidth=2.8,
             drawstyle="steps-post",
             marker="o",
-            markersize=6.0,
+            markersize=6.5,
             markerfacecolor=EMERALD,
             markeredgecolor=BG_CANVAS,
-            markeredgewidth=1.2,
+            markeredgewidth=1.4,
             zorder=4,
             label="Ejercicios acumulados",
         )
-        ax.fill_between(x_idx, 0, cum_ex, step="post", color=CYAN, alpha=0.14)
+        ax.fill_between(x_idx, 0, cum_ex, step="post", color=CYAN, alpha=0.15)
 
         # Overlay milestone callout badges along trajectory
-        ms_to_annotate = completed_ms[:6]
+        ms_to_annotate = completed_ms[:5]
         for idx, m in enumerate(ms_to_annotate):
             pos_x = min(len(x_idx) - 1, max(0, int((idx + 1) * len(x_idx) / (len(ms_to_annotate) + 1))))
             pos_y = cum_ex[pos_x]
             short_title = str(m.get("title") or m.get("id") or "Hito")[:22]
             ts_12h = format_iso_time_12h(m.get("completedAt"), tz_name)
             badge_text = f"{short_title}\n({ts_12h})" if ts_12h else short_title
-            offset_y = (max_y * 0.14) if idx % 2 == 0 else -(max_y * 0.16)
+            offset_y = (max_y * 0.16) if idx % 2 == 0 else -(max_y * 0.18)
             target_y = max(0.5, min(max_y * 1.18, pos_y + offset_y))
             ax.annotate(
                 badge_text,
@@ -632,23 +653,28 @@ def _render_milestone_velocity(payload: dict) -> plt.Figure:
                 xytext=(pos_x, target_y),
                 ha="center",
                 va="center",
-                fontsize=7.6,
+                fontsize=10.0,
                 fontweight="bold",
                 color=TEXT_PRIMARY,
-                bbox=dict(boxstyle="round,pad=0.35", facecolor=BG_ELEVATED, edgecolor=EMERALD, linewidth=1.0),
-                arrowprops=dict(arrowstyle="->", color=EMERALD, lw=1.0),
+                bbox=dict(boxstyle="round,pad=0.35", facecolor=BG_ELEVATED, edgecolor=EMERALD, linewidth=1.1),
+                arrowprops=dict(arrowstyle="->", color=EMERALD, lw=1.1),
                 zorder=6,
             )
 
-        step = 1 if len(labels) <= 12 else max(2, len(labels) // 10)
+        step = 1 if len(labels) <= 10 else max(2, len(labels) // 8)
         ticks = x_idx[::step]
         ax.set_xticks(ticks)
-        ax.set_xticklabels([labels[i] for i in ticks], rotation=20 if len(labels) > 8 else 0)
+        ax.set_xticklabels(
+            [labels[i] for i in ticks],
+            rotation=20 if len(labels) > 7 else 0,
+            ha="right" if len(labels) > 7 else "center",
+            fontsize=10.5,
+        )
         ax.set_ylim(0, max(5, max_y * 1.32))
-        ax.set_ylabel("Progreso Acumulado (ítems)", fontsize=9.0, color=CYAN)
+        ax.set_ylabel("Progreso Acumulado (ítems)", fontsize=11.5, fontweight="bold", color=CYAN)
     else:
         # Milestone-only trajectory
-        ordered_ms = milestones[:14]
+        ordered_ms = milestones[:12]
         x_idx = list(range(len(ordered_ms)))
         cum_pct = []
         done_so_far = 0
@@ -662,16 +688,16 @@ def _render_milestone_velocity(payload: dict) -> plt.Figure:
             x_idx,
             cum_pct,
             color=INDIGO,
-            linewidth=2.5,
+            linewidth=2.6,
             drawstyle="steps-post",
             zorder=3,
             label="Trayectoria de hitos",
         )
-        ax.fill_between(x_idx, 0, cum_pct, step="post", color=INDIGO, alpha=0.16)
+        ax.fill_between(x_idx, 0, cum_pct, step="post", color=INDIGO, alpha=0.18)
         for idx, (m, y_val) in enumerate(zip(ordered_ms, cum_pct)):
             st = str(m.get("status") or "pending").lower()
             node_col = EMERALD if st == "completed" else (AMBER if st == "in_progress" else TEXT_MUTED)
-            ax.scatter([idx], [y_val], s=75, color=node_col, edgecolor=BG_CANVAS, linewidth=1.3, zorder=5)
+            ax.scatter([idx], [y_val], s=85, color=node_col, edgecolor=BG_CANVAS, linewidth=1.4, zorder=5)
             if st == "completed":
                 short_title = str(m.get("title") or m.get("id") or "")[:18]
                 ts_12h = format_iso_time_12h(m.get("completedAt"), tz_name)
@@ -679,42 +705,49 @@ def _render_milestone_velocity(payload: dict) -> plt.Figure:
                 ax.annotate(
                     lbl,
                     xy=(idx, y_val),
-                    xytext=(idx, min(108, y_val + (12 if idx % 2 == 0 else -14))),
+                    xytext=(idx, min(108, y_val + (14 if idx % 2 == 0 else -16))),
                     ha="center",
-                    fontsize=7.4,
+                    fontsize=10.0,
+                    fontweight="bold",
                     color=TEXT_PRIMARY,
-                    bbox=dict(boxstyle="round,pad=0.3", facecolor=BG_ELEVATED, edgecolor=EMERALD, linewidth=0.9),
-                    arrowprops=dict(arrowstyle="->", color=EMERALD, lw=0.9),
+                    bbox=dict(boxstyle="round,pad=0.32", facecolor=BG_ELEVATED, edgecolor=EMERALD, linewidth=1.0),
+                    arrowprops=dict(arrowstyle="->", color=EMERALD, lw=1.0),
                 )
         ax.set_xticks(x_idx)
-        ax.set_xticklabels([str(m.get("id") or f"M{i+1}")[:14] for i, m in enumerate(ordered_ms)], rotation=28, ha="right", fontsize=8.0)
+        ax.set_xticklabels(
+            [str(m.get("id") or f"M{i+1}")[:14] for i, m in enumerate(ordered_ms)],
+            rotation=24,
+            ha="right",
+            fontsize=10.0,
+        )
         ax.set_ylim(-5, 118)
-        ax.set_ylabel("Avance de Hitos (%)", fontsize=9.0, color=CYAN)
+        ax.set_ylabel("Avance de Hitos (%)", fontsize=11.5, fontweight="bold", color=CYAN)
 
-    plt.subplots_adjust(left=0.09, right=0.96, top=0.80, bottom=0.18)
+    plt.subplots_adjust(left=0.09, right=0.97, top=0.79, bottom=0.15)
     total_ms_count = len(milestones)
     done_ms_count = len(completed_ms)
     vel = (total_ex / max(1, len(sessions))) if sessions else 0.0
     fig.text(
-        0.06,
-        0.93,
+        0.05,
+        0.925,
         "Velocidad de Hitos y Trayectoria de Checkpoints",
-        fontsize=13.5,
+        fontsize=15.5,
         fontweight="bold",
         color=TEXT_PRIMARY,
     )
     fig.text(
-        0.06,
-        0.88,
+        0.05,
+        0.855,
         f"Hitos Completados: {done_ms_count}/{total_ms_count}  |  Velocidad: {vel:.1f} ítems/sesión  |  Ventana: 4:00 AM - 10:00 PM",
-        fontsize=9.2,
+        fontsize=11.5,
+        fontweight="semibold",
         color=EMERALD,
     )
     fig.text(
-        0.06,
+        0.05,
         0.025,
         f"Actualizado: {_now_label_12h(tz_name)} ({tz_name})",
-        fontsize=8.0,
+        fontsize=10.0,
         color=TEXT_MUTED,
     )
     return fig
@@ -750,7 +783,7 @@ def render_chart_bytes(payload: dict) -> bytes:
             facecolor=BG_CANVAS,
             edgecolor="none",
             bbox_inches="tight",
-            pad_inches=0.25,
+            pad_inches=0.12,
         )
     finally:
         plt.close(fig)
@@ -758,7 +791,88 @@ def render_chart_bytes(payload: dict) -> bytes:
     return buf.getvalue()
 
 
+def _write_worker_line(out_stream, obj: dict) -> None:
+    out_stream.write(json.dumps(obj, separators=(",", ":")) + "\n")
+    out_stream.flush()
+
+
+def run_worker() -> int:
+    protocol_out = sys.__stdout__
+    sys.stdout = sys.stderr
+    _configure_theme()
+
+    while True:
+        line = sys.stdin.readline()
+        if not line:
+            break
+        raw = line.strip()
+        if not raw:
+            continue
+
+        req_id = None
+        try:
+            envelope = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            _write_worker_line(
+                protocol_out,
+                {
+                    "id": req_id,
+                    "ok": False,
+                    "status": 400,
+                    "code": "INVALID_CHART_REQUEST",
+                    "error": f"Invalid JSON input: {exc}",
+                },
+            )
+            continue
+
+        if isinstance(envelope, dict) and "payload" in envelope:
+            req_id = envelope.get("id")
+            payload = envelope.get("payload")
+        else:
+            if isinstance(envelope, dict):
+                req_id = envelope.get("id")
+            payload = envelope
+
+        try:
+            data = render_chart_bytes(payload)
+            b64 = base64.b64encode(data).decode("ascii")
+            fmt = str((payload or {}).get("format") or "svg").strip().lower()
+            if fmt == "png":
+                gc.collect()
+            _write_worker_line(
+                protocol_out,
+                {"id": req_id, "ok": True, "b64": b64},
+            )
+        except ValueError as exc:
+            _write_worker_line(
+                protocol_out,
+                {
+                    "id": req_id,
+                    "ok": False,
+                    "status": 400,
+                    "code": "INVALID_CHART_REQUEST",
+                    "error": f"Validation error: {exc}",
+                },
+            )
+        except Exception as exc:
+            _write_worker_line(
+                protocol_out,
+                {
+                    "id": req_id,
+                    "ok": False,
+                    "status": 500,
+                    "code": "CHART_RENDER_FAILED",
+                    "error": f"Chart render error: {exc}",
+                },
+            )
+
+    return 0
+
+
 def main() -> int:
+    if "--worker" in sys.argv[1:]:
+        return run_worker()
+
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw or "{}")

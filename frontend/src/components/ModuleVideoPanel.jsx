@@ -142,15 +142,15 @@ export default function ModuleVideoPanel({
       className="mt-8 pt-6 border-t border-slate-800/90 space-y-5"
     >
       {/* Step 2 Header + Video Completed Toggle */}
-      <div className="rounded-xl border border-rose-500/25 bg-gradient-to-br from-slate-900/95 via-slate-900/90 to-rose-950/20 p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/35">
+      <div className="rounded-xl border border-rose-500/25 bg-gradient-to-br from-slate-900/95 via-slate-900/90 to-rose-950/20 p-4 sm:p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/35">
               <Video className="w-3.5 h-3.5" />
               <span>Paso 2 · Video &amp; Mini-Quiz</span>
             </span>
             {videoMiniQuizzes.length > 0 && (
-              <span className="text-[11px] font-mono tabular-nums text-slate-400">
+              <span className="text-xs font-mono tabular-nums text-slate-300">
                 Mini-Quiz: {passedQuizCount}/{videoMiniQuizzes.length} ✓
               </span>
             )}
@@ -182,7 +182,7 @@ export default function ModuleVideoPanel({
 
         {/* Multi-video Selector Pills */}
         {safeVideos.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {safeVideos.map((vid, idx) => {
               const isSelected = idx === selectedVideoIdx;
               return (
@@ -190,17 +190,17 @@ export default function ModuleVideoPanel({
                   key={vid.url || idx}
                   type="button"
                   onClick={() => setSelectedVideoIdx(idx)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition cursor-pointer max-w-full ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer max-w-full ${
                     isSelected
                       ? 'bg-rose-500/20 border-rose-400/60 text-rose-100'
-                      : 'bg-slate-950/80 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                      : 'bg-slate-950/80 border-slate-800 text-slate-300 hover:text-slate-100 hover:border-slate-700'
                   }`}
                 >
                   <PlayCircle className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate max-w-[260px]">
                     Video {idx + 1}: {vid.title}
                   </span>
-                  <span className="text-[10px] font-mono uppercase opacity-80 shrink-0">
+                  <span className="text-xs font-mono uppercase opacity-80 shrink-0">
                     {(vid.lang || 'EN').toUpperCase()}
                   </span>
                 </button>
@@ -230,16 +230,16 @@ export default function ModuleVideoPanel({
               </div>
             )}
 
-            <div className="flex flex-wrap items-start justify-between gap-2 text-xs">
-              <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex flex-wrap items-start justify-between gap-3 text-[13px]">
+              <div className="min-w-0 flex-1 space-y-1">
                 <div className="font-semibold text-slate-100 leading-snug">
                   {activeVideo.title}
                 </div>
-                <div className="text-[11px] font-mono text-slate-400">
+                <div className="text-xs font-mono text-slate-400">
                   {activeVideo.channel} · {(activeVideo.lang || 'EN').toUpperCase()}
                 </div>
                 {activeVideo.summary && (
-                  <p className="text-[12px] text-slate-300 leading-relaxed pt-0.5">
+                  <p className="text-[13px] text-slate-300 leading-relaxed pt-0.5">
                     {activeVideo.summary}
                   </p>
                 )}
@@ -249,38 +249,38 @@ export default function ModuleVideoPanel({
                 href={activeVideo.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[11px] font-mono text-slate-300 hover:text-rose-200 transition shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 hover:text-rose-200 transition shrink-0"
               >
                 <span>Abrir en YouTube</span>
-                <ExternalLink className="w-3 h-3" />
+                <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
           </div>
         ) : (
-          <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-xs text-slate-400">
+          <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5 text-[13px] text-slate-400">
             Sin video asignado aún para este módulo.
           </div>
         )}
       </div>
 
       {/* Video Mini-Quiz Section */}
-      <div className="rounded-xl border border-indigo-500/25 bg-slate-900/70 p-4 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
-          <div className="flex items-center gap-2 text-xs font-bold text-indigo-200">
+      <div className="rounded-xl border border-indigo-500/25 bg-slate-900/70 p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+          <div className="flex items-center gap-2 text-[13px] font-bold text-indigo-200">
             <Sparkles className="w-4 h-4 text-indigo-400" />
             <span>Mini-Quiz del Video ({videoMiniQuizzes.length} preguntas)</span>
           </div>
           {loadingFlow ? (
-            <span className="text-[11px] font-mono text-slate-400">Cargando flujo...</span>
+            <span className="text-xs font-mono text-slate-400">Cargando flujo...</span>
           ) : (
-            <span className="text-[11px] font-mono tabular-nums text-emerald-300">
+            <span className="text-xs font-mono tabular-nums text-emerald-300">
               {passedQuizCount}/{videoMiniQuizzes.length} aprobadas
             </span>
           )}
         </div>
 
         {videoMiniQuizzes.length === 0 ? (
-          <div className="flex items-center gap-2 text-xs text-slate-400 py-2">
+          <div className="flex items-center gap-2 text-[13px] text-slate-400 py-2">
             <HelpCircle className="w-4 h-4 text-slate-500 shrink-0" />
             <span>
               {loadingFlow
@@ -305,23 +305,23 @@ export default function ModuleVideoPanel({
               return (
                 <div
                   key={q.id}
-                  className="rounded-xl border border-slate-800/90 bg-slate-950/75 p-3.5 space-y-3"
+                  className="rounded-xl border border-slate-800/90 bg-slate-950/75 p-4 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 text-[10px] font-mono text-slate-400">
-                        <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-indigo-300 font-bold">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
+                        <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-indigo-300 font-bold">
                           V{qIdx + 1}
                         </span>
                         <span>{isMulti ? 'Multi-Select' : q.type === 'true_false' ? 'Verdadero / Falso' : 'Opción Única'}</span>
                         {isAlreadyPassed && (
                           <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
-                            <CheckCircle2 className="w-3 h-3" />
+                            <CheckCircle2 className="w-3.5 h-3.5" />
                             Dominada
                           </span>
                         )}
                       </div>
-                      <p className="text-[13px] font-semibold text-slate-100 leading-snug">
+                      <p className="text-[14px] font-semibold text-slate-100 leading-snug">
                         {q.question}
                       </p>
                     </div>
@@ -330,7 +330,7 @@ export default function ModuleVideoPanel({
                   <div
                     role={isMulti ? 'group' : 'radiogroup'}
                     aria-label={q.question}
-                    className="space-y-1.5"
+                    className="space-y-2"
                   >
                     {(q.options || []).map((opt) => {
                       const isSel = selected.includes(opt.id);
@@ -351,7 +351,7 @@ export default function ModuleVideoPanel({
                         <label
                           key={opt.id}
                           htmlFor={inputId}
-                          className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs transition cursor-pointer ${cls}`}
+                          className={`flex items-start gap-2.5 p-3 rounded-lg border text-[13px] transition cursor-pointer ${cls}`}
                         >
                           <input
                             id={inputId}
@@ -359,17 +359,17 @@ export default function ModuleVideoPanel({
                             type={isMulti ? 'checkbox' : 'radio'}
                             checked={isSel}
                             onChange={() => handleToggleOption(q, opt.id)}
-                            className="mt-0.5 accent-indigo-500 cursor-pointer shrink-0"
+                            className="mt-1 accent-indigo-500 cursor-pointer shrink-0"
                           />
                           <span className="font-mono font-bold text-indigo-300 shrink-0">
                             {opt.id}.
                           </span>
                           <span className="flex-1 leading-relaxed">{opt.text}</span>
                           {fb && isRight && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                           )}
                           {fb && isWrong && (
-                            <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+                            <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                           )}
                         </label>
                       );
@@ -381,22 +381,22 @@ export default function ModuleVideoPanel({
                       type="button"
                       disabled={isSubmitting || selected.length === 0}
                       onClick={() => handleSubmitMiniQuiz(q)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-45 transition cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-45 transition cursor-pointer"
                     >
-                      <Send className="w-3 h-3" />
+                      <Send className="w-3.5 h-3.5" />
                       <span>{isSubmitting ? 'Verificando...' : 'Comprobar'}</span>
                     </button>
                   </div>
 
                   {err && (
-                    <div className="rounded-lg bg-rose-950/40 border border-rose-700/60 p-2.5 text-[11px] font-mono text-rose-200">
+                    <div className="rounded-lg bg-rose-950/40 border border-rose-700/60 p-3 text-xs font-mono text-rose-200">
                       {err}
                     </div>
                   )}
 
                   {fb && (
                     <div
-                      className={`rounded-lg border p-3 space-y-2 text-xs ${
+                      className={`rounded-lg border p-3.5 space-y-2 text-[13px] ${
                         fb.isCorrect
                           ? 'border-emerald-500/45 bg-emerald-950/25'
                           : 'border-rose-500/45 bg-rose-950/25'
@@ -409,20 +409,20 @@ export default function ModuleVideoPanel({
                             : `Incorrecto — Correcta: ${(fb.correctOptionIds || []).join(', ')}`}
                         </span>
                         {fb.scoreSummary && (
-                          <span className="font-mono text-[11px] text-slate-300 tabular-nums">
+                          <span className="font-mono text-xs text-slate-300 tabular-nums">
                             {fb.scoreSummary.correct}/{fb.scoreSummary.total}
                           </span>
                         )}
                       </div>
                       {fb.explanation && (
-                        <div className="text-[12px] text-slate-200 leading-relaxed prose prose-invert prose-xs max-w-none">
+                        <div className="text-[13px] text-slate-200 leading-relaxed prose prose-invert prose-sm max-w-none">
                           <ReactMarkdown remarkPlugins={[remarkGfm]}>
                             {fb.explanation}
                           </ReactMarkdown>
                         </div>
                       )}
                       {fb.persisted === false && (
-                        <div className="flex items-center gap-1.5 text-[11px] font-mono text-amber-300">
+                        <div className="flex items-center gap-1.5 text-xs font-mono text-amber-300">
                           <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
                           <span>
                             {writeProtected && !ownerUnlocked

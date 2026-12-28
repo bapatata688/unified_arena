@@ -213,6 +213,34 @@ export async function recordSubmission(entry, baseDir) {
   return entry;
 }
 
+function normalizePgRecentSubmissionRow(row) {
+  const created =
+    typeof row.created_at === 'string'
+      ? row.created_at
+      : row.created_at instanceof Date
+        ? row.created_at.toISOString().replace('T', ' ').slice(0, 19)
+        : String(row.created_at || '');
+  const base = {
+    timestamp: created,
+    arena: row.arena,
+    problemId: row.problem_id,
+    problemTitle: row.problem_title || '',
+    topicId: row.topic_id || '',
+    difficulty: row.difficulty || '',
+    status: row.status,
+    executionTimeMs: Number(row.execution_time_ms ?? 0),
+    error: row.error_text || null,
+  };
+  if (row.arena === 'sql') {
+    base.rowCount = Number(row.row_count ?? 0);
+  } else {
+    base.peakMemoryBytes = Number(row.peak_memory_bytes ?? 0);
+    base.passedTests = Number(row.passed_tests ?? 0);
+    base.totalTests = Number(row.total_tests ?? 0);
+  }
+  return base;
+}
+
 export async function fetchSubmissionsPg(arena) {
   await ensureAppSchema();
   const res = arena
@@ -222,6 +250,66 @@ export async function fetchSubmissionsPg(arena) {
       )
     : await query(`SELECT * FROM public.arena_submissions ORDER BY created_at ASC, id ASC`);
   return res.rows.map(normalizePgSubmissionRow);
+}
+
+export async function fetchSubmissionSummaryPg({ arena, allowedProblemIds } = {}) {
+  await ensureAppSchema();
+
+  const clauses = [];
+  const params = [];
+  if (arena) {
+    params.push(arena);
+    clauses.push(`arena = $${params.length}`);
+  }
+  let impossibleFilter = false;
+  if (Array.isArray(allowedProblemIds)) {
+    if (allowedProblemIds.length === 0) {
+      impossibleFilter = true;
+    } else {
+      params.push(allowedProblemIds);
+      clauses.push(`problem_id = ANY($${params.length}::text[])`);
+    }
+  }
+  const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+
+  const countsPromise = query(
+    `SELECT arena, problem_id, status, COUNT(*)::int AS cnt
+     FROM public.arena_submissions
+     GROUP BY arena, problem_id, status`
+  );
+
+  const recentPromise = impossibleFilter
+    ? Promise.resolve({ rows: [] })
+    : query(
+        `SELECT arena, problem_id, problem_title, topic_id, difficulty, status,
+                execution_time_ms, peak_memory_bytes, passed_tests, total_tests,
+                error_text, row_count, created_at
+         FROM public.arena_submissions
+         ${whereSql}
+         ORDER BY created_at DESC, id DESC
+         LIMIT 20`,
+        params
+      );
+
+  const [countsRes, recentRes] = await Promise.all([countsPromise, recentPromise]);
+
+  return {
+    countsByProblemStatus: countsRes.rows.map((r) => ({
+      arena: r.arena,
+      problemId: r.problem_id,
+      status: r.status,
+      count: Number(r.cnt ?? 0),
+    })),
+    recentSubmissions: recentRes.rows.map(normalizePgRecentSubmissionRow),
+  };
+}
+
+export async function fetchSolvedProblemIdsPg() {
+  await ensureAppSchema();
+  const res = await query(
+    `SELECT DISTINCT problem_id FROM public.arena_submissions WHERE status = 'ACCEPTED'`
+  );
+  return new Set(res.rows.map((r) => r.problem_id));
 }
 
 export async function recordQuizAttempt(
@@ -293,6 +381,10 @@ export async function recordQuizAttempt(
   state.quizAttempts.push(attempt);
   writeLocalState(state, baseDir);
   return attempt;
+}
+
+export async function getAllQuizAttempts(baseDir) {
+  return getQuizAttempts({ quizKind: 'all' }, baseDir);
 }
 
 export async function getQuizAttempts(
@@ -890,19 +982,28 @@ export async function getProgressState(baseDir) {
       probRes,
       milestones,
       dailySessions,
-      quizAttempts,
-      videoQuizAttempts,
-      postExerciseQuizAttempts,
+      allQuizAttempts,
       moduleProgress,
     ] = await Promise.all([
       query(`SELECT * FROM public.arena_problem_progress`),
       getMilestoneStates(baseDir),
       getDailySessions({ limit: 30 }, baseDir),
-      getQuizAttempts({ quizKind: 'arena' }, baseDir),
-      getQuizAttempts({ quizKind: 'video' }, baseDir),
-      getQuizAttempts({ quizKind: 'post_exercise' }, baseDir),
+      getAllQuizAttempts(baseDir),
       getModuleProgress({}, baseDir),
     ]);
+    const quizAttempts = [];
+    const videoQuizAttempts = [];
+    const postExerciseQuizAttempts = [];
+    for (const att of allQuizAttempts) {
+      const kind = att.quizKind || 'arena';
+      if (kind === 'video') {
+        videoQuizAttempts.push(att);
+      } else if (kind === 'post_exercise') {
+        postExerciseQuizAttempts.push(att);
+      } else {
+        quizAttempts.push(att);
+      }
+    }
     const problems = {};
     for (const r of probRes.rows) {
       problems[r.problem_id] = {

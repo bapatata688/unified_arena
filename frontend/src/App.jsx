@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookMarked,
@@ -12,26 +12,100 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import CodeEditor from './components/CodeEditor.jsx';
 import ConsoleOutput from './components/ConsoleOutput.jsx';
 import Navbar from './components/Navbar.jsx';
-import NotebookViewer from './components/NotebookViewer.jsx';
-import PostExerciseQuizModal from './components/PostExerciseQuizModal.jsx';
 import ProblemDescription from './components/ProblemDescription.jsx';
-import QuizPanel from './components/QuizPanel.jsx';
-import RoadmapView from './components/RoadmapView.jsx';
 import SocraticTutor from './components/SocraticTutor.jsx';
 import StudyGuide from './components/StudyGuide.jsx';
-import TelemetryModal from './components/TelemetryModal.jsx';
 import { ARENA_MAP, getSqlDialectLabel } from './constants/arenas.js';
 import {
   apiFetch,
+  cachedApiJson,
   clearArenaWriteKey,
   fetchModuleFlow,
   hasArenaWriteKey,
+  invalidateApiCache,
+  prefetchApiJson,
   saveModuleProgress,
   setArenaWriteKey,
 } from './lib/api.js';
+
+const loadCodeEditor = () => import('./components/CodeEditor.jsx');
+const loadRoadmapView = () => import('./components/RoadmapView.jsx');
+const loadQuizPanel = () => import('./components/QuizPanel.jsx');
+const loadPostExerciseQuizModal = () => import('./components/PostExerciseQuizModal.jsx');
+const loadNotebookViewer = () => import('./components/NotebookViewer.jsx');
+const loadTelemetryModal = () => import('./components/TelemetryModal.jsx');
+
+const CodeEditor = lazy(loadCodeEditor);
+const RoadmapView = lazy(loadRoadmapView);
+const QuizPanel = lazy(loadQuizPanel);
+const PostExerciseQuizModal = lazy(loadPostExerciseQuizModal);
+const NotebookViewer = lazy(loadNotebookViewer);
+const TelemetryModal = lazy(loadTelemetryModal);
+
+function EditorSkeleton() {
+  return (
+    <div className="h-full flex flex-col bg-[#060913] animate-pulse">
+      <div className="h-9 px-3 bg-slate-900/85 border-b border-slate-800/90 flex items-center justify-between">
+        <div className="h-3.5 w-32 rounded bg-slate-800" />
+        <div className="h-6 w-16 rounded bg-slate-800" />
+      </div>
+      <div className="flex-1 p-5 space-y-3">
+        <div className="h-3.5 w-3/5 rounded bg-slate-900" />
+        <div className="h-3.5 w-4/5 rounded bg-slate-900" />
+        <div className="h-3.5 w-2/5 rounded bg-slate-900" />
+        <div className="h-3.5 w-3/4 rounded bg-slate-900" />
+      </div>
+    </div>
+  );
+}
+
+function RoadmapSkeleton() {
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto bg-[#060913] p-6 animate-pulse">
+      <div className="max-w-7xl mx-auto space-y-5">
+        <div className="h-24 rounded-2xl bg-slate-900/80 border border-slate-800/80" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="h-32 rounded-xl bg-slate-900/70 border border-slate-800/80" />
+          <div className="h-32 rounded-xl bg-slate-900/70 border border-slate-800/80" />
+          <div className="h-32 rounded-xl bg-slate-900/70 border border-slate-800/80" />
+        </div>
+        <div className="h-64 rounded-2xl bg-slate-900/60 border border-slate-800/80" />
+      </div>
+    </div>
+  );
+}
+
+function QuizPanelSkeleton() {
+  return (
+    <div className="h-full flex flex-col bg-[#060913] animate-pulse">
+      <div className="h-10 px-4 bg-slate-900/90 border-b border-slate-800/90 flex items-center justify-between">
+        <div className="h-5 w-32 rounded bg-slate-800" />
+        <div className="h-5 w-20 rounded bg-slate-800" />
+      </div>
+      <div className="flex-1 p-6 max-w-3xl w-full mx-auto space-y-4">
+        <div className="h-28 rounded-xl bg-slate-900/80 border border-slate-800" />
+        <div className="h-6 w-3/4 rounded bg-slate-900" />
+        <div className="space-y-2.5">
+          <div className="h-12 rounded-xl bg-slate-900/70 border border-slate-800" />
+          <div className="h-12 rounded-xl bg-slate-900/70 border border-slate-800" />
+          <div className="h-12 rounded-xl bg-slate-900/70 border border-slate-800" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NotebookSkeleton() {
+  return (
+    <div className="h-full flex flex-col bg-[#060913]/60 animate-pulse p-5 space-y-4">
+      <div className="h-9 rounded-lg bg-slate-900/80 border border-slate-800" />
+      <div className="h-36 rounded-xl bg-slate-900/70 border border-slate-800" />
+      <div className="h-28 rounded-xl bg-slate-900/70 border border-slate-800" />
+    </div>
+  );
+}
 
 const ACTIVE_ARENA_KEY = 'unified_arena_active_arena';
 const ACTIVE_TRACK_KEY = 'unified_arena_active_track';
@@ -217,11 +291,11 @@ export default function App() {
   const dirtyMapRef = useRef(new Map());
   const catalogRequestIdRef = useRef(0);
 
-  const refreshTelemetry = useCallback(async () => {
+  const refreshTelemetry = useCallback(async (force = false) => {
     try {
-      const res = await apiFetch('/api/telemetry');
-      if (res.ok) {
-        setTelemetrySummary(await res.json());
+      const data = await cachedApiJson('/api/telemetry', { ttlMs: 30_000, force });
+      if (data) {
+        setTelemetrySummary(data);
       }
     } catch {
       // Ignore transient startup errors
@@ -299,9 +373,11 @@ export default function App() {
       return;
     }
     try {
-      const res = await apiFetch(`/api/problems/${encodeURIComponent(problemId)}`);
-      if (!res.ok) return;
-      const detail = await res.json();
+      const detail = await cachedApiJson(
+        `/api/problems/${encodeURIComponent(problemId)}`,
+        { ttlMs: 300_000 }
+      );
+      if (!detail) return;
       setCurrentProblem(detail);
       const probArena = detail.arena || 'sql';
       localStorage.setItem(lastProblemKey(probArena), detail.id);
@@ -358,14 +434,17 @@ export default function App() {
         }
 
         if (isQuiz) {
-          const [topicsRes, quizzesRes] = await Promise.all([
-            apiFetch(`/api/topics?${topicParams.toString()}`),
-            apiFetch(`/api/quizzes?${itemParams.toString()}`),
+          const [rawTopics, rawQuizzes] = await Promise.all([
+            cachedApiJson(`/api/topics?${topicParams.toString()}`, { ttlMs: 300_000 }).catch(
+              () => []
+            ),
+            cachedApiJson(`/api/quizzes?${itemParams.toString()}`, { ttlMs: 30_000 }).catch(
+              () => []
+            ),
           ]);
           if (requestId !== catalogRequestIdRef.current) return null;
 
-          const nextTopics = topicsRes.ok ? await topicsRes.json() : [];
-          const rawQuizzes = quizzesRes.ok ? await quizzesRes.json() : [];
+          const nextTopics = Array.isArray(rawTopics) ? rawTopics : [];
           const nextQuizzes = Array.isArray(rawQuizzes)
             ? rawQuizzes
             : rawQuizzes?.quizzes || [];
@@ -404,14 +483,18 @@ export default function App() {
           return { items: [], topics: nextTopics, selectedItem: null };
         }
 
-        const [topicsRes, problemsRes] = await Promise.all([
-          apiFetch(`/api/topics?${topicParams.toString()}`),
-          apiFetch(`/api/problems?${itemParams.toString()}`),
+        const [rawTopics, rawProblems] = await Promise.all([
+          cachedApiJson(`/api/topics?${topicParams.toString()}`, { ttlMs: 300_000 }).catch(
+            () => []
+          ),
+          cachedApiJson(`/api/problems?${itemParams.toString()}`, { ttlMs: 300_000 }).catch(
+            () => []
+          ),
         ]);
         if (requestId !== catalogRequestIdRef.current) return null;
 
-        const nextTopics = topicsRes.ok ? await topicsRes.json() : [];
-        const nextProblems = problemsRes.ok ? await problemsRes.json() : [];
+        const nextTopics = Array.isArray(rawTopics) ? rawTopics : [];
+        const nextProblems = Array.isArray(rawProblems) ? rawProblems : [];
 
         setTopics(nextTopics);
         setProblems(nextProblems);
@@ -473,8 +556,7 @@ export default function App() {
         }
       });
 
-    apiFetch('/api/arenas')
-      .then((res) => (res.ok ? res.json() : []))
+    cachedApiJson('/api/arenas', { ttlMs: 300_000 })
       .then((list) => {
         if (!Array.isArray(list)) return;
         const sqlArena = list.find((a) => a.id === 'sql');
@@ -482,22 +564,19 @@ export default function App() {
       })
       .catch(() => {});
 
-    apiFetch('/api/tracks')
-      .then((res) => (res.ok ? res.json() : []))
+    cachedApiJson('/api/tracks', { ttlMs: 300_000 })
       .then((data) => {
         if (Array.isArray(data)) setTracks(data);
       })
       .catch(() => {});
 
-    apiFetch('/api/topics')
-      .then((res) => (res.ok ? res.json() : []))
+    cachedApiJson('/api/topics', { ttlMs: 300_000 })
       .then((data) => {
         if (Array.isArray(data)) setAllTopics(data);
       })
       .catch(() => {});
 
-    apiFetch('/api/roadmap')
-      .then((res) => (res.ok ? res.json() : null))
+    cachedApiJson('/api/roadmap', { ttlMs: 30_000 })
       .then((rm) => {
         if (!rm || !Array.isArray(rm.phases)) return;
         const videoIndex = {};
@@ -513,8 +592,7 @@ export default function App() {
       })
       .catch(() => {});
 
-    apiFetch('/api/progress/state')
-      .then((res) => (res.ok ? res.json() : null))
+    cachedApiJson('/api/progress/state', { ttlMs: 30_000 })
       .then((state) => {
         if (!state) return;
         setProgressState(state);
@@ -560,6 +638,47 @@ export default function App() {
     runStartupLoad();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Idle prefetching: warm /api/roadmap & /api/routine once startup settles
+  useEffect(() => {
+    if (backendConnecting) return undefined;
+    const runIdlePrefetch = () => {
+      prefetchApiJson('/api/roadmap', { ttlMs: 30_000 });
+      prefetchApiJson('/api/routine', { ttlMs: 300_000 });
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(runIdlePrefetch, { timeout: 2500 });
+      return () => window.cancelIdleCallback?.(idleId);
+    }
+    const timer = setTimeout(runIdlePrefetch, 1200);
+    return () => clearTimeout(timer);
+  }, [backendConnecting]);
+
+  // Idle prefetching: next problem in the current module/arena
+  useEffect(() => {
+    if (!currentProblem || problems.length === 0) return undefined;
+    const moduleProblems = currentProblem.topicId
+      ? problems.filter((p) => p.topicId === currentProblem.topicId)
+      : problems;
+    const idx = moduleProblems.findIndex((p) => p.id === currentProblem.id);
+    const nextProblem =
+      idx >= 0 && idx + 1 < moduleProblems.length
+        ? moduleProblems[idx + 1]
+        : null;
+    if (!nextProblem) return undefined;
+
+    const prefetchNext = () => {
+      prefetchApiJson(`/api/problems/${encodeURIComponent(nextProblem.id)}`, {
+        ttlMs: 300_000,
+      });
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(prefetchNext, { timeout: 2500 });
+      return () => window.cancelIdleCallback?.(idleId);
+    }
+    const timer = setTimeout(prefetchNext, 1000);
+    return () => clearTimeout(timer);
+  }, [currentProblem, problems]);
 
   // Fetch 3-Step Module Flow whenever activeArena + currentTopic changes
   useEffect(() => {
@@ -693,14 +812,13 @@ export default function App() {
 
     try {
       const qs = `track=${encodeURIComponent(nextTrack)}`;
-      const [trackTopicsRes, trackProblemsRes, trackQuizzesRes] = await Promise.all([
-        apiFetch(`/api/topics?${qs}`),
-        apiFetch(`/api/problems?${qs}`),
-        apiFetch(`/api/quizzes?${qs}`),
+      const [rawTopics, rawProblems, rawQuizzes] = await Promise.all([
+        cachedApiJson(`/api/topics?${qs}`, { ttlMs: 300_000 }).catch(() => []),
+        cachedApiJson(`/api/problems?${qs}`, { ttlMs: 300_000 }).catch(() => []),
+        cachedApiJson(`/api/quizzes?${qs}`, { ttlMs: 30_000 }).catch(() => []),
       ]);
-      const trackTopics = trackTopicsRes.ok ? await trackTopicsRes.json() : [];
-      const trackProblems = trackProblemsRes.ok ? await trackProblemsRes.json() : [];
-      const rawQuizzes = trackQuizzesRes.ok ? await trackQuizzesRes.json() : [];
+      const trackTopics = Array.isArray(rawTopics) ? rawTopics : [];
+      const trackProblems = Array.isArray(rawProblems) ? rawProblems : [];
       const trackQuizzes = Array.isArray(rawQuizzes)
         ? rawQuizzes
         : rawQuizzes?.quizzes || [];
@@ -1029,15 +1147,18 @@ export default function App() {
 
   const handleSaveOwnerKey = (key) => {
     setArenaWriteKey(key);
+    invalidateApiCache();
     setOwnerUnlocked(true);
     setLastWritePersisted(true);
     setVisitorNotice(null);
-    refreshTelemetry();
+    refreshTelemetry(true);
   };
 
   const handleClearOwnerKey = () => {
     clearArenaWriteKey();
+    invalidateApiCache();
     setOwnerUnlocked(false);
+    refreshTelemetry(true);
   };
 
   const handleExportBitacora = async () => {
@@ -1137,38 +1258,61 @@ export default function App() {
     ? postExerciseQuizAttempts[currentPostExerciseQuiz.id] || null
     : null;
 
+  const handleNavbarPreload = useCallback(
+    (e) => {
+      const btn = e.target?.closest?.('button, [role="tab"]');
+      if (!btn) return;
+      const label = (btn.textContent || '').trim();
+      if (label.includes('Roadmap')) {
+        loadRoadmapView();
+        prefetchApiJson('/api/roadmap', { ttlMs: 30_000 });
+        prefetchApiJson('/api/routine', { ttlMs: 300_000 });
+      } else if (label.includes('Arena')) {
+        if (isQuizArena) loadQuizPanel();
+        else loadCodeEditor();
+      }
+    },
+    [isQuizArena]
+  );
+
   return (
     <div className="flex flex-col h-dvh lg:h-screen w-full bg-slate-950 text-slate-100 overflow-hidden font-sans">
-      <Navbar
-        topView={topView}
-        onSelectTopView={handleSelectTopView}
-        activeArena={activeArena}
-        onSelectArena={handleSelectArena}
-        tracks={tracks}
-        selectedTrack={selectedTrack}
-        onSelectTrack={handleSelectTrack}
-        topics={topics}
-        problems={problems}
-        quizzes={quizzes}
-        quizAttempts={quizAttempts}
-        currentTopic={currentTopic}
-        currentProblem={currentProblem}
-        currentQuiz={currentQuiz}
-        onSelectTopic={handleSelectTopic}
-        onSelectProblem={handleSelectProblem}
-        onSelectQuiz={handleSelectQuiz}
-        telemetrySummary={telemetrySummary}
-        onOpenTelemetry={() => setShowTelemetryModal(true)}
-        onExportBitacora={handleExportBitacora}
-        onRun={handleRun}
-        onSubmit={handleSubmit}
-        loading={executing}
-        sqlDialect={sqlDialect}
-        writeProtected={writeProtected}
-        ownerUnlocked={ownerUnlocked}
-        onSaveOwnerKey={handleSaveOwnerKey}
-        onClearOwnerKey={handleClearOwnerKey}
-      />
+      <div
+        className="contents"
+        onMouseOverCapture={handleNavbarPreload}
+        onFocusCapture={handleNavbarPreload}
+      >
+        <Navbar
+          topView={topView}
+          onSelectTopView={handleSelectTopView}
+          activeArena={activeArena}
+          onSelectArena={handleSelectArena}
+          tracks={tracks}
+          selectedTrack={selectedTrack}
+          onSelectTrack={handleSelectTrack}
+          topics={topics}
+          problems={problems}
+          quizzes={quizzes}
+          quizAttempts={quizAttempts}
+          currentTopic={currentTopic}
+          currentProblem={currentProblem}
+          currentQuiz={currentQuiz}
+          onSelectTopic={handleSelectTopic}
+          onSelectProblem={handleSelectProblem}
+          onSelectQuiz={handleSelectQuiz}
+          telemetrySummary={telemetrySummary}
+          onOpenTelemetry={() => setShowTelemetryModal(true)}
+          onExportBitacora={handleExportBitacora}
+          onRun={handleRun}
+          onSubmit={handleSubmit}
+          loading={executing}
+          sqlDialect={sqlDialect}
+          writeProtected={writeProtected}
+          ownerUnlocked={ownerUnlocked}
+          onSaveOwnerKey={handleSaveOwnerKey}
+          onClearOwnerKey={handleClearOwnerKey}
+        />
+      </div>
 
       {/* Render Cold-Start (~45s) & Startup Retry Banners */}
       {backendConnecting && slowColdStart && (
@@ -1196,7 +1340,7 @@ export default function App() {
 
       {/* Non-blocking Visitor Mode (401 / persisted: false) Banner */}
       {visitorNotice && (
-        <div className="px-4 py-1.5 bg-amber-950/70 border-b border-amber-700/60 text-[11px] font-mono text-amber-200 flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 py-1.5 bg-amber-950/70 border-b border-amber-700/60 text-xs font-mono text-amber-200 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
             <span className="truncate">{visitorNotice}</span>
@@ -1213,22 +1357,24 @@ export default function App() {
       )}
 
       {topView === 'roadmap' ? (
-        <RoadmapView
-          telemetrySummary={telemetrySummary}
-          progressState={progressState}
-          quizAttempts={quizAttempts}
-          writeProtected={writeProtected}
-          ownerUnlocked={ownerUnlocked}
-          onOpenTelemetry={() => setShowTelemetryModal(true)}
-          onJumpToArena={handleJumpToArenaFromRoadmap}
-          onLaunchRoadmapItem={handleLaunchRoadmapItem}
-          onExportBitacora={handleExportBitacora}
-        />
+        <Suspense fallback={<RoadmapSkeleton />}>
+          <RoadmapView
+            telemetrySummary={telemetrySummary}
+            progressState={progressState}
+            quizAttempts={quizAttempts}
+            writeProtected={writeProtected}
+            ownerUnlocked={ownerUnlocked}
+            onOpenTelemetry={() => setShowTelemetryModal(true)}
+            onJumpToArena={handleJumpToArenaFromRoadmap}
+            onLaunchRoadmapItem={handleLaunchRoadmapItem}
+            onExportBitacora={handleExportBitacora}
+          />
+        </Suspense>
       ) : (
         <>
           {/* 3-Step Module Progress Strip (Non-Blocking Soft Guidance) */}
           {currentTopic && (
-            <div className="px-3.5 py-1.5 bg-slate-900/75 border-b border-slate-800/90 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
+            <div className="px-3.5 py-1.5 bg-slate-900/75 border-b border-slate-800/90 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -1304,7 +1450,7 @@ export default function App() {
               </div>
 
               {(!moduleStepSummary.readingDone || !moduleStepSummary.videoWatched) && (
-                <span className="hidden xl:inline text-[10px] font-mono text-slate-400">
+                <span className="hidden xl:inline text-xs font-mono text-slate-400">
                   Guía sugerida: revisa Teoría + Video cuando quieras reforzar la base, bro.
                 </span>
               )}
@@ -1402,20 +1548,22 @@ export default function App() {
                   mobilePane === 'secondary' ? 'flex' : 'hidden'
                 } lg:flex w-full lg:w-1/2 flex-1 lg:flex-none lg:h-full min-h-0 flex-col overflow-hidden`}
               >
-                <QuizPanel
-                  arena={activeArena}
-                  questions={quizzes}
-                  currentQuestion={currentQuiz}
-                  onSelectQuestion={handleSelectQuiz}
-                  quizAttempts={quizAttempts}
-                  onQuizSubmitted={handleQuizSubmitted}
-                  postExerciseQuiz={currentPostExerciseQuiz}
-                  postExerciseAttempt={currentPostExerciseAttempt}
-                  onPostExerciseSubmitted={handlePostExerciseSubmitted}
-                  onVisitorBlocked={handleVisitorBlocked}
-                  writeProtected={writeProtected}
-                  ownerUnlocked={ownerUnlocked}
-                />
+                <Suspense fallback={<QuizPanelSkeleton />}>
+                  <QuizPanel
+                    arena={activeArena}
+                    questions={quizzes}
+                    currentQuestion={currentQuiz}
+                    onSelectQuestion={handleSelectQuiz}
+                    quizAttempts={quizAttempts}
+                    onQuizSubmitted={handleQuizSubmitted}
+                    postExerciseQuiz={currentPostExerciseQuiz}
+                    postExerciseAttempt={currentPostExerciseAttempt}
+                    onPostExerciseSubmitted={handlePostExerciseSubmitted}
+                    onVisitorBlocked={handleVisitorBlocked}
+                    writeProtected={writeProtected}
+                    ownerUnlocked={ownerUnlocked}
+                  />
+                </Suspense>
               </section>
             </main>
           ) : (
@@ -1512,7 +1660,9 @@ export default function App() {
                     />
                   )}
                   {leftTab === 'notebooks' && activeArena === 'dsa' && (
-                    <NotebookViewer onLoadCode={handleLoadNotebookCode} />
+                    <Suspense fallback={<NotebookSkeleton />}>
+                      <NotebookViewer onLoadCode={handleLoadNotebookCode} />
+                    </Suspense>
                   )}
                 </div>
 
@@ -1527,17 +1677,19 @@ export default function App() {
                 } lg:flex w-full lg:w-1/2 flex-1 lg:flex-none lg:h-full min-h-0 flex-col overflow-hidden`}
               >
                 <div className="h-3/5 min-h-0 border-b border-slate-800">
-                  <CodeEditor
-                    code={code}
-                    language={arenaMeta.language}
-                    filename={arenaMeta.filename}
-                    arenaLabel={arenaMeta.label}
-                    runtimeLabel={activeArena === 'sql' ? dialectLabel : 'Python 3.12'}
-                    onChange={handleCodeChange}
-                    onReset={handleReset}
-                    onRun={handleRun}
-                    onSubmit={handleSubmit}
-                  />
+                  <Suspense fallback={<EditorSkeleton />}>
+                    <CodeEditor
+                      code={code}
+                      language={arenaMeta.language}
+                      filename={arenaMeta.filename}
+                      arenaLabel={arenaMeta.label}
+                      runtimeLabel={activeArena === 'sql' ? dialectLabel : 'Python 3.12'}
+                      onChange={handleCodeChange}
+                      onReset={handleReset}
+                      onRun={handleRun}
+                      onSubmit={handleSubmit}
+                    />
+                  </Suspense>
                 </div>
 
                 <div className="h-2/5 min-h-0 bg-slate-950 select-text flex flex-col overflow-y-auto">
@@ -1558,18 +1710,20 @@ export default function App() {
                   </div>
                   {result?.status === 'ACCEPTED' && currentPostExerciseQuiz && (
                     <div className="shrink-0">
-                      <PostExerciseQuizModal
-                        quiz={currentPostExerciseQuiz}
-                        arena={activeArena}
-                        topicId={currentProblem?.topicId || currentTopic?.id || ''}
-                        parentId={currentProblem?.id || ''}
-                        mode="console"
-                        attemptInfo={currentPostExerciseAttempt}
-                        onSubmitted={handlePostExerciseSubmitted}
-                        writeProtected={writeProtected}
-                        ownerUnlocked={ownerUnlocked}
-                        onVisitorBlocked={handleVisitorBlocked}
-                      />
+                      <Suspense fallback={null}>
+                        <PostExerciseQuizModal
+                          quiz={currentPostExerciseQuiz}
+                          arena={activeArena}
+                          topicId={currentProblem?.topicId || currentTopic?.id || ''}
+                          parentId={currentProblem?.id || ''}
+                          mode="console"
+                          attemptInfo={currentPostExerciseAttempt}
+                          onSubmitted={handlePostExerciseSubmitted}
+                          writeProtected={writeProtected}
+                          ownerUnlocked={ownerUnlocked}
+                          onVisitorBlocked={handleVisitorBlocked}
+                        />
+                      </Suspense>
                     </div>
                   )}
                 </div>
@@ -1579,15 +1733,19 @@ export default function App() {
         </>
       )}
 
-      <TelemetryModal
-        isOpen={showTelemetryModal}
-        onClose={() => setShowTelemetryModal(false)}
-        telemetry={telemetrySummary}
-        topics={allTopics.length > 0 ? allTopics : topics}
-        writeProtected={writeProtected}
-        ownerUnlocked={ownerUnlocked}
-        sqlDialect={sqlDialect}
-      />
+      {showTelemetryModal && (
+        <Suspense fallback={null}>
+          <TelemetryModal
+            isOpen={showTelemetryModal}
+            onClose={() => setShowTelemetryModal(false)}
+            telemetry={telemetrySummary}
+            topics={allTopics.length > 0 ? allTopics : topics}
+            writeProtected={writeProtected}
+            ownerUnlocked={ownerUnlocked}
+            sqlDialect={sqlDialect}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

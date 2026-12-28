@@ -112,6 +112,42 @@ CREATE TABLE IF NOT EXISTS public.arena_roadmap_milestones (
 );
 `;
 
+const SCHEMA_READINESS_PROBE_SQL = `
+SELECT
+  to_regclass('public.arena_submissions') IS NOT NULL
+  AND to_regclass('public.arena_problem_progress') IS NOT NULL
+  AND to_regclass('public.arena_quiz_attempts') IS NOT NULL
+  AND to_regclass('public.arena_module_progress') IS NOT NULL
+  AND to_regclass('public.arena_daily_sessions') IS NOT NULL
+  AND to_regclass('public.arena_roadmap_milestones') IS NOT NULL
+  AND EXISTS (
+    SELECT 1
+    FROM pg_attribute
+    WHERE attrelid = to_regclass('public.arena_quiz_attempts')
+      AND attname = 'quiz_kind'
+      AND NOT attisdropped
+  )
+  AND EXISTS (
+    SELECT 1
+    FROM pg_attribute
+    WHERE attrelid = to_regclass('public.arena_quiz_attempts')
+      AND attname = 'parent_id'
+      AND NOT attisdropped
+  )
+  AND EXISTS (
+    SELECT 1
+    FROM pg_attribute
+    WHERE attrelid = to_regclass('public.arena_daily_sessions')
+      AND attname = 'exercises_completed'
+      AND NOT attisdropped
+  )
+  AND EXISTS (
+    SELECT 1
+    FROM pg_namespace
+    WHERE nspname = 'sql_sandbox'
+  ) AS ready;
+`;
+
 export async function ensureAppSchema({ force = false } = {}) {
   if (getDialect() !== 'postgres') {
     return { dialect: 'mysql', applied: false };
@@ -126,6 +162,12 @@ export async function ensureAppSchema({ force = false } = {}) {
   schemaPromise = (async () => {
     const client = await pgPool.connect();
     try {
+      if (!force) {
+        const probeRes = await client.query(SCHEMA_READINESS_PROBE_SQL);
+        if (probeRes.rows?.[0]?.ready === true) {
+          return { dialect: 'postgres', applied: false };
+        }
+      }
       await client.query(MIGRATIONS_SQL);
       return { dialect: 'postgres', applied: true };
     } finally {

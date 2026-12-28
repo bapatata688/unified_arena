@@ -26,6 +26,8 @@ import { executeQuery } from './runners/sql_runner.js';
 import { generateSocraticGuidance } from './socratic/tutor_engine.js';
 import {
   buildBitacoraExport,
+  fetchSolvedProblemIdsPg,
+  getAllQuizAttempts,
   getDailySessions,
   getMilestoneStates,
   getModuleProgress,
@@ -33,10 +35,15 @@ import {
   getQuizAttempts,
   recordQuizAttempt,
   saveModuleProgress,
+  shouldUsePostgres,
   syncProgressState,
   upsertDailySession,
   upsertMilestoneState,
 } from './telemetry/persistence.js';
+import {
+  httpCompressionMiddleware,
+  sendWithETag,
+} from './middleware/http_cache_compression.js';
 import {
   getTelemetrySummary,
   logSubmission,
@@ -173,6 +180,8 @@ export function createApp({
     next(err);
   });
 
+  app.use(httpCompressionMiddleware());
+
   // Health (unthrottled)
   app.get('/api/health', (req, res) => {
     res.json({
@@ -193,16 +202,25 @@ export function createApp({
     try {
       const catalog = loadProblems();
       const problemIndex = new Map(catalog.map((p) => [p.id, p]));
-      const records = await readAllSubmissions(telemetryBaseDir);
-      const solvedSet = new Set(
-        records
-          .filter((r) => r.status === 'ACCEPTED' && problemIndex.has(r.problemId))
-          .map((r) => r.problemId)
-      );
-
       const allQuizzes = loadQuizzes({ quizKind: 'arena' });
       const quizIndex = new Map(allQuizzes.map((q) => [q.id, q]));
-      const quizAttempts = await getQuizAttempts({ quizKind: 'arena' }, telemetryBaseDir);
+
+      const [solvedRaw, quizAttempts] = await Promise.all([
+        shouldUsePostgres(telemetryBaseDir)
+          ? fetchSolvedProblemIdsPg()
+          : readAllSubmissions(telemetryBaseDir),
+        getQuizAttempts({ quizKind: 'arena' }, telemetryBaseDir),
+      ]);
+
+      const solvedSet =
+        solvedRaw instanceof Set
+          ? new Set(Array.from(solvedRaw).filter((id) => problemIndex.has(id)))
+          : new Set(
+              solvedRaw
+                .filter((r) => r.status === 'ACCEPTED' && problemIndex.has(r.problemId))
+                .map((r) => r.problemId)
+            );
+
       const latestQuizMap = new Map();
       for (const att of quizAttempts) {
         if (quizIndex.has(att.questionId)) {
@@ -421,7 +439,9 @@ export function createApp({
       const { arena, track } = req.query || {};
       const catalog = loadProblems();
       const summary = await getTelemetrySummary(catalog, telemetryBaseDir, { arena, track });
-      res.json(summary);
+      return sendWithETag(req, res, summary, {
+        cacheControl: 'private, no-cache, must-revalidate',
+      });
     } catch (err) {
       console.error('Telemetry error:', err);
       res.status(500).json({ error: err.message });
@@ -728,21 +748,34 @@ export function createApp({
       const problemMap = new Map(allProblems.map((p) => [p.id, p]));
       const quizMap = new Map(allQuizzes.map((q) => [q.id, q]));
 
-      const [
-        milestoneStates,
-        telemetry,
-        quizAttempts,
-        videoAttempts,
-        postAttempts,
-        moduleProgressMap,
-      ] = await Promise.all([
-        getMilestoneStates(telemetryBaseDir),
-        getTelemetrySummary(allProblems, telemetryBaseDir),
-        getQuizAttempts({ quizKind: 'arena' }, telemetryBaseDir),
-        getQuizAttempts({ quizKind: 'video' }, telemetryBaseDir),
-        getQuizAttempts({ quizKind: 'post_exercise' }, telemetryBaseDir),
-        getModuleProgress({}, telemetryBaseDir),
+      const milestoneStatesPromise = getMilestoneStates(telemetryBaseDir);
+      const allQuizAttemptsPromise = getAllQuizAttempts(telemetryBaseDir);
+      const moduleProgressPromise = getModuleProgress({}, telemetryBaseDir);
+      const telemetryPromise = getTelemetrySummary(allProblems, telemetryBaseDir, {
+        prefetchedQuizAttempts: allQuizAttemptsPromise,
+        prefetchedModuleProgress: moduleProgressPromise,
+      });
+
+      const [milestoneStates, allQuizAttempts, moduleProgressMap, telemetry] = await Promise.all([
+        milestoneStatesPromise,
+        allQuizAttemptsPromise,
+        moduleProgressPromise,
+        telemetryPromise,
       ]);
+
+      const quizAttempts = [];
+      const videoAttempts = [];
+      const postAttempts = [];
+      for (const att of allQuizAttempts) {
+        const kind = att.quizKind || 'arena';
+        if (kind === 'video') {
+          videoAttempts.push(att);
+        } else if (kind === 'post_exercise') {
+          postAttempts.push(att);
+        } else {
+          quizAttempts.push(att);
+        }
+      }
 
       const solvedProblemIds = new Set(
         (telemetry.solvedProblems || []).filter((id) => problemMap.has(id))
@@ -956,12 +989,19 @@ export function createApp({
           })
         : undefined;
 
-      res.json({
-        ...roadmap,
-        phases,
-        ...(crossArenaMilestones !== undefined ? { crossArenaMilestones } : {}),
-        milestonesState: milestoneStates,
-      });
+      return sendWithETag(
+        req,
+        res,
+        {
+          ...roadmap,
+          phases,
+          ...(crossArenaMilestones !== undefined ? { crossArenaMilestones } : {}),
+          milestonesState: milestoneStates,
+        },
+        {
+          cacheControl: 'private, no-cache, must-revalidate',
+        }
+      );
     } catch (err) {
       console.error('Roadmap error:', err);
       res.status(500).json({ error: err.message });
@@ -1011,7 +1051,9 @@ export function createApp({
     if (!routine) {
       return res.status(404).json({ error: 'Routine configuration not found.' });
     }
-    res.json(routine);
+    return sendWithETag(req, res, routine, {
+      cacheControl: 'public, max-age=300, stale-while-revalidate=600',
+    });
   });
 
   app.get('/api/sessions', async (req, res) => {
@@ -1291,9 +1333,10 @@ export function createApp({
         milestones,
       });
 
-      res.setHeader('Content-Type', rendered.contentType);
-      res.setHeader('Cache-Control', 'no-store');
-      return res.send(rendered.bodyBuffer);
+      return sendWithETag(req, res, rendered.bodyBuffer, {
+        cacheControl: 'private, no-cache, must-revalidate',
+        contentType: rendered.contentType,
+      });
     } catch (err) {
       const statusCode = Number(err?.status) || 500;
       if (statusCode >= 500) {

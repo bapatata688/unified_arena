@@ -759,13 +759,13 @@ def _run_fastapi_mode(payload: dict) -> dict:
     }
 
 
-def run_payload(payload: dict) -> dict:
-    run_nonce = payload["runNonce"]
+def run_payload(payload: dict, emit_report: bool = True) -> dict:
+    run_nonce = payload.get("runNonce", "")
     execution_mode = payload.get("executionMode", "function")
     test_cases = payload.get("testCases", [])
 
-    begin_marker = f"---JSON_REPORT_BEGIN_{run_nonce}---"
-    end_marker = f"---JSON_REPORT_END_{run_nonce}---"
+    begin_marker = f"---JSON_REPORT_BEGIN_{run_nonce}---" if run_nonce else ""
+    end_marker = f"---JSON_REPORT_END_{run_nonce}---" if run_nonce else ""
 
     real_stdout = sys.__stdout__
     real_stderr = sys.__stderr__
@@ -807,8 +807,12 @@ def run_payload(payload: dict) -> dict:
     finally:
         raw_stdout = captured_stdout.getvalue()
         raw_stderr = captured_stderr.getvalue()
-        sanitized_stdout = raw_stdout.replace(begin_marker, "").replace(end_marker, "")
-        sanitized_stderr = raw_stderr.replace(begin_marker, "").replace(end_marker, "")
+        if run_nonce:
+            sanitized_stdout = raw_stdout.replace(begin_marker, "").replace(end_marker, "")
+            sanitized_stderr = raw_stderr.replace(begin_marker, "").replace(end_marker, "")
+        else:
+            sanitized_stdout = raw_stdout
+            sanitized_stderr = raw_stderr
 
         sys.stdout = sys.__stdout__ = real_stdout
         sys.stderr = sys.__stderr__ = real_stderr
@@ -833,10 +837,11 @@ def run_payload(payload: dict) -> dict:
         if "actualOutput" in result:
             report["actualOutput"] = result["actualOutput"]
 
-        real_stdout.write(f"{begin_marker}\n")
-        real_stdout.write(json.dumps(report, default=str) + "\n")
-        real_stdout.write(f"{end_marker}\n")
-        real_stdout.flush()
+        if emit_report and real_stdout is not None:
+            real_stdout.write(f"{begin_marker}\n")
+            real_stdout.write(json.dumps(report, default=str) + "\n")
+            real_stdout.write(f"{end_marker}\n")
+            real_stdout.flush()
 
     return report
 

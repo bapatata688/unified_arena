@@ -3,6 +3,80 @@ const API_BASE = RAW_API_BASE.replace(/\/+$/, '');
 
 export const ARENA_WRITE_KEY_STORAGE = 'arena_write_key';
 
+const responseCache = new Map();
+const inFlightRequests = new Map();
+let cacheEpoch = 0;
+let fullResetEpoch = 0;
+
+function normalizeCachePath(path) {
+  if (!path) return '/';
+  if (/^https?:\/\//i.test(path)) {
+    try {
+      const parsed = new URL(path);
+      return `${parsed.pathname}${parsed.search}`;
+    } catch {
+      return path;
+    }
+  }
+  return path.startsWith('/') ? path : `/${path}`;
+}
+
+function resolveInvalidationPrefixes(path) {
+  const normalized = normalizeCachePath(path).split('?')[0];
+  if (normalized.startsWith('/api/curriculum/reload')) {
+    return null;
+  }
+  if (normalized.startsWith('/api/submit')) {
+    return ['/api/telemetry', '/api/roadmap', '/api/tracks', '/api/progress/state'];
+  }
+  if (normalized.startsWith('/api/quiz/submit')) {
+    return [
+      '/api/quizzes',
+      '/api/telemetry',
+      '/api/roadmap',
+      '/api/tracks',
+      '/api/progress/state',
+      '/api/modules/',
+    ];
+  }
+  if (normalized.startsWith('/api/modules/progress')) {
+    return ['/api/modules/', '/api/telemetry', '/api/roadmap', '/api/progress/state'];
+  }
+  if (normalized.startsWith('/api/roadmap/milestone')) {
+    return ['/api/roadmap', '/api/progress/state'];
+  }
+  if (normalized.startsWith('/api/sessions')) {
+    return ['/api/sessions', '/api/progress/state'];
+  }
+  if (normalized.startsWith('/api/progress/sync')) {
+    return ['/api/progress/state', '/api/roadmap'];
+  }
+  return [];
+}
+
+export function invalidateApiCache(prefixes = null) {
+  cacheEpoch += 1;
+  if (prefixes == null) {
+    fullResetEpoch = cacheEpoch;
+    responseCache.clear();
+    inFlightRequests.clear();
+    return;
+  }
+  const list = Array.isArray(prefixes) ? prefixes : [prefixes];
+  if (list.length === 0) return;
+  const normalizedPrefixes = list.map((prefix) => normalizeCachePath(prefix));
+  for (const key of responseCache.keys()) {
+    if (normalizedPrefixes.some((prefix) => key.startsWith(prefix))) {
+      responseCache.delete(key);
+    }
+  }
+  for (const key of inFlightRequests.keys()) {
+    if (normalizedPrefixes.some((prefix) => key.startsWith(prefix))) {
+      inFlightRequests.delete(key);
+    }
+  }
+}
+
 export function apiUrl(path) {
   if (!path) return API_BASE || '';
   if (/^https?:\/\//i.test(path)) return path;
@@ -26,6 +100,7 @@ export function setArenaWriteKey(key) {
     } else {
       localStorage.removeItem(ARENA_WRITE_KEY_STORAGE);
     }
+    invalidateApiCache(null);
   } catch {
     // Ignore storage errors in restricted contexts
   }
@@ -34,6 +109,7 @@ export function setArenaWriteKey(key) {
 export function clearArenaWriteKey() {
   try {
     localStorage.removeItem(ARENA_WRITE_KEY_STORAGE);
+    invalidateApiCache(null);
   } catch {
     // Ignore storage errors
   }
@@ -49,22 +125,88 @@ export async function apiFetch(path, options = {}) {
   if (writeKey && !headers.has('X-Arena-Key')) {
     headers.set('X-Arena-Key', writeKey);
   }
-  return fetch(apiUrl(path), {
+  const method = String(options.method || 'GET').toUpperCase();
+  const res = await fetch(apiUrl(path), {
     ...options,
     headers,
   });
+  if (res.ok && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+    const prefixes = resolveInvalidationPrefixes(path);
+    if (prefixes === null) {
+      invalidateApiCache(null);
+    } else if (prefixes.length > 0) {
+      invalidateApiCache(prefixes);
+    }
+  }
+  return res;
+}
+
+export async function cachedApiJson(path, { ttlMs = 30_000, force = false } = {}) {
+  const key = normalizeCachePath(path);
+  const now = Date.now();
+
+  if (!force && ttlMs > 0) {
+    const cached = responseCache.get(key);
+    if (cached && cached.expiresAt > now) {
+      return cached.data;
+    }
+    if (cached) {
+      responseCache.delete(key);
+    }
+  }
+
+  if (!force && inFlightRequests.has(key)) {
+    return inFlightRequests.get(key).promise;
+  }
+
+  const entry = {
+    epoch: cacheEpoch,
+    promise: null,
+  };
+
+  const requestPromise = (async () => {
+    const res = await apiFetch(path);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    if (
+      ttlMs > 0 &&
+      inFlightRequests.get(key) === entry &&
+      entry.epoch >= fullResetEpoch
+    ) {
+      responseCache.set(key, {
+        data,
+        expiresAt: Date.now() + ttlMs,
+      });
+    }
+    return data;
+  })().finally(() => {
+    if (inFlightRequests.get(key) === entry) {
+      inFlightRequests.delete(key);
+    }
+  });
+
+  entry.promise = requestPromise;
+  inFlightRequests.set(key, entry);
+  return requestPromise;
+}
+
+export async function prefetchApiJson(path, { ttlMs = 30_000 } = {}) {
+  try {
+    await cachedApiJson(path, { ttlMs });
+  } catch {
+    // Silently swallow prefetch errors
+  }
 }
 
 export async function fetchModuleFlow(arena, topicId) {
   if (!arena || !topicId) return null;
-  const res = await apiFetch(
-    `/api/modules/${encodeURIComponent(arena)}/${encodeURIComponent(topicId)}/flow`
+  return cachedApiJson(
+    `/api/modules/${encodeURIComponent(arena)}/${encodeURIComponent(topicId)}/flow`,
+    { ttlMs: 30_000 }
   );
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || `HTTP ${res.status}`);
-  }
-  return res.json();
 }
 
 export async function saveModuleProgress({

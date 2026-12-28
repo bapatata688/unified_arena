@@ -1,7 +1,57 @@
+import crypto from 'node:crypto';
 import pool, { ensureAppSchema, getDialect, getPool } from '../db.js';
 import { ExecutionMutex } from './sandbox_mutex.js';
 
 const sqlMutex = new ExecutionMutex();
+const PG_REF_CACHE_MAX_ENTRIES = 200;
+const pgRefResultCache = new Map();
+
+function normalizeBatchPart(sql) {
+  return typeof sql === 'string' ? sql.trim().replace(/;+\s*$/, '') : '';
+}
+
+function buildPgRefCacheKey({ dialect, sandboxRole, schemaDDL, seedDML, solutionSQL, expectedColumns }) {
+  return crypto
+    .createHash('sha256')
+    .update(
+      JSON.stringify({
+        dialect,
+        sandboxRole: sandboxRole || '',
+        schemaDDL: schemaDDL || '',
+        seedDML: seedDML || '',
+        solutionSQL: solutionSQL || '',
+        expectedColumns: Array.isArray(expectedColumns) ? expectedColumns : [],
+      })
+    )
+    .digest('hex');
+}
+
+function getCachedPgRef(cacheKey) {
+  const entry = pgRefResultCache.get(cacheKey);
+  if (!entry) return null;
+  // Refresh LRU recency
+  pgRefResultCache.delete(cacheKey);
+  pgRefResultCache.set(cacheKey, entry);
+  return {
+    expectedRows: structuredClone(entry.expectedRows),
+    expectedColumns: [...entry.expectedColumns],
+  };
+}
+
+function setCachedPgRef(cacheKey, expectedRows, expectedColumns) {
+  if (pgRefResultCache.has(cacheKey)) {
+    pgRefResultCache.delete(cacheKey);
+  } else if (pgRefResultCache.size >= PG_REF_CACHE_MAX_ENTRIES) {
+    const oldestKey = pgRefResultCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      pgRefResultCache.delete(oldestKey);
+    }
+  }
+  pgRefResultCache.set(cacheKey, {
+    expectedRows: structuredClone(expectedRows),
+    expectedColumns: [...expectedColumns],
+  });
+}
 
 function scanPostgresTokens(sql) {
   const tokens = [];
@@ -700,6 +750,32 @@ async function executePostgresSingleDataset(problem, statements, seedDMLOverride
     seedDMLOverride !== undefined ? seedDMLOverride : (problem.seedDML_pg ?? problem.seedDML);
   const solutionSQL = problem.solutionSQL_pg ?? problem.solutionSQL;
 
+  const rawSandboxRole = process.env.PG_SANDBOX_ROLE;
+  const sandboxRole =
+    rawSandboxRole && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(rawSandboxRole) ? rawSandboxRole : '';
+
+  const refCacheKey = buildPgRefCacheKey({
+    dialect: 'postgres',
+    sandboxRole,
+    schemaDDL,
+    seedDML,
+    solutionSQL,
+    expectedColumns: problem.expectedColumns,
+  });
+  const cachedRef = getCachedPgRef(refCacheKey);
+
+  const setupParts = ['BEGIN', 'SET LOCAL search_path TO sql_sandbox'];
+  if (sandboxRole) {
+    setupParts.push(`SET LOCAL ROLE ${sandboxRole}`);
+  }
+  const normSchema = normalizeBatchPart(schemaDDL);
+  if (normSchema) setupParts.push(normSchema);
+  const normSeed = normalizeBatchPart(seedDML);
+  if (normSeed) setupParts.push(normSeed);
+  setupParts.push('SET LOCAL statement_timeout = 5000');
+  setupParts.push(cachedRef ? 'SAVEPOINT stu_sp' : 'SAVEPOINT ref_sp');
+  const setupBatchSql = setupParts.join('\n;\n') + ';';
+
   const pgPool = getPool();
   let client;
   let txActive = false;
@@ -708,54 +784,63 @@ async function executePostgresSingleDataset(problem, statements, seedDMLOverride
 
   try {
     client = await pgPool.connect();
+    // Mark transaction active BEFORE batched setup so any mid-batch DDL/DML failure
+    // rolls back and/or destroys the connection instead of returning a poisoned tx to pgPool.
+    txActive = true;
     try {
-      await client.query('BEGIN');
-      txActive = true;
-    } catch (beginErr) {
+      await client.query(setupBatchSql);
+    } catch (setupErr) {
       destroyOnRelease = true;
-      throw beginErr;
-    }
-    await client.query('SET LOCAL search_path TO sql_sandbox');
-
-    const sandboxRole = process.env.PG_SANDBOX_ROLE;
-    if (sandboxRole && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(sandboxRole)) {
-      await client.query(`SET LOCAL ROLE ${sandboxRole}`);
+      throw setupErr;
     }
 
-    if (schemaDDL) {
-      await client.query(schemaDDL);
-    }
-    if (seedDML) {
-      await client.query(seedDML);
+    let expectedRows;
+    let expectedColumns;
+
+    if (cachedRef) {
+      expectedRows = cachedRef.expectedRows;
+      expectedColumns = cachedRef.expectedColumns;
+    } else {
+      // 2. Execute Reference Solution standalone inside SAVEPOINT ref_sp (no trailing RELEASE in same query)
+      let expectedRes;
+      try {
+        const normSolution = normalizeBatchPart(solutionSQL);
+        expectedRes = await client.query(normSolution);
+      } catch (refErr) {
+        return {
+          status: 'ERROR',
+          error: `Reference solution execution error: ${refErr.message}`,
+          executionTimeMs: 0,
+          output: null,
+          expected: null,
+        };
+      }
+
+      const finalExpectedRes = Array.isArray(expectedRes)
+        ? expectedRes[expectedRes.length - 1]
+        : expectedRes;
+
+      expectedRows = Array.isArray(finalExpectedRes?.rows) ? finalExpectedRes.rows : [];
+      expectedColumns =
+        Array.isArray(finalExpectedRes?.fields) && finalExpectedRes.fields.length > 0
+          ? finalExpectedRes.fields.map((f) => f?.name).filter(Boolean)
+          : expectedRows.length > 0
+            ? Object.keys(expectedRows[0])
+            : problem.expectedColumns || [];
+
+      setCachedPgRef(refCacheKey, expectedRows, expectedColumns);
+
+      // Prepare student savepoint with fresh 5000ms statement_timeout
+      await client.query('RELEASE SAVEPOINT ref_sp; SAVEPOINT stu_sp; SET LOCAL statement_timeout = 5000;');
     }
 
-    // 2. Execute Reference Solution inside SAVEPOINT
-    let expectedRes;
-    try {
-      await client.query('SAVEPOINT ref_sp');
-      await client.query('SET LOCAL statement_timeout = 5000');
-      expectedRes = await client.query(solutionSQL);
-      await client.query('RELEASE SAVEPOINT ref_sp');
-    } catch (refErr) {
-      return {
-        status: 'ERROR',
-        error: `Reference solution execution error: ${refErr.message}`,
-        executionTimeMs: 0,
-        output: null,
-        expected: null,
-      };
-    }
-
-    // 3. Execute Student SQL inside SAVEPOINT with 5000ms statement_timeout
+    // 3. Execute Student SQL standalone inside SAVEPOINT stu_sp (never append RELEASE after student SQL)
     const queryToExecute = statements[0].trim().replace(/;+$/, '');
     const studentQueryStart = Date.now();
     let studentRes;
     try {
-      await client.query('SAVEPOINT stu_sp');
-      await client.query('SET LOCAL statement_timeout = 5000');
       studentRes = await client.query(queryToExecute);
       studentExecutionTimeMs = Date.now() - studentQueryStart;
-      await client.query('RELEASE SAVEPOINT stu_sp');
     } catch (sqlErr) {
       studentExecutionTimeMs = Date.now() - studentQueryStart;
       if (isTimeoutError(sqlErr)) {
@@ -779,9 +864,6 @@ async function executePostgresSingleDataset(problem, statements, seedDMLOverride
     const finalStudentRes = Array.isArray(studentRes)
       ? studentRes[studentRes.length - 1]
       : studentRes;
-    const finalExpectedRes = Array.isArray(expectedRes)
-      ? expectedRes[expectedRes.length - 1]
-      : expectedRes;
 
     const studentRows = Array.isArray(finalStudentRes?.rows) ? finalStudentRes.rows : [];
     const studentColumns =
@@ -790,14 +872,6 @@ async function executePostgresSingleDataset(problem, statements, seedDMLOverride
         : studentRows.length > 0
           ? Object.keys(studentRows[0])
           : [];
-
-    const expectedRows = Array.isArray(finalExpectedRes?.rows) ? finalExpectedRes.rows : [];
-    const expectedColumns =
-      Array.isArray(finalExpectedRes?.fields) && finalExpectedRes.fields.length > 0
-        ? finalExpectedRes.fields.map((f) => f?.name).filter(Boolean)
-        : expectedRows.length > 0
-          ? Object.keys(expectedRows[0])
-          : problem.expectedColumns || [];
 
     const { isMatch, diff } = compareResultSets(
       problem,

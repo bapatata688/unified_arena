@@ -46,7 +46,7 @@ function DataFramePreview({ label, df }) {
 
   return (
     <div className="rounded-lg border border-slate-800/90 bg-slate-950/90 overflow-hidden shadow-sm">
-      <div className="px-3 py-1.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between text-[11px] font-mono">
+      <div className="px-3.5 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between text-xs font-mono">
         <span className="text-sky-300 font-semibold flex items-center gap-1.5">
           <Table2 className="w-3.5 h-3.5" />
           <span className="tabular-nums">
@@ -62,16 +62,16 @@ function DataFramePreview({ label, df }) {
         )}
       </div>
       {columns.length === 0 ? (
-        <div className="p-3 text-[11px] font-mono text-slate-400 italic">
+        <div className="p-3.5 text-xs font-mono text-slate-400 italic">
           (DataFrame vacío — 0 columnas)
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-[11px] text-left border-collapse font-mono tabular-nums">
+          <table className="w-full text-xs text-left border-collapse font-mono tabular-nums">
             <thead className="bg-slate-900/75 text-slate-300 border-b border-slate-800">
               <tr>
                 {columns.map((col, idx) => (
-                  <th key={idx} className="px-2.5 py-1.5 font-semibold whitespace-nowrap">
+                  <th key={idx} className="px-3 py-2 font-semibold whitespace-nowrap">
                     {col}
                   </th>
                 ))}
@@ -82,7 +82,7 @@ function DataFramePreview({ label, df }) {
                 <tr>
                   <td
                     colSpan={columns.length}
-                    className="px-2.5 py-2 text-slate-400 italic text-center"
+                    className="px-3 py-2.5 text-slate-400 italic text-center"
                   >
                     (0 filas)
                   </td>
@@ -93,7 +93,7 @@ function DataFramePreview({ label, df }) {
                     {columns.map((_, cIdx) => {
                       const cell = Array.isArray(row) ? row[cIdx] : row?.[columns[cIdx]];
                       return (
-                        <td key={cIdx} className="px-2.5 py-1.5 whitespace-nowrap text-slate-200">
+                        <td key={cIdx} className="px-3 py-2 whitespace-nowrap text-slate-200">
                           {cell === null || cell === undefined ? (
                             <span className="text-slate-500 italic">NULL</span>
                           ) : (
@@ -108,7 +108,7 @@ function DataFramePreview({ label, df }) {
             </tbody>
           </table>
           {rows.length > 12 && (
-            <div className="px-2.5 py-1 text-[10px] font-mono text-slate-400 bg-slate-900/50 border-t border-slate-800 tabular-nums">
+            <div className="px-3 py-1.5 text-xs font-mono text-slate-400 bg-slate-900/50 border-t border-slate-800 tabular-nums">
               ... +{rows.length - 12} filas más
             </div>
           )}
@@ -120,8 +120,8 @@ function DataFramePreview({ label, df }) {
 
 function SeriesPreview({ label, series }) {
   return (
-    <div className="rounded-lg border border-slate-800/90 bg-slate-950/90 p-3 font-mono text-[11px]">
-      <div className="text-sky-300 font-semibold mb-1">
+    <div className="rounded-lg border border-slate-800/90 bg-slate-950/90 p-3.5 font-mono text-xs">
+      <div className="text-sky-300 font-semibold mb-1.5">
         {label}: Series(name={JSON.stringify(series.name ?? null)}, dtype={series.dtype || 'auto'})
       </div>
       <div className="text-slate-200 break-all">{JSON.stringify(series.values)}</div>
@@ -140,14 +140,14 @@ function HttpStepPreview({ step, idx }) {
   };
 
   return (
-    <div className="rounded-lg border border-slate-800/90 bg-slate-950/85 p-3 space-y-1.5 font-mono text-[11px]">
+    <div className="rounded-lg border border-slate-800/90 bg-slate-950/85 p-3.5 space-y-2 font-mono text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {idx != null && (
             <span className="text-slate-400 tabular-nums">Paso {idx + 1}</span>
           )}
           <span
-            className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${
+            className={`px-2 py-0.5 rounded border text-xs font-bold ${
               methodColors[method] || 'bg-slate-800 text-slate-300 border-slate-700'
             }`}
           >
@@ -156,7 +156,7 @@ function HttpStepPreview({ step, idx }) {
           <span className="text-slate-100">{step.path}</span>
         </div>
         {step.expectedStatus != null && (
-          <span className="text-emerald-300 bg-emerald-950/60 border border-emerald-800/70 px-2 py-0.5 rounded text-[10px] tabular-nums">
+          <span className="text-emerald-300 bg-emerald-950/60 border border-emerald-800/70 px-2.5 py-0.5 rounded text-xs tabular-nums">
             Expect HTTP {step.expectedStatus}
           </span>
         )}
@@ -225,16 +225,16 @@ export default function ProblemDescription({
   const arenaInfo = ARENA_MAP[problem.arena] || ARENA_MAP.sql;
 
   return (
-    <div className="h-full overflow-y-auto px-4 sm:px-5 py-4 text-slate-200 space-y-5">
+    <div className="h-full overflow-y-auto px-5 sm:px-6 py-5 text-slate-200 space-y-5">
       {/* Compact Flat Problem Header */}
-      <div className="pb-3 border-b border-slate-800/80 space-y-1.5">
+      <div className="pb-3.5 border-b border-slate-800/80 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <h1 className="text-base sm:text-lg font-bold text-slate-50 tracking-tight leading-snug">
               {problem.title}
             </h1>
             <span
-              className={`text-[10px] px-2 py-0.5 rounded border font-semibold shrink-0 ${getDifficultyBadgeClass(
+              className={`text-xs px-2.5 py-0.5 rounded border font-semibold shrink-0 ${getDifficultyBadgeClass(
                 problem.difficulty
               )}`}
             >
@@ -243,14 +243,14 @@ export default function ProblemDescription({
           </div>
 
           {isSolved && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 shrink-0">
-              <CheckCircle2 className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 shrink-0">
+              <CheckCircle2 className="w-4 h-4" />
               <span>Resuelto</span>
             </span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono text-slate-400">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono text-slate-400">
           <span>{arenaInfo.label}</span>
           <span className="text-slate-700">·</span>
           <span>{problem.id}</span>
@@ -269,8 +269,8 @@ export default function ProblemDescription({
           {problem.forbidLoops && (
             <>
               <span className="text-slate-700">·</span>
-              <span className="inline-flex items-center gap-0.5 text-sky-300">
-                <Zap className="w-3 h-3" />
+              <span className="inline-flex items-center gap-1 text-sky-300">
+                <Zap className="w-3.5 h-3.5" />
                 vectorized-only
               </span>
             </>
@@ -284,7 +284,7 @@ export default function ProblemDescription({
           {Array.isArray(problem.certTracks) && problem.certTracks.length > 0 && (
             <>
               <span className="text-slate-700">·</span>
-              <span className="text-slate-500 truncate">
+              <span className="text-slate-400 truncate">
                 {problem.certTracks.map((t) => TRACK_LABEL_MAP[t] || t).join(', ')}
               </span>
             </>
@@ -293,43 +293,43 @@ export default function ProblemDescription({
       </div>
 
       {/* Markdown Problem Description */}
-      <div className="prose prose-invert max-w-none text-slate-200 text-[14px] leading-[1.65] space-y-4">
+      <div className="prose prose-invert max-w-none text-slate-200 text-[14px] sm:text-[15px] leading-[1.7] space-y-4">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           components={{
             h3: ({ children }) => (
-              <h3 className="text-sm font-bold text-slate-100 mt-5 mb-2 flex items-center gap-2">
-                <Database className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <h3 className="text-[15px] font-bold text-slate-100 mt-5 mb-2 flex items-center gap-2">
+                <Database className="w-4 h-4 text-sky-400 shrink-0" />
                 <span>{children}</span>
               </h3>
             ),
             p: ({ children }) => (
-              <p className="text-slate-200 text-[14px] leading-[1.65] mb-3">{children}</p>
+              <p className="text-slate-200 text-[14px] sm:text-[15px] leading-[1.7] mb-3">{children}</p>
             ),
             ul: ({ children }) => (
-              <ul className="list-disc list-inside space-y-1.5 my-2.5 text-[14px] text-slate-200 pl-1">
+              <ul className="list-disc list-inside space-y-1.5 my-2.5 text-[14px] sm:text-[15px] text-slate-200 pl-1">
                 {children}
               </ul>
             ),
             ol: ({ children }) => (
-              <ol className="list-decimal list-inside space-y-1.5 my-2.5 text-[14px] text-slate-200 pl-1">
+              <ol className="list-decimal list-inside space-y-1.5 my-2.5 text-[14px] sm:text-[15px] text-slate-200 pl-1">
                 {children}
               </ol>
             ),
             table: ({ children }) => (
               <div className="overflow-x-auto my-4 rounded-xl border border-slate-800/90 bg-slate-900/60 shadow-sm">
-                <table className="w-full text-xs text-left border-collapse tabular-nums">
+                <table className="w-full text-[13px] text-left border-collapse tabular-nums">
                   {children}
                 </table>
               </div>
             ),
             thead: ({ children }) => (
-              <thead className="bg-slate-800/80 text-slate-200 uppercase tracking-wider font-mono text-[11px] border-b border-slate-700">
+              <thead className="bg-slate-800/80 text-slate-200 uppercase tracking-wider font-mono text-xs border-b border-slate-700">
                 {children}
               </thead>
             ),
             tbody: ({ children }) => (
-              <tbody className="divide-y divide-slate-800/60 font-mono text-xs">
+              <tbody className="divide-y divide-slate-800/60 font-mono text-[13px]">
                 {children}
               </tbody>
             ),
@@ -337,23 +337,23 @@ export default function ProblemDescription({
               <tr className="hover:bg-slate-800/40 transition-colors">{children}</tr>
             ),
             th: ({ children }) => (
-              <th className="px-3 py-2 font-semibold text-slate-200">{children}</th>
+              <th className="px-3.5 py-2.5 font-semibold text-slate-200">{children}</th>
             ),
             td: ({ children }) => (
-              <td className="px-3 py-2 text-slate-200">{children}</td>
+              <td className="px-3.5 py-2 text-slate-200">{children}</td>
             ),
             pre: ({ children }) => <>{children}</>,
             code: ({ className, children }) => {
               const isBlock = Boolean(className) || String(children).includes('\n');
               if (!isBlock) {
                 return (
-                  <code className="bg-slate-800/90 text-indigo-300 px-1.5 py-0.5 rounded text-xs font-mono border border-slate-700/60">
+                  <code className="bg-slate-800/90 text-indigo-300 px-1.5 py-0.5 rounded text-[13px] font-mono border border-slate-700/60">
                     {children}
                   </code>
                 );
               }
               return (
-                <pre className="p-3.5 my-3 text-xs font-mono bg-slate-950/90 text-slate-100 rounded-xl border border-slate-800 overflow-x-auto leading-relaxed">
+                <pre className="p-4 my-3 text-[13px] font-mono bg-slate-950/90 text-slate-100 rounded-xl border border-slate-800 overflow-x-auto leading-relaxed">
                   <code>{children}</code>
                 </pre>
               );
@@ -368,7 +368,7 @@ export default function ProblemDescription({
       {(problem.schemaDDL || problem.seedDML) && (
         <div className="pt-4 border-t border-slate-800/90">
           <div className="flex items-center justify-between mb-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-indigo-300">
+            <div className="flex items-center gap-2 text-[13px] font-bold text-indigo-300">
               <Database className="w-4 h-4" />
               <span>DDL de Creación y Datos Semilla ({dialectLabel} Sandbox)</span>
             </div>
@@ -376,7 +376,7 @@ export default function ProblemDescription({
               type="button"
               onClick={() => setShowDML((v) => !v)}
               aria-expanded={showDML}
-              className="flex items-center gap-1 text-[11px] font-medium text-slate-300 hover:text-slate-100 transition px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 hover:bg-slate-800 cursor-pointer"
+              className="flex items-center gap-1 text-xs font-medium text-slate-300 hover:text-slate-100 transition px-3 py-1.5 rounded-md bg-slate-900 border border-slate-800 hover:bg-slate-800 cursor-pointer"
             >
               {showDML ? (
                 <ChevronDown className="w-3.5 h-3.5" />
@@ -388,23 +388,23 @@ export default function ProblemDescription({
           </div>
 
           {showDML && (
-            <div className="mt-2 space-y-3">
+            <div className="mt-2.5 space-y-3">
               {problem.schemaDDL && (
-                <div className="rounded-xl border border-slate-800/90 bg-slate-950/90 p-3.5 shadow-sm">
-                  <span className="text-[11px] font-mono text-indigo-300 font-semibold block mb-1.5">
+                <div className="rounded-xl border border-slate-800/90 bg-slate-950/90 p-4 shadow-sm">
+                  <span className="text-xs font-mono text-indigo-300 font-semibold block mb-2">
                     Schema DDL:
                   </span>
-                  <pre className="text-xs font-mono text-slate-200 overflow-x-auto whitespace-pre-wrap leading-relaxed">
+                  <pre className="text-[13px] font-mono text-slate-200 overflow-x-auto whitespace-pre-wrap leading-relaxed">
                     {problem.schemaDDL.trim()}
                   </pre>
                 </div>
               )}
               {problem.seedDML && (
-                <div className="rounded-xl border border-slate-800/90 bg-slate-950/90 p-3.5 shadow-sm">
-                  <span className="text-[11px] font-mono text-teal-300 font-semibold block mb-1.5">
+                <div className="rounded-xl border border-slate-800/90 bg-slate-950/90 p-4 shadow-sm">
+                  <span className="text-xs font-mono text-teal-300 font-semibold block mb-2">
                     Seed DML:
                   </span>
-                  <pre className="text-xs font-mono text-slate-200 overflow-x-auto whitespace-pre-wrap leading-relaxed">
+                  <pre className="text-[13px] font-mono text-slate-200 overflow-x-auto whitespace-pre-wrap leading-relaxed">
                     {problem.seedDML.trim()}
                   </pre>
                 </div>
@@ -418,7 +418,7 @@ export default function ProblemDescription({
       {problem.mockApiSpec && (
         <div className="pt-4 border-t border-slate-800/90 space-y-2.5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+            <div className="flex items-center gap-2 text-[13px] font-bold text-amber-300">
               <Globe className="w-4 h-4" />
               <span>Mock API Contract (Offline ASGI — http://mockapi.local)</span>
             </div>
@@ -426,7 +426,7 @@ export default function ProblemDescription({
               type="button"
               onClick={() => setShowMockSpec((v) => !v)}
               aria-expanded={showMockSpec}
-              className="flex items-center gap-1 text-[11px] font-medium text-slate-300 hover:text-slate-100 px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 hover:bg-slate-800 transition cursor-pointer"
+              className="flex items-center gap-1 text-xs font-medium text-slate-300 hover:text-slate-100 px-3 py-1.5 rounded-md bg-slate-900 border border-slate-800 hover:bg-slate-800 transition cursor-pointer"
             >
               {showMockSpec ? (
                 <ChevronDown className="w-3.5 h-3.5" />
@@ -438,33 +438,33 @@ export default function ProblemDescription({
           </div>
 
           {showMockSpec && (
-            <div className="rounded-xl border border-amber-500/30 bg-slate-900/85 p-3.5 space-y-2.5 text-xs font-mono shadow-sm">
+            <div className="rounded-xl border border-amber-500/30 bg-slate-900/85 p-4 space-y-3 text-[13px] font-mono shadow-sm">
               <div className="flex items-center gap-2 text-amber-200 font-semibold">
-                <Server className="w-3.5 h-3.5" />
+                <Server className="w-4 h-4" />
                 <span>Base URL: http://mockapi.local</span>
               </div>
               {Array.isArray(problem.mockApiSpec.routes) && (
-                <div className="space-y-1.5">
-                  <div className="text-[11px] text-slate-400 uppercase tracking-wider">
+                <div className="space-y-2">
+                  <div className="text-xs text-slate-400 uppercase tracking-wider">
                     Endpoints Disponibles:
                   </div>
                   {problem.mockApiSpec.routes.map((route, i) => (
                     <div
                       key={i}
-                      className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-2"
+                      className="px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-2"
                     >
                       <span className="text-sky-300 font-semibold">
                         {(route.method || 'GET').toUpperCase()} {route.path}
                       </span>
                       {route.description && (
-                        <span className="text-slate-400 text-[11px]">{route.description}</span>
+                        <span className="text-slate-300 text-xs">{route.description}</span>
                       )}
                     </div>
                   ))}
                 </div>
               )}
               {!Array.isArray(problem.mockApiSpec.routes) && (
-                <pre className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-200 overflow-x-auto max-h-56">
+                <pre className="p-3.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 overflow-x-auto max-h-56">
                   {JSON.stringify(problem.mockApiSpec, null, 2)}
                 </pre>
               )}
@@ -487,12 +487,12 @@ export default function ProblemDescription({
             return (
               <div
                 key={tc.id ?? idx}
-                className="rounded-xl bg-slate-900/75 border border-slate-800/90 p-3.5 text-xs space-y-2.5 shadow-sm"
+                className="rounded-xl bg-slate-900/75 border border-slate-800/90 p-4 text-[13px] space-y-2.5 shadow-sm"
               >
                 <div className="flex items-center justify-between font-mono text-slate-300">
                   <span className="font-semibold tabular-nums">Caso #{idx + 1}</span>
                   {tc.description && (
-                    <span className="text-[11px] text-slate-400 truncate max-w-[70%]">
+                    <span className="text-xs text-slate-400 truncate max-w-[70%]">
                       {tc.description}
                     </span>
                   )}
@@ -579,26 +579,26 @@ export default function ProblemDescription({
           type="button"
           onClick={() => setOpenNotes((v) => !v)}
           aria-expanded={openNotes}
-          className="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold text-teal-300 hover:bg-slate-800/50 transition cursor-pointer"
+          className="w-full px-4 py-3.5 flex items-center justify-between text-[13px] font-semibold text-teal-300 hover:bg-slate-800/50 transition cursor-pointer"
         >
           <span className="flex items-center gap-2">
             <NotebookPen className="w-4 h-4" />
             <span>Notas de Bitácora (Patrón &amp; Insight clave)</span>
             {(patternNote || insightNote) && (
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-teal-950/70 border border-teal-700/50 text-teal-300">
+              <span className="text-xs font-mono px-2 py-0.5 rounded bg-teal-950/70 border border-teal-700/50 text-teal-300">
                 Con notas
               </span>
             )}
           </span>
           <span className="flex items-center gap-2">
             {noteSyncState === 'dirty' && (
-              <span className="text-[10px] font-mono text-amber-300">Sin guardar</span>
+              <span className="text-xs font-mono text-amber-300">Sin guardar</span>
             )}
             {noteSyncState === 'saving' && (
-              <span className="text-[10px] font-mono text-sky-300">Sincronizando...</span>
+              <span className="text-xs font-mono text-sky-300">Sincronizando...</span>
             )}
             {noteSyncState === 'saved' && (
-              <span className="text-[10px] font-mono text-emerald-400">Sincronizado</span>
+              <span className="text-xs font-mono text-emerald-400">Sincronizado</span>
             )}
             {openNotes ? (
               <ChevronDown className="w-4 h-4" />
@@ -609,11 +609,11 @@ export default function ProblemDescription({
         </button>
 
         {openNotes && (
-          <div className="px-4 pb-4 pt-3 border-t border-slate-800 space-y-3 text-xs bg-slate-950/40">
+          <div className="px-4 pb-4 pt-3.5 border-t border-slate-800 space-y-3.5 text-[13px] bg-slate-950/40">
             <div>
               <label
                 htmlFor={`problem-pattern-note-${problem.id}`}
-                className="block text-[11px] font-semibold text-slate-300 mb-1.5"
+                className="block text-xs font-semibold text-slate-300 mb-1.5"
               >
                 Patrón
               </label>
@@ -624,14 +624,14 @@ export default function ProblemDescription({
                 value={patternNote}
                 onChange={(e) => onPatternNoteChange?.(e.target.value)}
                 placeholder="Ej. Anti-Join con NOT EXISTS / Two Pointers / Window LAG"
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-teal-400 transition"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-[13px] text-slate-100 focus:outline-none focus:border-teal-400 transition"
               />
             </div>
 
             <div>
               <label
                 htmlFor={`problem-insight-note-${problem.id}`}
-                className="block text-[11px] font-semibold text-slate-300 mb-1.5"
+                className="block text-xs font-semibold text-slate-300 mb-1.5"
               >
                 Insight clave
               </label>
@@ -642,12 +642,12 @@ export default function ProblemDescription({
                 value={insightNote}
                 onChange={(e) => onInsightNoteChange?.(e.target.value)}
                 placeholder="Ej. NOT IN falla si hay NULLs por lógica trivalente (3VL); usar NOT EXISTS o LEFT JOIN IS NULL."
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-teal-400 resize-y transition"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-[13px] text-slate-100 focus:outline-none focus:border-teal-400 resize-y transition"
               />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              <span className="text-[11px] text-slate-400">
+              <span className="text-xs text-slate-400">
                 {isVisitorReadOnly
                   ? 'Guardado en localStorage (desbloquea Owner Key para persistir en Neon DB).'
                   : 'Auto-sync cada 30s cuando hay cambios o al enviar solución.'}
@@ -656,7 +656,7 @@ export default function ProblemDescription({
                 <button
                   type="button"
                   onClick={onSaveNotesNow}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600/20 hover:bg-teal-600/35 text-teal-200 border border-teal-500/40 text-[11px] font-semibold cursor-pointer transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600/20 hover:bg-teal-600/35 text-teal-200 border border-teal-500/40 text-xs font-semibold cursor-pointer transition"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>Guardar nota</span>
@@ -674,7 +674,7 @@ export default function ProblemDescription({
             type="button"
             onClick={() => setOpenHints((v) => !v)}
             aria-expanded={openHints}
-            className="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold text-amber-300 hover:bg-slate-800/50 transition cursor-pointer"
+            className="w-full px-4 py-3.5 flex items-center justify-between text-[13px] font-semibold text-amber-300 hover:bg-slate-800/50 transition cursor-pointer"
           >
             <span className="flex items-center gap-2">
               <Lightbulb className="w-4 h-4" />
@@ -689,7 +689,7 @@ export default function ProblemDescription({
             )}
           </button>
           {openHints && (
-            <ul className="px-4 pb-3.5 space-y-2 text-xs text-slate-200 list-disc list-inside border-t border-slate-800 pt-3 bg-slate-950/40 leading-relaxed">
+            <ul className="px-4 pb-4 space-y-2 text-[13px] text-slate-200 list-disc list-inside border-t border-slate-800 pt-3.5 bg-slate-950/40 leading-relaxed">
               {problem.hints.map((hint, i) => (
                 <li key={i}>{hint}</li>
               ))}

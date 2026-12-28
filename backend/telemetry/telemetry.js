@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CERT_TRACKS, loadProblems, loadQuizzes, loadTopics } from '../curriculum/loader.js';
 import {
+  fetchSubmissionSummaryPg,
   fetchSubmissionsPg,
+  getAllQuizAttempts,
   getModuleProgress,
-  getQuizAttempts,
   recordSubmission,
   resolveTelemetryBaseDir,
   shouldUsePostgres,
@@ -187,7 +188,7 @@ export async function getTelemetrySummary(catalogArg, baseDirArg, options = {}) 
     catalog = loadProblems();
   }
 
-  const { arena, track } = options || {};
+  const { arena, track, prefetchedQuizAttempts, prefetchedModuleProgress } = options || {};
   const problemIndex = new Map(catalog.map((p) => [p.id, p]));
 
   let filteredCatalog = catalog;
@@ -201,40 +202,116 @@ export async function getTelemetrySummary(catalogArg, baseDirArg, options = {}) 
   }
 
   const allowedIds = new Set(filteredCatalog.map((p) => p.id));
+  const usePg = shouldUsePostgres(baseDir);
 
-  const allRawRecords = await readAllSubmissions(baseDir);
-  const allCatalogRecords = allRawRecords.filter((r) => problemIndex.has(r.problemId));
+  const [submissionData, combinedQuizAttempts, moduleProgress] = await Promise.all([
+    usePg
+      ? fetchSubmissionSummaryPg({ arena, allowedProblemIds: Array.from(allowedIds) })
+      : readAllSubmissions(baseDir),
+    prefetchedQuizAttempts !== undefined && prefetchedQuizAttempts !== null
+      ? Promise.resolve(prefetchedQuizAttempts)
+      : getAllQuizAttempts(baseDir),
+    prefetchedModuleProgress !== undefined && prefetchedModuleProgress !== null
+      ? Promise.resolve(prefetchedModuleProgress)
+      : getModuleProgress({}, baseDir),
+  ]);
 
-  let records = arena
-    ? allCatalogRecords.filter((r) => (r.arena || problemIndex.get(r.problemId)?.arena) === arena)
-    : allCatalogRecords;
+  let totalSubmissions = 0;
+  let acceptedCount = 0;
+  let wrongAnswer = 0;
+  let runtimeError = 0;
+  let syntaxOnlyError = 0;
+  let timeoutError = 0;
+  let memoryError = 0;
+  let otherError = 0;
+  const solvedProblemSet = new Set();
+  const allSolvedSet = new Set();
+  const arenaSubTotals = {};
+  const arenaAccTotals = {};
+  let recent = [];
 
-  if (track) {
-    records = records.filter((r) => allowedIds.has(r.problemId));
-  } else if (arena) {
-    records = records.filter((r) => allowedIds.has(r.problemId));
+  if (usePg) {
+    for (const row of submissionData.countsByProblemStatus || []) {
+      const prob = problemIndex.get(row.problemId);
+      if (!prob) continue;
+      const resolvedArena = row.arena || prob.arena;
+      const cnt = Number(row.count ?? 0);
+
+      arenaSubTotals[resolvedArena] = (arenaSubTotals[resolvedArena] || 0) + cnt;
+      if (row.status === 'ACCEPTED') {
+        allSolvedSet.add(row.problemId);
+        arenaAccTotals[resolvedArena] = (arenaAccTotals[resolvedArena] || 0) + cnt;
+      }
+
+      if (arena && resolvedArena !== arena) continue;
+      if (!allowedIds.has(row.problemId)) continue;
+
+      totalSubmissions += cnt;
+      if (row.status === 'ACCEPTED') {
+        acceptedCount += cnt;
+        solvedProblemSet.add(row.problemId);
+      } else if (row.status === 'WRONG_ANSWER') {
+        wrongAnswer += cnt;
+      } else if (row.status === 'RUNTIME_ERROR') {
+        runtimeError += cnt;
+      } else if (row.status === 'SYNTAX_ERROR') {
+        syntaxOnlyError += cnt;
+      } else if (row.status === 'TIME_LIMIT_EXCEEDED') {
+        timeoutError += cnt;
+      } else if (row.status === 'MEMORY_LIMIT_EXCEEDED') {
+        memoryError += cnt;
+      } else if (row.status === 'ERROR') {
+        otherError += cnt;
+      }
+    }
+    recent = Array.isArray(submissionData.recentSubmissions) ? submissionData.recentSubmissions : [];
+  } else {
+    const allCatalogRecords = submissionData.filter((r) => problemIndex.has(r.problemId));
+    for (const r of allCatalogRecords) {
+      const resolvedArena = r.arena || problemIndex.get(r.problemId)?.arena;
+      arenaSubTotals[resolvedArena] = (arenaSubTotals[resolvedArena] || 0) + 1;
+      if (r.status === 'ACCEPTED') {
+        allSolvedSet.add(r.problemId);
+        arenaAccTotals[resolvedArena] = (arenaAccTotals[resolvedArena] || 0) + 1;
+      }
+    }
+
+    let records = arena
+      ? allCatalogRecords.filter((r) => (r.arena || problemIndex.get(r.problemId)?.arena) === arena)
+      : allCatalogRecords;
+
+    if (track || arena) {
+      records = records.filter((r) => allowedIds.has(r.problemId));
+    }
+
+    totalSubmissions = records.length;
+    for (const r of records) {
+      if (r.status === 'ACCEPTED') {
+        acceptedCount += 1;
+        if (allowedIds.has(r.problemId)) {
+          solvedProblemSet.add(r.problemId);
+        }
+      } else if (r.status === 'WRONG_ANSWER') {
+        wrongAnswer += 1;
+      } else if (r.status === 'RUNTIME_ERROR') {
+        runtimeError += 1;
+      } else if (r.status === 'SYNTAX_ERROR') {
+        syntaxOnlyError += 1;
+      } else if (r.status === 'TIME_LIMIT_EXCEEDED') {
+        timeoutError += 1;
+      } else if (r.status === 'MEMORY_LIMIT_EXCEEDED') {
+        memoryError += 1;
+      } else if (r.status === 'ERROR') {
+        otherError += 1;
+      }
+    }
+    recent = records.slice(-20).reverse();
   }
 
-  const totalSubmissions = records.length;
-  const acceptedRecords = records.filter((r) => r.status === 'ACCEPTED');
-  const solvedProblemSet = new Set(
-    acceptedRecords.map((r) => r.problemId).filter((id) => allowedIds.has(id))
-  );
   const solvedProblems = Array.from(solvedProblemSet);
   const solvedCount = solvedProblems.length;
-
-  const wrongAnswer = records.filter((r) => r.status === 'WRONG_ANSWER').length;
-  const runtimeError = records.filter((r) => r.status === 'RUNTIME_ERROR').length;
-  const syntaxErrorCount = records.filter(
-    (r) =>
-      r.status === 'SYNTAX_ERROR' ||
-      r.status === 'ERROR' ||
-      r.status === 'TIME_LIMIT_EXCEEDED' ||
-      r.status === 'RUNTIME_ERROR' ||
-      r.status === 'MEMORY_LIMIT_EXCEEDED'
-  ).length;
-  const timeoutError = records.filter((r) => r.status === 'TIME_LIMIT_EXCEEDED').length;
-  const memoryError = records.filter((r) => r.status === 'MEMORY_LIMIT_EXCEEDED').length;
+  const syntaxErrorCount =
+    syntaxOnlyError + otherError + timeoutError + runtimeError + memoryError;
 
   const totalCatalogProblems = filteredCatalog.length;
   const globalCompletionPct =
@@ -256,28 +333,18 @@ export async function getTelemetrySummary(catalogArg, baseDirArg, options = {}) 
     stat.completionPct = stat.total > 0 ? Number(((stat.solved / stat.total) * 100).toFixed(1)) : 0;
   }
 
-  // Per-arena summary across full catalog + full logs
-  const allSolvedSet = new Set(
-    allCatalogRecords
-      .filter((r) => r.status === 'ACCEPTED' && problemIndex.has(r.problemId))
-      .map((r) => r.problemId)
-  );
-
   const byArena = {};
   for (const a of CODING_ARENAS) {
     const aProblems = catalog.filter((p) => p.arena === a);
     const aSolved = aProblems.filter((p) => allSolvedSet.has(p.id)).length;
-    const aSubmissions = allCatalogRecords.filter(
-      (r) => (r.arena || problemIndex.get(r.problemId)?.arena) === a
-    );
     byArena[a] = {
       kind: 'code',
       totalProblems: aProblems.length,
       solvedCount: aSolved,
       completionPct:
         aProblems.length > 0 ? Number(((aSolved / aProblems.length) * 100).toFixed(1)) : 0,
-      totalSubmissions: aSubmissions.length,
-      acceptedCount: aSubmissions.filter((r) => r.status === 'ACCEPTED').length,
+      totalSubmissions: arenaSubTotals[a] || 0,
+      acceptedCount: arenaAccTotals[a] || 0,
     };
   }
 
@@ -286,12 +353,19 @@ export async function getTelemetrySummary(catalogArg, baseDirArg, options = {}) 
   const allPostQuizzes = typeof loadQuizzes === 'function' ? loadQuizzes({ quizKind: 'post_exercise' }) : [];
   const allTopics = typeof loadTopics === 'function' ? loadTopics() : [];
 
-  const [allQuizAttempts, rawVideoAttempts, rawPostAttempts, moduleProgress] = await Promise.all([
-    getQuizAttempts({ quizKind: 'arena' }, baseDir),
-    getQuizAttempts({ quizKind: 'video' }, baseDir),
-    getQuizAttempts({ quizKind: 'post_exercise' }, baseDir),
-    getModuleProgress({}, baseDir),
-  ]);
+  const allQuizAttempts = [];
+  const rawVideoAttempts = [];
+  const rawPostAttempts = [];
+  for (const att of combinedQuizAttempts || []) {
+    const kind = att.quizKind || 'arena';
+    if (kind === 'video') {
+      rawVideoAttempts.push(att);
+    } else if (kind === 'post_exercise') {
+      rawPostAttempts.push(att);
+    } else {
+      allQuizAttempts.push(att);
+    }
+  }
 
   const videoQuizIdSet = new Set(allVideoQuizzes.map((q) => q.id));
   const postQuizIdSet = new Set(allPostQuizzes.map((q) => q.id));
@@ -396,12 +470,10 @@ export async function getTelemetrySummary(catalogArg, baseDirArg, options = {}) 
     };
   }
 
-  const recent = records.slice(-20).reverse();
-
   return {
     totalSubmissions,
-    accepted: acceptedRecords.length,
-    acceptedCount: acceptedRecords.length,
+    accepted: acceptedCount,
+    acceptedCount,
     solvedCount,
     totalCatalogProblems,
     globalCompletionPct,
@@ -409,10 +481,10 @@ export async function getTelemetrySummary(catalogArg, baseDirArg, options = {}) 
     wrongAnswer,
     syntaxError: syntaxErrorCount,
     statusBreakdown: {
-      ACCEPTED: acceptedRecords.length,
+      ACCEPTED: acceptedCount,
       WRONG_ANSWER: wrongAnswer,
       RUNTIME_ERROR: runtimeError,
-      SYNTAX_ERROR: records.filter((r) => r.status === 'SYNTAX_ERROR').length,
+      SYNTAX_ERROR: syntaxOnlyError,
       TIME_LIMIT_EXCEEDED: timeoutError,
       MEMORY_LIMIT_EXCEEDED: memoryError,
     },
