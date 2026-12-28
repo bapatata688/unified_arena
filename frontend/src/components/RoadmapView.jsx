@@ -382,7 +382,8 @@ export default function RoadmapView({
   const [moduleSearch, setModuleSearch] = useState('');
   const [expandedModules, setExpandedModules] = useState({});
 
-  // SVG DAG connector measurement
+  // SVG DAG connector measurement & inner scroll container
+  const scrollContainerRef = useRef(null);
   const graphContainerRef = useRef(null);
   const nodeRefs = useRef({});
   const moduleCardRefs = useRef({});
@@ -390,6 +391,16 @@ export default function RoadmapView({
   const exercisesInputRef = useRef(null);
   const skipHydrateRef = useRef(false);
   const [graphEdges, setGraphEdges] = useState([]);
+
+  // Scroll strictly inside RoadmapView's own overflow-y container so the outer h-screen shell/Navbar NEVER scrolls
+  const scrollWithinContainer = useCallback((targetEl, offsetPx = 12) => {
+    const container = scrollContainerRef.current;
+    if (!container || !targetEl) return;
+    const containerRect = container.getBoundingClientRect();
+    const targetRect = targetEl.getBoundingClientRect();
+    const nextTop = container.scrollTop + (targetRect.top - containerRect.top) - offsetPx;
+    container.scrollTo({ top: Math.max(0, nextTop), behavior: 'smooth' });
+  }, []);
 
   // Milestone editing state
   const [milestoneOverrides, setMilestoneOverrides] = useState({});
@@ -956,10 +967,7 @@ export default function RoadmapView({
     setModuleFilter('all');
     setModuleSearch('');
     requestAnimationFrame(() => {
-      moduleCardRefs.current[topicId]?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
-      });
+      scrollWithinContainer(moduleCardRefs.current[topicId], 12);
     });
   };
 
@@ -1085,8 +1093,8 @@ export default function RoadmapView({
     setConfirmingSave(false);
     setSessionBanner(null);
     requestAnimationFrame(() => {
-      sessionFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      exercisesInputRef.current?.focus();
+      scrollWithinContainer(sessionFormRef.current, 12);
+      exercisesInputRef.current?.focus({ preventScroll: true });
     });
   };
 
@@ -1373,7 +1381,7 @@ export default function RoadmapView({
       </div>
 
       {/* Main Scrollable Content */}
-      <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-3.5">
+      <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-3.5">
         <div className="max-w-6xl mx-auto space-y-4">
           {slowColdStart && loading && (
             <div className="rounded-lg bg-sky-950/40 border border-sky-700/60 px-3.5 py-2 text-xs text-sky-200 font-mono flex items-center gap-2">

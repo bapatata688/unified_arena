@@ -29,8 +29,10 @@
   }
 
   @media (min-width: 1024px) {
+    html,
     body {
       overflow: hidden;
+      overflow: clip;
     }
   }
 

@@ -1355,7 +1355,7 @@ export default function App() {
   );
 
   return (
-    <div className="flex flex-col h-dvh lg:h-screen w-full bg-slate-950 text-slate-100 overflow-hidden font-sans">
+    <div className="flex flex-col h-dvh lg:h-screen w-full bg-slate-950 text-slate-100 overflow-clip font-sans">
       <div
         className="contents"
         onMouseOverCapture={handleNavbarPreload}
