@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import Editor, { loader } from '@monaco-editor/react';
 import 'monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.css';
 import 'monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon-modifiers.css';
 import 'monaco-editor/editor/browser/coreCommands.js';
@@ -35,8 +34,6 @@ if (!globalThis.MonacoEnvironment) {
   };
 }
 
-loader.config({ monaco });
-
 export default function CodeEditor({
   code,
   language = 'sql',
@@ -47,8 +44,12 @@ export default function CodeEditor({
   onRun,
   onSubmit,
 }) {
+  const containerRef = useRef(null);
+  const editorRef = useRef(null);
   const runRef = useRef(onRun);
   const submitRef = useRef(onSubmit);
+  const onChangeRef = useRef(onChange);
+  const suppressChangeRef = useRef(false);
   const [justReset, setJustReset] = useState(false);
 
   useEffect(() => {
@@ -59,17 +60,88 @@ export default function CodeEditor({
     submitRef.current = onSubmit;
   }, [onSubmit]);
 
-  const handleEditorDidMount = (editor, monacoInstance) => {
-    editor.addCommand(monacoInstance.KeyMod.CtrlCmd | monacoInstance.KeyCode.Enter, () => {
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  const isSql = language === 'sql' || language === 'mysql' || language === 'pgsql';
+  const badgeText = runtimeLabel || (isSql ? 'SQL' : language.toUpperCase());
+
+  // Mount native Monaco Editor instance directly (avoids @monaco-editor/loader CJS/chunk bugs)
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return undefined;
+
+    const initialSql = language === 'sql' || language === 'mysql' || language === 'pgsql';
+    const instance = monaco.editor.create(el, {
+      value: code ?? '',
+      language,
+      theme: 'vs-dark',
+      fontSize: 13.5,
+      lineHeight: 21,
+      lineNumbers: 'on',
+      minimap: { enabled: false },
+      scrollBeyondLastLine: false,
+      automaticLayout: true,
+      tabSize: initialSql ? 2 : 4,
+      wordWrap: 'on',
+      padding: { top: 14, bottom: 14 },
+      fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace",
+      fontLigatures: true,
+      smoothScrolling: true,
+      cursorSmoothCaretAnimation: 'on',
+      renderLineHighlight: 'all',
+      suggestOnTriggerCharacters: true,
+      bracketPairColorization: { enabled: true },
+    });
+
+    editorRef.current = instance;
+
+    instance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
       runRef.current?.();
     });
-    editor.addCommand(
-      monacoInstance.KeyMod.CtrlCmd | monacoInstance.KeyMod.Shift | monacoInstance.KeyCode.Enter,
+    instance.addCommand(
+      monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter,
       () => {
         submitRef.current?.();
       }
     );
-  };
+
+    const sub = instance.onDidChangeModelContent(() => {
+      if (suppressChangeRef.current) return;
+      onChangeRef.current?.(instance.getValue());
+    });
+
+    return () => {
+      sub.dispose();
+      instance.dispose();
+      editorRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sync external code updates (problem switch, reset, notebook load) without losing cursor
+  useEffect(() => {
+    const instance = editorRef.current;
+    if (!instance) return;
+    const nextVal = code ?? '';
+    if (instance.getValue() !== nextVal) {
+      suppressChangeRef.current = true;
+      instance.setValue(nextVal);
+      suppressChangeRef.current = false;
+    }
+  }, [code]);
+
+  // Sync language & tabSize when switching arenas
+  useEffect(() => {
+    const instance = editorRef.current;
+    if (!instance) return;
+    const model = instance.getModel();
+    if (model) {
+      monaco.editor.setModelLanguage(model, language);
+      model.updateOptions({ tabSize: isSql ? 2 : 4 });
+    }
+  }, [language, isSql]);
 
   const handleResetClick = () => {
     onReset?.();
@@ -77,18 +149,13 @@ export default function CodeEditor({
     setTimeout(() => setJustReset(false), 1400);
   };
 
-  const isSql = language === 'sql' || language === 'mysql';
-  const badgeText = runtimeLabel || (isSql ? 'SQL' : language.toUpperCase());
-
   return (
     <div className="h-full flex flex-col bg-[#060913]">
       <div className="h-9 px-3 bg-slate-900/85 border-b border-slate-800/90 flex items-center justify-between gap-2 select-none shrink-0">
         <div className="flex items-center gap-2 text-xs font-mono text-slate-200 min-w-0">
           <span
             className={`w-2 h-2 rounded-full shrink-0 ${
-              isSql
-                ? 'bg-indigo-400'
-                : 'bg-emerald-400'
+              isSql ? 'bg-indigo-400' : 'bg-emerald-400'
             }`}
           />
           <span className="font-semibold truncate">{filename}</span>
@@ -130,34 +197,7 @@ export default function CodeEditor({
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 relative">
-        <Editor
-          height="100%"
-          language={language}
-          theme="vs-dark"
-          value={code}
-          onChange={(value) => onChange(value ?? '')}
-          onMount={handleEditorDidMount}
-          options={{
-            fontSize: 13.5,
-            lineHeight: 21,
-            lineNumbers: 'on',
-            minimap: { enabled: false },
-            scrollBeyondLastLine: false,
-            automaticLayout: true,
-            tabSize: isSql ? 2 : 4,
-            wordWrap: 'on',
-            padding: { top: 14, bottom: 14 },
-            fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace",
-            fontLigatures: true,
-            smoothScrolling: true,
-            cursorSmoothCaretAnimation: 'on',
-            renderLineHighlight: 'all',
-            suggestOnTriggerCharacters: true,
-            bracketPairColorization: { enabled: true },
-          }}
-        />
-      </div>
+      <div ref={containerRef} className="flex-1 min-h-0 relative w-full" />
     </div>
   );
 }

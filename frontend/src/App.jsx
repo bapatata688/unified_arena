@@ -110,6 +110,8 @@ function NotebookSkeleton() {
 const ACTIVE_ARENA_KEY = 'unified_arena_active_arena';
 const ACTIVE_TRACK_KEY = 'unified_arena_active_track';
 const TOP_VIEW_KEY = 'unified_arena_top_view';
+const LEFT_PANE_PCT_KEY = 'unified_arena_left_pane_pct';
+const EDITOR_HEIGHT_PCT_KEY = 'unified_arena_editor_height_pct';
 const lastProblemKey = (arena) => `unified_arena_last_problem_${arena}`;
 const lastQuizKey = (arena) => `unified_arena_last_quiz_${arena}`;
 const draftKey = (problemId) => `unified_arena_draft_${problemId}`;
@@ -273,6 +275,83 @@ export default function App() {
 
   const [leftTab, setLeftTab] = useState('problem'); // 'problem' | 'guide' | 'notebooks'
   const [mobilePane, setMobilePane] = useState('primary'); // 'primary' | 'secondary' (< lg)
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  );
+  const [leftPanePct, setLeftPanePct] = useState(() => {
+    const saved = Number(localStorage.getItem(LEFT_PANE_PCT_KEY));
+    return Number.isFinite(saved) && saved >= 25 && saved <= 75 ? saved : 50;
+  });
+  const [editorHeightPct, setEditorHeightPct] = useState(() => {
+    const saved = Number(localStorage.getItem(EDITOR_HEIGHT_PCT_KEY));
+    return Number.isFinite(saved) && saved >= 25 && saved <= 80 ? saved : 60;
+  });
+  const [draggingSplit, setDraggingSplit] = useState(null); // null | 'horizontal' | 'vertical'
+  const mainSplitRef = useRef(null);
+  const rightPaneSplitRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e) => setIsDesktop(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!draggingSplit) return undefined;
+    const handlePointerMove = (e) => {
+      if (draggingSplit === 'horizontal' && mainSplitRef.current) {
+        const rect = mainSplitRef.current.getBoundingClientRect();
+        if (rect.width > 0) {
+          const pct = ((e.clientX - rect.left) / rect.width) * 100;
+          const clamped = Math.round(Math.max(25, Math.min(75, pct)) * 10) / 10;
+          setLeftPanePct(clamped);
+          localStorage.setItem(LEFT_PANE_PCT_KEY, String(clamped));
+        }
+      } else if (draggingSplit === 'vertical' && rightPaneSplitRef.current) {
+        const rect = rightPaneSplitRef.current.getBoundingClientRect();
+        if (rect.height > 0) {
+          const pct = ((e.clientY - rect.top) / rect.height) * 100;
+          const clamped = Math.round(Math.max(25, Math.min(80, pct)) * 10) / 10;
+          setEditorHeightPct(clamped);
+          localStorage.setItem(EDITOR_HEIGHT_PCT_KEY, String(clamped));
+        }
+      }
+    };
+    const handlePointerUp = () => setDraggingSplit(null);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+    };
+  }, [draggingSplit]);
+
+  const handleHorizontalKeyResize = (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home') return;
+    e.preventDefault();
+    const next =
+      e.key === 'Home'
+        ? 50
+        : Math.max(25, Math.min(75, leftPanePct + (e.key === 'ArrowRight' ? 2 : -2)));
+    setLeftPanePct(next);
+    localStorage.setItem(LEFT_PANE_PCT_KEY, String(next));
+  };
+
+  const handleVerticalKeyResize = (e) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && e.key !== 'Home') return;
+    e.preventDefault();
+    const next =
+      e.key === 'Home'
+        ? 60
+        : Math.max(25, Math.min(80, editorHeightPct + (e.key === 'ArrowDown' ? 2 : -2)));
+    setEditorHeightPct(next);
+    localStorage.setItem(EDITOR_HEIGHT_PCT_KEY, String(next));
+  };
+
   const [code, setCode] = useState('');
   const [patternNote, setPatternNote] = useState('');
   const [insightNote, setInsightNote] = useState('');
@@ -1510,13 +1589,25 @@ export default function App() {
             </button>
           </div>
 
+          {draggingSplit && (
+            <div
+              className={`fixed inset-0 z-50 ${
+                draggingSplit === 'horizontal' ? 'cursor-col-resize' : 'cursor-row-resize'
+              }`}
+            />
+          )}
+
           {isQuizArena ? (
-            /* Interactive Quiz & Study Guide Split Layout */
-            <main className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+            /* Interactive Quiz & Study Guide Split Layout (Resizable on Desktop) */
+            <main
+              ref={mainSplitRef}
+              className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden"
+            >
               <section
+                style={isDesktop ? { width: `${leftPanePct}%` } : undefined}
                 className={`${
                   mobilePane === 'primary' ? 'flex' : 'hidden'
-                } lg:flex w-full lg:w-1/2 flex-1 lg:flex-none lg:h-full min-h-0 flex-col lg:border-r border-slate-800 bg-slate-900/30`}
+                } lg:flex w-full flex-1 lg:flex-none lg:h-full min-h-0 min-w-0 flex-col bg-slate-900/30`}
               >
                 <div className="h-9 px-3.5 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between select-none shrink-0">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200 truncate">
@@ -1543,10 +1634,43 @@ export default function App() {
                 </div>
               </section>
 
+              <div
+                role="separator"
+                tabIndex={0}
+                aria-label="Redimensionar paneles izquierdo y derecho"
+                aria-orientation="vertical"
+                aria-valuemin={25}
+                aria-valuemax={75}
+                aria-valuenow={Math.round(leftPanePct)}
+                title="Arrastra para extender o comprimir · Doble clic para 50/50"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  setDraggingSplit('horizontal');
+                }}
+                onDoubleClick={() => {
+                  setLeftPanePct(50);
+                  localStorage.setItem(LEFT_PANE_PCT_KEY, '50');
+                }}
+                onKeyDown={handleHorizontalKeyResize}
+                className={`hidden lg:flex w-1.5 shrink-0 cursor-col-resize items-center justify-center group transition-colors select-none ${
+                  draggingSplit === 'horizontal'
+                    ? 'bg-indigo-500/70'
+                    : 'bg-slate-800/80 hover:bg-indigo-500/45'
+                }`}
+              >
+                <div
+                  className={`w-0.5 h-10 rounded-full transition-colors ${
+                    draggingSplit === 'horizontal'
+                      ? 'bg-indigo-200'
+                      : 'bg-slate-600 group-hover:bg-indigo-300'
+                  }`}
+                />
+              </div>
+
               <section
                 className={`${
                   mobilePane === 'secondary' ? 'flex' : 'hidden'
-                } lg:flex w-full lg:w-1/2 flex-1 lg:flex-none lg:h-full min-h-0 flex-col overflow-hidden`}
+                } lg:flex w-full flex-1 lg:h-full min-h-0 min-w-0 flex-col overflow-hidden`}
               >
                 <Suspense fallback={<QuizPanelSkeleton />}>
                   <QuizPanel
@@ -1567,13 +1691,17 @@ export default function App() {
               </section>
             </main>
           ) : (
-            /* Coding Arena Split Layout */
-            <main className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+            /* Coding Arena Split Layout (Resizable Left/Right & Editor/Console on Desktop) */
+            <main
+              ref={mainSplitRef}
+              className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden"
+            >
               {/* Left Pane: Problem / Study Guide / Blind 75 Notebooks + Socratic Tutor */}
               <section
+                style={isDesktop ? { width: `${leftPanePct}%` } : undefined}
                 className={`${
                   mobilePane === 'primary' ? 'flex' : 'hidden'
-                } lg:flex w-full lg:w-1/2 flex-1 lg:flex-none lg:h-full min-h-0 flex-col lg:border-r border-slate-800 bg-slate-900/30`}
+                } lg:flex w-full flex-1 lg:flex-none lg:h-full min-h-0 min-w-0 flex-col bg-slate-900/30`}
               >
                 {/* Workspace Tabs */}
                 <div className="h-9 px-3 bg-slate-900/80 border-b border-slate-800 flex items-center select-none shrink-0">
@@ -1670,13 +1798,50 @@ export default function App() {
                 <SocraticTutor problemId={currentProblem?.id} arena={activeArena} />
               </section>
 
+              <div
+                role="separator"
+                tabIndex={0}
+                aria-label="Redimensionar paneles izquierdo y derecho"
+                aria-orientation="vertical"
+                aria-valuemin={25}
+                aria-valuemax={75}
+                aria-valuenow={Math.round(leftPanePct)}
+                title="Arrastra para extender o comprimir · Doble clic para 50/50"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  setDraggingSplit('horizontal');
+                }}
+                onDoubleClick={() => {
+                  setLeftPanePct(50);
+                  localStorage.setItem(LEFT_PANE_PCT_KEY, '50');
+                }}
+                onKeyDown={handleHorizontalKeyResize}
+                className={`hidden lg:flex w-1.5 shrink-0 cursor-col-resize items-center justify-center group transition-colors select-none ${
+                  draggingSplit === 'horizontal'
+                    ? 'bg-indigo-500/70'
+                    : 'bg-slate-800/80 hover:bg-indigo-500/45'
+                }`}
+              >
+                <div
+                  className={`w-0.5 h-10 rounded-full transition-colors ${
+                    draggingSplit === 'horizontal'
+                      ? 'bg-indigo-200'
+                      : 'bg-slate-600 group-hover:bg-indigo-300'
+                  }`}
+                />
+              </div>
+
               {/* Right Pane: Monaco Code Editor + Unified Console Output */}
               <section
+                ref={rightPaneSplitRef}
                 className={`${
                   mobilePane === 'secondary' ? 'flex' : 'hidden'
-                } lg:flex w-full lg:w-1/2 flex-1 lg:flex-none lg:h-full min-h-0 flex-col overflow-hidden`}
+                } lg:flex w-full flex-1 lg:h-full min-h-0 min-w-0 flex-col overflow-hidden`}
               >
-                <div className="h-3/5 min-h-0 border-b border-slate-800">
+                <div
+                  style={{ height: `${editorHeightPct}%` }}
+                  className="min-h-0 shrink-0"
+                >
                   <Suspense fallback={<EditorSkeleton />}>
                     <CodeEditor
                       code={code}
@@ -1692,7 +1857,40 @@ export default function App() {
                   </Suspense>
                 </div>
 
-                <div className="h-2/5 min-h-0 bg-slate-950 select-text flex flex-col overflow-y-auto">
+                <div
+                  role="separator"
+                  tabIndex={0}
+                  aria-label="Redimensionar editor y consola"
+                  aria-orientation="horizontal"
+                  aria-valuemin={25}
+                  aria-valuemax={80}
+                  aria-valuenow={Math.round(editorHeightPct)}
+                  title="Arrastra para redimensionar editor/consola · Doble clic para 60/40"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    setDraggingSplit('vertical');
+                  }}
+                  onDoubleClick={() => {
+                    setEditorHeightPct(60);
+                    localStorage.setItem(EDITOR_HEIGHT_PCT_KEY, '60');
+                  }}
+                  onKeyDown={handleVerticalKeyResize}
+                  className={`h-1.5 shrink-0 cursor-row-resize flex items-center justify-center group transition-colors select-none ${
+                    draggingSplit === 'vertical'
+                      ? 'bg-indigo-500/70'
+                      : 'bg-slate-800/80 hover:bg-indigo-500/45'
+                  }`}
+                >
+                  <div
+                    className={`h-0.5 w-10 rounded-full transition-colors ${
+                      draggingSplit === 'vertical'
+                        ? 'bg-indigo-200'
+                        : 'bg-slate-600 group-hover:bg-indigo-300'
+                    }`}
+                  />
+                </div>
+
+                <div className="flex-1 min-h-0 bg-slate-950 select-text flex flex-col overflow-y-auto">
                   <div
                     className={
                       result?.status === 'ACCEPTED' && currentPostExerciseQuiz
