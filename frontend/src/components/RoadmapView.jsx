@@ -1490,6 +1490,8 @@ export default function RoadmapView({
 
                 <button
                   type="button"
+                  aria-label="Continuar siguiente ejercicio"
+                  title="Continuar siguiente ejercicio"
                   onClick={() => {
                     const firstMod =
                       enrichedModules.find((m) => m.state !== 'completed') || enrichedModules[0];
@@ -1540,7 +1542,7 @@ export default function RoadmapView({
                   ) : (
                     <div
                       ref={graphContainerRef}
-                      className="relative min-w-[680px] px-5 py-6 space-y-8"
+                      className="relative w-full sm:min-w-[680px] px-3 sm:px-5 py-5 sm:py-6 space-y-6 sm:space-y-8"
                     >
                       {/* SVG Connector Layer */}
                       <svg
@@ -1671,7 +1673,7 @@ export default function RoadmapView({
                                 onMouseEnter={() => setHoveredModuleId(mod.topicId)}
                                 onMouseLeave={() => setHoveredModuleId(null)}
                                 onClick={() => handleNodeClick(mod.topicId)}
-                                className={`w-[215px] sm:w-[235px] text-left rounded-xl border p-3.5 transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2.5 ${nodeBorder} ${ringClass} ${
+                                className={`w-full max-w-[330px] sm:w-[235px] text-left rounded-xl border p-3.5 transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2.5 ${nodeBorder} ${ringClass} ${
                                   isDimmed ? 'opacity-45' : 'opacity-100'
                                 }`}
                               >
@@ -2319,14 +2321,14 @@ export default function RoadmapView({
                                   isCompleted ? 'bg-emerald-950/15' : ''
                                 }`}
                               >
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2 min-w-0">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                  <div className="flex items-start sm:items-center gap-2 min-w-0">
                                     {m.type === 'capstone' ? (
-                                      <Sparkles className="w-4 h-4 text-sky-400 shrink-0" />
+                                      <Sparkles className="w-4 h-4 text-sky-400 shrink-0 mt-0.5 sm:mt-0" />
                                     ) : (
-                                      <Award className="w-4 h-4 text-amber-400 shrink-0" />
+                                      <Award className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
                                     )}
-                                    <div className="min-w-0 truncate">
+                                    <div className="min-w-0 break-words leading-snug">
                                       <span className="text-[13px] font-medium text-slate-100">
                                         {m.title || m.name}
                                       </span>
@@ -2338,7 +2340,7 @@ export default function RoadmapView({
                                     </div>
                                   </div>
 
-                                  <div className="flex items-center gap-2 shrink-0">
+                                  <div className="flex items-center justify-end gap-2 shrink-0 self-end sm:self-auto">
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -2916,11 +2918,11 @@ export default function RoadmapView({
                         onClick={() =>
                           setOpenGaps((prev) => ({ ...prev, [gKey]: !prev[gKey] }))
                         }
-                        className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-900/80 transition cursor-pointer"
+                        className="w-full px-4 py-3 flex items-start sm:items-center justify-between gap-3 text-left hover:bg-slate-900/80 transition cursor-pointer"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-                          <span className="text-[13px] font-semibold text-slate-100 shrink-0">
+                        <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+                          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0 mt-1.5 sm:mt-0" />
+                          <span className="text-[13px] font-semibold text-slate-100 min-w-0 break-words leading-snug">
                             {gap.area || gap.title}
                           </span>
                           <span className="hidden md:inline text-xs text-slate-400 truncate">

@@ -218,6 +218,9 @@ export default function ModuleVideoPanel({
                   key={activeVideoId}
                   src={`https://www.youtube-nocookie.com/embed/${activeVideoId}?rel=0`}
                   title={activeVideo.title || `Video ${topic.title}`}
+                  width="100%"
+                  height="100%"
+                  style={{ width: '100%', height: '100%' }}
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   allowFullScreen
                   loading="lazy"

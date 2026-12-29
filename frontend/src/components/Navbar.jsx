@@ -78,6 +78,8 @@ export default function Navbar({
   const [pickerSearch, setPickerSearch] = useState('');
   const [keyInput, setKeyInput] = useState('');
   const pickerRef = useRef(null);
+  const mobileTriggerRef = useRef(null);
+  const mobileDrawerRef = useRef(null);
   const menuRef = useRef(null);
 
   useEffect(() => {
@@ -89,7 +91,12 @@ export default function Navbar({
       }
     };
     const handleClickOutside = (e) => {
-      if (showPicker && pickerRef.current && !pickerRef.current.contains(e.target)) {
+      const inDesktopPicker = pickerRef.current && pickerRef.current.contains(e.target);
+      const inMobileTrigger =
+        mobileTriggerRef.current && mobileTriggerRef.current.contains(e.target);
+      const inMobileDrawer =
+        mobileDrawerRef.current && mobileDrawerRef.current.contains(e.target);
+      if (showPicker && !inDesktopPicker && !inMobileTrigger && !inMobileDrawer) {
         setShowPicker(false);
       }
       if (showMenu && menuRef.current && !menuRef.current.contains(e.target)) {
@@ -647,7 +654,10 @@ export default function Navbar({
       {topView === 'arena' && (
         <div className="md:hidden pb-2 pt-0.5 flex items-center gap-1.5">
           <button
+            ref={mobileTriggerRef}
             type="button"
+            aria-expanded={showPicker}
+            aria-label="Seleccionar arena, módulo o ejercicio"
             onClick={() => setShowPicker((v) => !v)}
             className="flex-1 h-8 px-2.5 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 text-xs min-w-0 cursor-pointer"
           >
@@ -659,7 +669,11 @@ export default function Navbar({
               <span className="text-slate-600 shrink-0">/</span>
               <span className="text-slate-200 truncate font-medium">{pickerTitle}</span>
             </span>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <ChevronDown
+              className={`w-3.5 h-3.5 text-slate-500 shrink-0 transition-transform ${
+                showPicker ? 'rotate-180' : ''
+              }`}
+            />
           </button>
 
           {!isQuizArena && (
@@ -692,98 +706,157 @@ export default function Navbar({
       {topView === 'arena' && showPicker && (
         <>
           <div
-            className="md:hidden fixed inset-0 bg-black/50 z-40"
+            className="md:hidden fixed inset-x-0 top-21 bottom-0 bg-black/50 z-40"
             onClick={() => setShowPicker(false)}
           />
-          <div className="md:hidden fixed inset-x-2 top-22 max-h-[72vh] rounded-xl border border-slate-600/80 ring-1 ring-white/10 bg-slate-900 shadow-2xl overflow-hidden flex flex-col z-50">
-          <div className="p-2 border-b border-slate-800 bg-slate-950/60 flex items-center gap-1 overflow-x-auto">
-            {ARENAS.map((arena) => {
-              const Icon = ARENA_ICONS[arena.id] || Database;
-              const isActive = activeArena === arena.id;
-              const aProg = arenaProgressMap[arena.id] || { pct: 0 };
-              return (
-                <button
-                  key={arena.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectArena(arena.id);
-                    setPickerSearch('');
-                  }}
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold border whitespace-nowrap transition cursor-pointer ${
-                    isActive
-                      ? arena.activeTabClass
-                      : 'border-transparent text-slate-400'
-                  }`}
-                >
-                  <Icon className="w-3 h-3 shrink-0" />
-                  <span>{arena.shortLabel || arena.label}</span>
-                  <span className="font-mono text-[11px] opacity-80">{aProg.pct}%</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="p-2 border-b border-slate-800 grid grid-cols-2 gap-1.5">
-            <select
-              id="navbar-mobile-topic-select"
-              name="mobileActiveTopic"
-              aria-label="Seleccionar módulo móvil"
-              value={currentTopic?.id || ''}
-              onChange={(e) => {
-                const match = topics.find((t) => t.id === e.target.value);
-                if (match) onSelectTopic(match);
-                setPickerSearch('');
-              }}
-              className="bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-lg px-2 py-1.5"
-            >
-              {topics.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {formatTopicOptionLabel(t)}
-                </option>
-              ))}
-            </select>
-            <input
-              id="navbar-mobile-picker-search"
-              name="mobilePickerSearch"
-              aria-label="Buscar ejercicio móvil"
-              type="text"
-              value={pickerSearch}
-              onChange={(e) => setPickerSearch(e.target.value)}
-              placeholder="Buscar..."
-              className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500"
-            />
-          </div>
-          <div className="flex-1 overflow-y-auto divide-y divide-slate-800/60">
-            {baseItems.map((item, idx) => {
-              const isSelected = isQuizArena
-                ? currentQuiz?.id === item.id
-                : currentProblem?.id === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    if (isQuizArena) onSelectQuiz?.(item);
-                    else onSelectProblem(item);
-                    setShowPicker(false);
-                  }}
-                  className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 text-xs ${
-                    isSelected ? 'bg-indigo-600/20 text-indigo-100' : 'text-slate-200'
-                  }`}
-                >
-                  <span className="truncate">
-                    {isQuizArena ? `Q${idx + 1}: ${item.question || item.id}` : item.title}
-                  </span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded border font-semibold shrink-0 ${getDifficultyBadgeClass(
-                      item.difficulty
-                    )}`}
+          <div
+            ref={mobileDrawerRef}
+            className="md:hidden fixed inset-x-2 top-22 max-h-[72vh] rounded-xl border border-slate-600/80 ring-1 ring-white/10 bg-slate-900 shadow-2xl overflow-hidden flex flex-col z-50"
+          >
+            <div className="p-2 border-b border-slate-800 bg-slate-950/60 flex items-center gap-1 overflow-x-auto">
+              {ARENAS.map((arena) => {
+                const Icon = ARENA_ICONS[arena.id] || Database;
+                const isActive = activeArena === arena.id;
+                const aProg = arenaProgressMap[arena.id] || { pct: 0 };
+                return (
+                  <button
+                    key={arena.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectArena(arena.id);
+                      setPickerSearch('');
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold border whitespace-nowrap transition cursor-pointer shrink-0 ${
+                      isActive
+                        ? arena.activeTabClass
+                        : 'border-transparent text-slate-400 hover:text-slate-200'
+                    }`}
                   >
-                    {item.difficulty}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{arena.shortLabel || arena.label}</span>
+                    <span className="font-mono text-[11px] opacity-85">{aProg.pct}%</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="p-2 border-b border-slate-800 space-y-1.5">
+              <select
+                id="navbar-mobile-topic-select"
+                name="mobileActiveTopic"
+                aria-label="Seleccionar módulo móvil"
+                value={currentTopic?.id || ''}
+                onChange={(e) => {
+                  const match = topics.find((t) => t.id === e.target.value);
+                  if (match) onSelectTopic(match);
+                  setPickerSearch('');
+                }}
+                className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:border-indigo-500"
+              >
+                {topics.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {formatTopicOptionLabel(t)}
+                  </option>
+                ))}
+              </select>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <select
+                  id="navbar-mobile-track-select"
+                  name="mobileCertificationTrack"
+                  aria-label="Seleccionar track móvil"
+                  value={selectedTrack}
+                  onChange={(e) => onSelectTrack(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-lg px-2 py-1.5 focus:outline-none focus:border-indigo-500"
+                >
+                  {trackOptions.map((track) => (
+                    <option key={track.id} value={track.id}>
+                      {track.name}
+                    </option>
+                  ))}
+                </select>
+
+                <input
+                  id="navbar-mobile-picker-search"
+                  name="mobilePickerSearch"
+                  aria-label="Buscar ejercicio móvil"
+                  type="text"
+                  value={pickerSearch}
+                  onChange={(e) => setPickerSearch(e.target.value)}
+                  placeholder="Buscar..."
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+            </div>
+
+            <div className="px-3 py-1.5 border-b border-slate-800/80 bg-slate-950/45 flex items-center justify-between gap-2 text-[11px] font-mono">
+              <span className="text-indigo-300 font-semibold tabular-nums">
+                {activeMeta.shortLabel || activeMeta.label}: {activeArenaProg.pct}% ({activeArenaProg.done}/{activeArenaProg.total})
+              </span>
+              {currentTopic && (
+                <span className="text-emerald-300 font-semibold tabular-nums">
+                  Módulo: {activeTopicProg.pct}% ({activeTopicProg.done}/{activeTopicProg.total})
+                </span>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-800/60">
+              {baseItems.length === 0 ? (
+                <div className="p-5 text-center text-xs text-slate-500">
+                  Sin resultados para tu filtro.
+                </div>
+              ) : (
+                baseItems.map((item, idx) => {
+                  const isSelected = isQuizArena
+                    ? currentQuiz?.id === item.id
+                    : currentProblem?.id === item.id;
+                  const attempt = isQuizArena ? quizAttempts[item.id] : null;
+                  const isDone = isQuizArena
+                    ? Boolean(attempt ? attempt.isCorrect : item.lastCorrect)
+                    : solvedSet.has(item.id);
+                  const isWrong = isQuizArena
+                    ? Boolean(attempt ? !attempt.isCorrect : item.attempted && !item.lastCorrect)
+                    : false;
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        if (isQuizArena) onSelectQuiz?.(item);
+                        else onSelectProblem(item);
+                        setShowPicker(false);
+                      }}
+                      className={`w-full px-3 py-2.5 text-left flex items-center justify-between gap-2 text-xs cursor-pointer ${
+                        isSelected
+                          ? 'bg-indigo-600/20 text-indigo-100'
+                          : 'text-slate-200 active:bg-slate-800/70'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {isDone ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        ) : isWrong ? (
+                          <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                        ) : (
+                          <Circle className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                        )}
+                        <span className="truncate font-medium">
+                          {isQuizArena ? `Q${idx + 1}: ${item.question || item.id}` : item.title}
+                        </span>
+                      </div>
+                      <span
+                        className={`text-[10px] px-1.5 py-0.5 rounded border font-semibold shrink-0 ${getDifficultyBadgeClass(
+                          item.difficulty
+                        )}`}
+                      >
+                        {item.difficulty}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
           </div>
         </>
       )}
